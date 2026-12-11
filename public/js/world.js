@@ -7,6 +7,7 @@ import { buildSouthBuilding } from './southbuilding.js';
 import { canesMural, cornerFront } from './shops.js';
 import { assignShops, buildShopRow } from './shops.js';
 import { buildStudyCenter } from './studycenter.js';
+import { buildParkPlace } from './parkplace.js';
 import { buildCrispGround, macroCanvas } from './ground.js';
 import { buildWilson, wilsonFacade } from './wilson.js';
 import { buildStores, storesFacade, buildLenoir } from './stores.js';
@@ -14,7 +15,7 @@ import { prepFrats, buildSigmaNu } from './frats.js';
 import { PAINTINGS, paintingTexture, disposeArt } from './art.js';
 
 const CELL = 10;
-export const W = { polys: [], circles: [], footprints: [], spots: [], grid: new Map(), bounds: null, mapCanvas: null, size: 1300, stamp: 0 };
+export const W = { polys: [], circles: [], footprints: [], spots: [], grid: new Map(), bounds: null, mapCanvas: null, size: 1440, stamp: 0 }; // ground / map square, centred on the origin: covers the play area out to Park Place (x 700)
 
 function key(ix, iz) { return ix * 4096 + iz; }
 function addToGrid(ob, x0, z0, x1, z1) {
@@ -489,7 +490,7 @@ function buildBuildings(map, scene) {
   }
   for (const b of map.buildings) {
     if (sutt && b === sutt.b) continue; // custom-built in suttons.js
-    if (b.lm === 'battle') continue; // custom-built in studycenter.js
+    if (b.lm === 'battle' || b.lm === 'parkpl') continue; // custom-built in studycenter.js / parkplace.js
     const wallC = new THREE.Color(b.wallC ? b.wallC : b.lm === 'battle' ? '#f4efe6' : b.t === 'retail' || b.t === 'commercial' ? pick(SHOPS) : ['detached', 'house', 'residential', 'garage', 'shed'].includes(b.t) ? pick(HOUSES) : pick(BRICKS));
     const roofC = new THREE.Color(pick(['#8e9296', '#9a9890', '#868b91', '#a3a199']));
     const brick = !b.paint && b.n === 'Lenoir Hall' || !b.paint && !(b.t === 'retail' || b.t === 'commercial' || ['detached', 'house', 'residential', 'garage', 'shed'].includes(b.t));
@@ -1242,6 +1243,7 @@ function buildCars(map, scene) {
     }
   }
   spots.length = Math.min(spots.length, 45);
+  for (const c of map.cars || []) spots.push(c); // hand-placed cars (the pickup in the Park Place driveway)
   // road junctions: no cars near any point where two streets meet
   const seen = new Map(), ends = [];
   map.roads.forEach((r, ri) => { if (STREET0[r.t]) for (const q of r.p) { const k = Math.round(q[0]) + ',' + Math.round(q[1]); const s = seen.get(k) || new Set(); s.add(ri); seen.set(k, s); if (s.size === 2) ends.push(q); } });
@@ -1343,6 +1345,7 @@ export function buildWorld(map, scene, hi) {
   const byK = Object.fromEntries(map.pois.map(p => [p.k, p]));
   scene.add(bellTower(byK.bell), oldWell(byK.well), thePit(byK.pit));
   { const sb = map.buildings.find(b => b.lm === 'battle'); if (sb) buildStudyCenter(scene, map, sb); }
+  { const pb = map.buildings.find(b => b.lm === 'parkpl' && b.anchor); if (pb) try { buildParkPlace(scene, map, pb); } catch (e) { console.warn('park place', e); } }
   if (W.suttons) buildSuttons(scene, W.suttons);
   for (const cb of map.buildings) if (cb.corner) try { cornerFront(scene, cb, cb.corner.look, cb.corner.edge); if (cb.corner.look === 'starbucks') cornerSignals(scene, map, cb, cb.corner.edge); } catch (e) { console.warn('corner front', e); }
   { const cs = (map.shops || []).find(s => s.look === 'canes'); const cb = cs && map.buildings.find(b => pointInPoly(cs.x, cs.z, b.p)); if (cb) try { canesMural(THREE, scene, cb); } catch (e) { console.warn('canes mural', e); } }

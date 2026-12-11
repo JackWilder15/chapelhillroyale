@@ -78,7 +78,7 @@ const stormMat = new THREE.ShaderMaterial({
 const stormWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 420, 128, 1, true), stormMat);
 stormWall.position.y = 160; stormWall.renderOrder = 5; stormWall.visible = false; scene.add(stormWall);
 function newStorm() {
-  const s = { phase: -1, cur: { x: 0, z: 0, r: 760 }, next: null, timer: 0, shrinking: false, from: null, dmg: 1 };
+  const B = W.bounds, s = { phase: -1, cur: { x: (B[0] + B[2]) / 2, z: (B[1] + B[3]) / 2, r: Math.ceil(Math.hypot(B[2] - B[0], B[3] - B[1]) / 2) + 15 }, next: null, timer: 0, shrinking: false, from: null, dmg: 1 };
   G.storm = s; nextPhase(s); stormWall.visible = true; return s;
 }
 function nextPhase(s) {
@@ -176,9 +176,9 @@ function makeBusModel() {
   return root;
 }
 function startBus() {
-  const a = rand(0, Math.PI * 2), off = rand(-150, 150);
-  const dx = Math.cos(a), dz = Math.sin(a), px = -dz * off, pz = dx * off;
-  const L = 720;
+  const a = rand(0, Math.PI * 2), off = rand(-150, 150), B = W.bounds, mx = (B[0] + B[2]) / 2, mz = (B[1] + B[3]) / 2; // fly across the middle of the play area
+  const dx = Math.cos(a), dz = Math.sin(a), px = mx - dz * off, pz = mz + dx * off;
+  const L = 760;
   bus = { a: new THREE.Vector3(px - dx * L, 230, pz - dz * L), b: new THREE.Vector3(px + dx * L, 230, pz + dz * L), t: 0, dur: 20, seen: false, model: bus?.model || makeBusModel() };
   bus.model.visible = true; scene.add(bus.model);
   bus.model.rotation.y = Math.atan2(-dx, -dz);
