@@ -1,0 +1,112 @@
+// Shared constants, state and helpers for Chapel Hill Royale
+import * as THREE from '../vendor/three.module.min.js'; // bundled with the game (no outside servers)
+export { THREE };
+
+export const CAROLINA = 0x4b9cd3;
+export const NAVY = 0x13294b;
+export const GRAVITY = 26;
+export const PLAYER_R = 0.45;
+export const PLAYER_H = 1.85;
+
+// game-wide mutable state
+export const G = {
+  scene: null, camera: null, renderer: null,
+  map: null, actors: [], player: null,
+  time: 0, phase: 'menu', // menu | bus | play | over
+  settings: { sens: 1, difficulty: 'normal', shadows: true, volume: 0.6, input: 'mouse' },
+  storm: null, loot: null, builds: null,
+  killFeed: [], fx: [],
+  paused: false,
+};
+
+export const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
+export const randi = (a, b) => Math.floor(rand(a, b + 1));
+export const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+export const angleDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+
+// three-tone cartoon shading
+let _grad;
+export function toonGradient() {
+  if (_grad) return _grad;
+  const d = new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]);
+  _grad = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat);
+  _grad.minFilter = _grad.magFilter = THREE.NearestFilter;
+  _grad.needsUpdate = true;
+  return _grad;
+}
+// Classic look: smooth, soft sunlight on the world (the old banded cel patch is gone; characters keep their own toon ramp)
+const matCache = new Map();
+export function toon(color, opts = {}) {
+  const key = color + JSON.stringify(opts);
+  if (!opts.noCache && matCache.has(key)) return matCache.get(key);
+  const { noCache, ...rest } = opts;
+  // smooth, softly lit stylized surfaces (matte paint / brick / plastic), not flat cel bands
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0, ...rest });
+  if (!opts.noCache) matCache.set(key, m);
+  return m;
+}
+
+// text on a canvas -> texture
+export function textTexture(text, { font = '64px "Luckiest Guy", sans-serif', color = '#fff', bg = null, stroke = '#13294b', w = 512, h = 128, strokeW = 10 } = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  if (bg) { x.fillStyle = bg; x.fillRect(0, 0, w, h); }
+  x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (stroke) { x.lineJoin = 'round'; x.lineWidth = strokeW; x.strokeStyle = stroke; x.strokeText(text, w / 2, h / 2 + 4); }
+  x.fillStyle = color; x.fillText(text, w / 2, h / 2 + 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+// ---------- tiny synthesized audio ----------
+let ac, master;
+export function audioInit() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = G.settings.volume; master.connect(ac.destination);
+  } catch (e) { ac = null; }
+}
+export function setVolume(v) { G.settings.volume = v; if (master) master.gain.value = v; }
+let noiseBuf;
+function noise() {
+  if (noiseBuf) return noiseBuf;
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return noiseBuf;
+}
+export function sfx(kind, vol = 1, pos = null) {
+  if (!ac || vol <= 0.01) return;
+  if (pos && G.player) {
+    const d = G.camera.position.distanceTo(pos);
+    vol *= clamp(1 - d / 160, 0, 1) ** 1.6;
+    if (vol < 0.02) return;
+  }
+  const t = ac.currentTime;
+  const g = ac.createGain(); g.connect(master);
+  const env = (a, dur) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a * vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); };
+  if (['shot', 'shotgun', 'sniper', 'smg', 'pistol', 'boom', 'glass'].includes(kind)) {
+    const s = ac.createBufferSource(); s.buffer = noise();
+    const f = ac.createBiquadFilter(); f.type = 'lowpass';
+    const cfg = { shot: [1800, 0.18, 0.5], smg: [2400, 0.1, 0.35], pistol: [2000, 0.14, 0.4], shotgun: [900, 0.35, 0.8], sniper: [1200, 0.5, 0.9], boom: [420, 1.1, 1.2], glass: [7000, 0.35, 0.55] }[kind];
+    f.frequency.setValueAtTime(cfg[0], t); f.frequency.exponentialRampToValueAtTime(200, t + cfg[1]);
+    s.connect(f); f.connect(g); env(cfg[2], cfg[1]); s.start(t); s.stop(t + cfg[1] + 0.05);
+    return;
+  }
+  const o = ac.createOscillator(); o.connect(g);
+  const tones = {
+    hit: ['square', 1400, 1400, 0.06, 0.15], head: ['square', 2000, 2400, 0.09, 0.18],
+    build: ['triangle', 220, 110, 0.12, 0.4], pickup: ['sine', 660, 990, 0.12, 0.25],
+    chest: ['triangle', 520, 1040, 0.3, 0.3], swing: ['sawtooth', 160, 80, 0.08, 0.15],
+    hurt: ['sawtooth', 200, 90, 0.2, 0.3], break: ['square', 180, 60, 0.18, 0.3],
+    elim: ['triangle', 880, 1320, 0.25, 0.3], empty: ['square', 300, 300, 0.03, 0.1],
+    jump: ['sine', 300, 500, 0.12, 0.15], heal: ['sine', 500, 800, 0.2, 0.15],
+  }[kind];
+  if (!tones) return;
+  o.type = tones[0]; o.frequency.setValueAtTime(tones[1], t); o.frequency.exponentialRampToValueAtTime(tones[2], t + tones[3]);
+  env(tones[4], tones[3] + 0.04); o.start(t); o.stop(t + tones[3] + 0.08);
+}

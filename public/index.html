@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapel Hill Royale</title>
+<meta name="claude:search" content="A cartoon third-person battle royale you play in the browser, set on a real map of a college campus and downtown street. Drop from a flying bus, loot chests, build wooden walls, floors and ramps, and outlast 99 bots as a storm shrinks the map. Keyboard and mouse game in Carolina blue, similar to Fortnite-style building shooters.">
+<style>
+/* fonts bundled with the game */
+@font-face{font-family:'Nunito';font-weight:600;font-style:normal;font-display:swap;src:url(fonts/nunito-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Nunito';font-weight:800;font-style:normal;font-display:swap;src:url(fonts/nunito-latin-800-normal.woff2) format('woff2')}
+@font-face{font-family:'Nunito';font-weight:900;font-style:normal;font-display:swap;src:url(fonts/nunito-latin-900-normal.woff2) format('woff2')}
+@font-face{font-family:'Alfa Slab One';font-weight:400;font-display:swap;src:url(fonts/alfa-slab-one-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Luckiest Guy';font-weight:400;font-display:swap;src:url(fonts/luckiest-guy-latin-400-normal.woff2) format('woff2')}
+</style>
+<style>
+/* VOICE: loud, playful, campus-spirit arcade
+   IDEA: a game-day poster wrapped around a live 3D campus
+   PICTURE: the 3D map itself, always behind the UI
+   COLOUR and TYPE: Carolina blue #4b9cd3, navy #13294b, white; Luckiest Guy + Nunito
+   LAYOUT: full-bleed canvas, HUD pinned to the corners, menus as centred cards */
+:root{color-scheme:light dark;--cb:#4b9cd3;--navy:#13294b;--ink:#fff;--panel:rgba(19,41,75,.86);--gold:#f5c542}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#13294b;color:var(--ink);font:600 15px/1.4 Nunito,system-ui,sans-serif;user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;filter:saturate(1.08) contrast(1.03)}
+.hd{font-family:"Luckiest Guy",Nunito,sans-serif;letter-spacing:.02em;font-weight:400}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#maxMsg{position:fixed;left:50%;top:58%;transform:translateX(-50%);font:800 18px Nunito,sans-serif;color:#fff;background:rgba(19,41,75,.78);padding:7px 16px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;z-index:6}
+#maxMsg.long{white-space:normal;width:min(640px,86vw);text-align:center;line-height:1.35}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<style>
+#load{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#4b9cd3,#13294b 75%);z-index:50}
+#load .box{text-align:center;width:min(420px,86vw)}
+.logo{font-size:clamp(44px,8vw,92px);line-height:.92;color:#fff;text-shadow:0 5px 0 #13294b,0 0 0 #13294b;-webkit-text-stroke:3px #13294b;paint-order:stroke fill}
+.logo span{display:block;color:var(--cb)}
+.bar{height:14px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:22px;border:2px solid #fff}
+.bar i{display:block;height:100%;width:0;background:#fff;transition:width .2s}
+#loadTxt{margin-top:10px;opacity:.85}
+</style>
+<div id="load"><div class="box"><div class="logo hd">Chapel Hill<span>Royale</span></div><div class="bar"><i id="loadBar"></i></div><div id="loadTxt">Loading the map…</div></div></div>
+
+<style>
+/* ---- home screen: top nav · logo + buttons left · character centre · match panel right ---- */
+#menu{position:fixed;inset:0;z-index:20;display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.15fr) minmax(330px,440px);grid-template-rows:auto 1fr auto;background:linear-gradient(90deg,rgba(10,24,46,.78),rgba(10,24,46,.18) 40%,rgba(10,24,46,0) 60%,rgba(10,24,46,.55))}
+#menu .topnav{grid-column:1/-1;display:flex;align-items:center;gap:30px;padding:16px 28px 6px}
+.topnav .tab{font-family:"Luckiest Guy",sans-serif;font-size:24px;letter-spacing:.03em;background:none;color:rgba(255,255,255,.72);padding:0;min-height:36px;position:relative;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.topnav .tab.on,.topnav .tab:hover{color:#fff}
+.topnav .tab.on::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:4px;border-radius:3px;background:var(--cb)}
+.topnav .new{position:absolute;top:-12px;right:-34px;font:900 11px Nunito,sans-serif;background:#45c46b;color:#fff;border-radius:8px;padding:2px 6px}
+.topnav .sp{flex:1}
+.npill{display:flex;align-items:center;gap:8px;background:#fff;color:var(--navy);border-radius:999px;padding:8px 16px;font-family:"Luckiest Guy",sans-serif;font-size:19px;letter-spacing:.03em}
+.npill .dot{width:12px;height:12px;border-radius:50%;background:#3fbf5f;box-shadow:0 0 0 3px #c9f2d3}
+.who{text-align:right;line-height:1.1}.who b{font-family:"Luckiest Guy",sans-serif;font-size:24px;font-weight:400}.who small{display:block;font-size:13px;opacity:.85}
+#menu .left{grid-column:1;grid-row:2;align-self:center;padding:0 0 0 34px;display:flex;flex-direction:column;gap:16px;max-width:520px}
+#menu .logo{font-size:clamp(46px,6.4vw,96px);text-align:left}
+#menu .logo span{color:var(--cb)}
+.tagpill{align-self:flex-start;background:rgba(10,24,46,.7);border-radius:999px;padding:9px 20px;font-weight:900;letter-spacing:.06em;font-size:15px;text-transform:uppercase}
+.mbtn{display:flex;align-items:center;justify-content:center;gap:12px;background:#fff7e6;color:var(--navy);font-family:"Luckiest Guy",sans-serif;font-size:24px;letter-spacing:.03em;border-radius:16px;min-height:64px;box-shadow:0 5px 0 rgba(10,24,46,.55);transition:transform .1s}
+.mbtn:hover{transform:translateY(-2px)} .mbtn svg{width:28px;height:28px}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#menu .center{grid-column:2;grid-row:2;position:relative;cursor:grab;touch-action:none}
+#menu .center:active{cursor:grabbing}
+#youTag{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);font-family:"Luckiest Guy",sans-serif;font-size:26px;background:var(--gold);color:var(--navy);padding:6px 20px 3px;border-radius:14px;border:3px solid var(--navy)}
+#menu .right{grid-column:3;grid-row:2/4;background:rgba(10,24,46,.78);border-left:2px solid rgba(255,255,255,.08);border-radius:26px 0 0 0;padding:22px 24px;display:flex;flex-direction:column;gap:16px;overflow:auto;backdrop-filter:blur(4px)}
+.rk{background:linear-gradient(135deg,rgba(75,156,211,.25),rgba(19,41,75,.7));border-radius:18px;padding:14px 18px}
+.rk .lbl{font-weight:900;letter-spacing:.12em;font-size:13px;color:var(--gold)}
+.rk .seg{margin-top:8px}
+.party{display:flex;align-items:center;justify-content:space-between}
+.party h3{margin:0;font-family:"Luckiest Guy",sans-serif;font-weight:400;font-size:30px;color:var(--cb)} .party h3 b{color:var(--gold);font-weight:400;letter-spacing:.12em;margin-left:8px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.slot{border:3px dashed rgba(255,255,255,.28);border-radius:16px;padding:12px 14px;min-height:72px;font-weight:900;letter-spacing:.08em;font-size:13px;opacity:.85}
+.slot.me{border:3px solid var(--gold);background:rgba(75,156,211,.2);opacity:1;letter-spacing:0}
+.slot.me .n{font-family:"Luckiest Guy",sans-serif;font-size:22px;font-weight:400;display:flex;align-items:center;gap:8px}
+.slot.me .y{font:900 12px Nunito;background:var(--gold);color:var(--navy);border-radius:999px;padding:2px 8px}
+.slot.me .r{color:#7ee08f;font-size:13px;letter-spacing:.08em}
+.cast{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cc{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:12px;padding:5px 7px;min-width:0}
+.cc>div{min-width:0}
+.cc img{width:44px;height:44px;border-radius:12px;background:radial-gradient(circle at 50% 40%,rgba(61,255,106,.45),rgba(19,41,75,.2) 70%);flex:none}
+.cc.boss img{background:radial-gradient(circle at 50% 40%,rgba(255,42,42,.55),rgba(19,41,75,.2) 70%)}
+.cc small{display:block;font-weight:900;letter-spacing:.04em;font-size:9.5px;line-height:1.25;opacity:.8;margin-top:3px}
+.ctag{display:inline-block;font:900 13px Nunito,sans-serif;color:#fff;border-radius:999px;padding:2px 9px;white-space:normal;line-height:1.25;max-width:100%}
+.ctag.red{background:rgba(150,20,20,.9)} .ctag.green{background:rgba(20,110,50,.9)}
+#diff button{font-size:20px}
+.slot .big{font-size:26px;line-height:1;display:block}
+.mode{display:flex;align-items:center;gap:14px;background:linear-gradient(90deg,var(--cb),#2f73a8);border-radius:18px;padding:12px 16px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.35)}
+.mode .ic{width:54px;height:54px;border-radius:12px;background:var(--navy);display:grid;place-items:center}
+.mode .ic svg{width:34px;height:34px}
+.mode .t small{display:block;font-weight:900;letter-spacing:.12em;font-size:12px;color:var(--navy)}
+.mode .t b{display:block;font-family:"Luckiest Guy",sans-serif;font-weight:400;font-size:28px;line-height:1;color:#fff;text-shadow:0 2px 0 var(--navy)}
+.mode .t span{font-weight:900;color:var(--navy)}
+.modes{display:flex;gap:4px;background:rgba(255,255,255,.08);border-radius:14px;padding:4px}
+.modes button{flex:1;font-family:"Luckiest Guy",sans-serif;font-size:19px;background:none;color:#fff;min-height:44px;border-radius:10px}
+.modes button.on{background:var(--gold);color:var(--navy)} .modes button[disabled]{opacity:.45;cursor:not-allowed}
+#playBtn{width:100%;font-family:"Luckiest Guy",sans-serif;font-size:46px;min-height:92px;border-radius:20px;background:var(--gold);color:var(--navy);box-shadow:0 7px 0 #b8901e;display:flex;align-items:center;justify-content:center;gap:16px;transition:transform .1s}
+#playBtn:hover{transform:translateY(-2px)} #playBtn:active{transform:translateY(3px);box-shadow:0 3px 0 #b8901e}
+#playBtn svg{width:34px;height:34px}
+.namerow{display:flex;align-items:center;gap:12px;font-weight:900;font-size:18px}
+.namerow input{flex:1;font:800 20px Nunito,sans-serif;border:0;border-radius:14px;padding:12px 16px;background:#fff;color:var(--navy);min-height:52px}
+#menu .foot{grid-column:1/3;grid-row:3;justify-self:center;margin:0 0 12px;background:rgba(10,24,46,.75);border-radius:999px;padding:6px 18px;font-size:13px;opacity:.95}
+#menu .foot a{color:#cfe8f7}
+#touchNote{color:var(--gold);font-weight:800}
+#setModal .card{width:min(740px,94vw)}
+#binds{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;max-height:42vh;overflow:auto;padding-right:4px}
+.bind{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;font-size:14px}
+.bind button,.rst{min-width:86px;font:900 14px Nunito,sans-serif;background:#fff;color:var(--navy);border:2px solid var(--navy);border-radius:10px;padding:6px 10px;cursor:pointer}
+.bind button.wait{background:var(--gold);min-width:140px}
+.skincard{display:flex;flex-direction:column;gap:12px;background:rgba(10,24,46,.55);border-radius:16px;padding:12px 18px;width:max-content}
+.skincard h4{margin:0;font-family:"Luckiest Guy",sans-serif;font-size:26px;letter-spacing:.04em;color:var(--gold)}
+.srow{display:flex;align-items:center;gap:14px}
+#outfitPick{display:flex;gap:8px;flex-wrap:wrap;max-width:330px}
+#outfitPick button{display:flex;align-items:center;gap:8px;font:900 16px Nunito,sans-serif;background:#fff7e6;color:var(--navy);border:3px solid transparent;border-radius:12px;padding:8px 12px;cursor:pointer}
+#outfitPick button b{width:20px;height:26px;border-radius:5px;display:inline-block;border:2px solid var(--navy)}
+#outfitPick button.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--navy)}
+.skincard small{width:74px;font-family:"Luckiest Guy",sans-serif;font-size:22px;letter-spacing:.04em}
+#skinPick{display:flex;gap:12px}
+.pills{display:flex;gap:8px}.pills button{font:900 15px Nunito,sans-serif;background:#fff7e6;color:var(--navy);border:3px solid transparent;border-radius:12px;padding:6px 14px;cursor:pointer}.pills button.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--navy)}.pills button:disabled{opacity:.35;cursor:not-allowed}
+#skinPick button{width:46px;height:46px;border-radius:50%;background:var(--c);border:3px solid rgba(255,255,255,.5);cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+#skinPick.locked button{opacity:.35;cursor:not-allowed}
+#skinPick.locked button.on{opacity:1}
+#skinPick.locked::after{content:"🔒";margin-left:4px;font-size:18px;align-self:center}
+#skinPick button.on{border-color:var(--gold);box-shadow:0 0 0 3px var(--navy),0 0 0 6px var(--gold)}
+#nameBox{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:min(340px,80%);display:flex;flex-direction:column;gap:8px;cursor:auto}
+#nameBox input{text-align:center;font-family:"Luckiest Guy",sans-serif;font-size:24px;letter-spacing:.03em;border:3px solid var(--navy);box-shadow:0 5px 0 rgba(10,24,46,.55)}
+#nameWarn{color:#ff6b6b;font-family:"Luckiest Guy",sans-serif;font-size:22px;text-align:center;margin-top:-6px}
+.namerow input.need{box-shadow:0 0 0 4px #ff6b6b}
+/* items page */
+.items{max-height:62vh;overflow:auto;margin-top:6px}
+.items h4{margin:14px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.items .it{display:grid;grid-template-columns:64px 1fr;gap:4px 10px;align-items:start;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}
+.items .dot{width:64px;height:64px;border-radius:10px;background:rgba(255,255,255,.06)!important;border:2px solid var(--rc,transparent)}.items .dot img{width:100%;height:100%;display:block}
+.items b{font-size:15px}.items p{margin:2px 0 0;font-size:13px;opacity:.85;line-height:1.35}
+.items .tiers{font-size:12px;opacity:.75}
+/* modals (settings, controls, patch notes) */
+.modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(5,14,30,.55)}
+.card{background:var(--panel);border:2px solid rgba(255,255,255,.25);border-radius:18px;padding:20px 22px;backdrop-filter:blur(6px);width:min(560px,92vw);max-height:86vh;overflow:auto}
+.card h3{margin:0 0 12px;font-size:26px;color:var(--cb)}
+.card .x{float:right;background:rgba(255,255,255,.15);color:#fff;min-height:36px;padding:0 14px;font-weight:900}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;flex-wrap:wrap}
+.seg{display:flex;background:rgba(255,255,255,.12);border-radius:12px;padding:3px}
+.seg button{background:none;color:#fff;padding:0 14px;min-height:38px;border-radius:9px}
+.seg button.on{background:var(--cb);color:var(--navy);font-weight:900}
+input[type=range]{accent-color:var(--cb);width:170px;height:28px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:15px;margin-top:6px}
+kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-radius:6px;padding:2px 7px;box-shadow:0 2px 0 #9bb;white-space:nowrap}
+.fine{font-size:12.5px;opacity:.75;margin-top:16px;max-width:36em}
+.notes li{margin:6px 0}
+@media(max-width:1000px){#menu{grid-template-columns:1fr;grid-template-rows:auto auto auto auto;overflow:auto;background:rgba(10,24,46,.82)}#menu .left,#menu .right,#menu .center,#menu .foot{grid-column:1;grid-row:auto}#menu .center{display:block;min-height:130px}#menu .right{border-radius:20px;margin:0 16px 16px}.topnav{flex-wrap:wrap}}
+</style>
+<div id="menu" class="hidden">
+  <nav class="topnav">
+    <button class="tab on" data-open="">Play</button>
+    <button class="tab" data-open="ctrlModal">Controls</button>
+    <button class="tab" data-open="setModal">Settings</button>
+    <button class="tab" data-open="itemsModal">Items</button>
+    <button class="tab" data-open="notesModal">Patch notes</button>
+    <span class="sp"></span>
+    <span class="npill"><span class="dot"></span>BOTS 99</span>
+    <span class="who"><b id="whoName">GUEST</b><small>Solo vs. 99 bots</small></span>
+  </nav>
+  <section class="left">
+    <div class="logo hd">Chapel Hill<span>Royale</span></div>
+    <div class="tagpill">100 players · one campus · build to survive</div>
+    <div class="skincard"><h4>SKINS</h4>
+      <div class="srow"><small>OUTFIT</small><div id="outfitPick"><button data-v="grad" class="on"><b style="background:#4b9cd3"></b>Graduate</button><button data-v="frat"><b style="background:linear-gradient(#f48fb1 55%,#c9b48a 55%)"></b>Frat Boy</button><button data-v="hoop"><b style="background:linear-gradient(#4b9cd3 55%,#fff 55%,#fff 62%,#4b9cd3 62%)"></b>Hooper</button><button data-v="coach"><b style="background:linear-gradient(#f4f4f2 55%,#8ccbf0 55%)"></b>Coach</button><button data-v="soro"><b style="background:linear-gradient(#b9bcc0 55%,#1b2440 55%)"></b>Sorority Girl</button></div></div>
+      <div class="srow"><small>BODY</small><div id="bodyPick" class="pills"><button data-v="m" class="on">Male</button><button data-v="f">Female</button></div></div>
+      <div class="srow"><small>TONE</small><div id="skinPick"><button data-v="light" title="Light" style="--c:#ffdbac"></button><button data-v="medium" title="Medium" class="on" style="--c:#c68642"></button><button data-v="dark" title="Dark" style="--c:#8d5524"></button></div></div>
+    </div>
+    <div id="touchNote" class="hidden">This game needs a keyboard and mouse.</div>
+  </section>
+  <section class="center"><div id="youTag" class="hidden">You</div><div id="nameBox"><label class="namerow"><input id="nameIn" maxlength="18" placeholder="Enter your name" autocomplete="off"></label><div id="nameWarn" class="hidden">Enter name</div></div></section>
+  <aside class="right">
+    <div class="party"><h3>Lobby<b>UNC</b></h3></div>
+    <div class="slots">
+      <div class="slot me"><div class="n"><span id="slotName">You</span><span class="y">YOU</span></div><div class="r">✓ READY</div></div>
+      <div class="slot"><span class="big">+</span>99 BOTS</div>
+    </div>
+    <div class="cast">
+      <div class="cc boss"><img id="pic-boss" alt=""><div><b class="ctag red">The Duke Devil</b><small>THE QUAD · DROPS THE DUKE AR</small></div></div>
+      <div class="cc"><img id="pic-marta" alt=""><div><b class="ctag green">Marta</b><small>SUTTON'S · HANDS OUT HEALS</small></div></div>
+      <div class="cc"><img id="pic-madison" alt=""><div><b class="ctag green">Madison Perry</b><small>STUDY CENTER · VERSES + 100 SHIELD</small></div></div>
+      <div class="cc"><img id="pic-chancellor" alt=""><div><b class="ctag green">Chancellor Lee Roberts</b><small>SHAKES HAND · THAT'S IT</small></div></div>
+      <div class="cc"><img id="pic-whiz" alt=""><div><b class="ctag green">Whizthakid</b><small>CROSSWALK · MOTIVATION</small></div></div>
+      <div class="cc"><img id="pic-rita" alt=""><div><b class="ctag green">Miss Rita</b><small>CROSSWALK · SOUTHERN HOSPITALITY</small></div></div>
+    </div>
+    <div class="mode"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#f5c542" stroke-width="2.2" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg></div><div class="t"><small>GAME MODE</small><b id="modeName">Battle Royale</b><span id="modeSub">SOLO</span></div></div>
+    <div class="modes" id="diff"><button data-v="normal" class="on">Battle Royale</button><button data-v="peaceful" title="Bots never shoot you and the storm is much slower">Peaceful</button></div>
+    <button id="playBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>Play</button>
+  </aside>
+  <div class="foot">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · Not affiliated with or endorsed by UNC · Made by Jack Wilder</div>
+</div>
+
+<div id="setModal" class="modal hidden"><div class="card">
+  <button class="x" data-close>Close</button><h3 class="hd">Settings</h3>
+  <div class="row"><label for="sens">Mouse sensitivity</label><input type="range" id="sens" min="0.3" max="2.5" step="0.05" value="1"></div>
+  <div class="row"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.05" value="0.6"></div>
+  <div class="row"><span>Pointing device</span><div class="seg" id="inputMode"><button data-v="mouse" class="on">Mouse</button><button data-v="trackpad">No mouse</button></div></div>
+  <div class="row"><span>Shadows</span><div class="seg" id="shad"><button data-v="1" class="on">On</button><button data-v="0">Off</button></div></div>
+  <div class="row"><span>Keybinds <small style="opacity:.7;font-weight:700">· click one, then press the new key (Esc cancels)</small></span><button id="bindReset" class="rst">Reset</button></div>
+  <div id="binds"></div>
+</div></div>
+<div id="ctrlModal" class="modal hidden"><div class="card">
+  <button class="x" data-close>Close</button><h3 class="hd">Controls</h3>
+  <div class="keys">
+    <span><kbd>W A S D</kbd></span><span>Move · <kbd>Tab</kbd> sprint<span id="shiftSprint"> (or <kbd>Shift</kbd>)</span> · <kbd>Space</kbd> jump / jump out of the P2P Express / open or close glider</span>
+    <span><kbd>Mouse</kbd></span><span>Aim · click to fire · <span id="zoomHint">right click zoom</span></span>
+    <span><kbd>1</kbd>–<kbd>5</kbd> · <kbd>F</kbd></span><span>Your 5 item slots (AR 1, shotgun 2, SMG 3, sniper 4, heals 5) · F back to the pickaxe</span>
+    <span><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd></span><span>Build wall · floor · ramp (click to place, costs 10 wood)</span>
+    <span><kbd>E</kbd></span><span>Open chests, pick up loot, talk to Marta</span>
+    <span><kbd>R</kbd> · <kbd>M</kbd></span><span>Reload · full map</span>
+  </div>
+  <p class="fine">Hit trees and walls with the pickaxe to collect wood. Shoot windows to break in.</p>
+</div></div>
+<div id="itemsModal" class="modal hidden"><div class="card">
+  <button class="x" data-close>Close</button><h3 class="hd">Items</h3>
+  <div class="items">
+    <p class="fine">Guns come in three rarities: Common (green), Rare (blue) and Gold. Gold guns are rare: about 2 in 100 off the floor, a little more often from chests.</p>
+    <h4>Weapons</h4>
+    <div class="it"><span class="dot" data-pic="pickaxe:0"></span><div><b>Pickaxe</b><p>Always in your hands. 20 damage per swing. Chops trees and walls for wood, and breaks builds.</p></div></div>
+    <div class="it"><span class="dot" data-pic="smg:0"></span><div><b>SMG</b><p>Sprays 11 shots a second, 30-round magazine. Best up close.</p><p class="tiers">Damage per shot: <span style="color:#7bd36a">Common 13</span> · <span style="color:#5aa8ff">Rare 14</span> · <span style="color:#f2c94c">Gold 15</span></p></div></div>
+    <div class="it"><span class="dot" data-pic="ar:1"></span><div><b>Assault Rifle</b><p>The all-rounder: accurate at range, 30-round magazine. Aim down sights for a tight spread.</p><p class="tiers">Damage per shot: <span style="color:#7bd36a">Common 24</span> · <span style="color:#5aa8ff">Rare 25</span> · <span style="color:#f2c94c">Gold 27</span></p></div></div>
+    <div class="it"><span class="dot" data-pic="shotgun:0"></span><div><b>Pump Shotgun</b><p>Fires 9 pellets per shot. Huge damage up close, little at range. 5 shells.</p><p class="tiers">Damage per shot: <span style="color:#7bd36a">Common 8 per pellet</span> · <span style="color:#5aa8ff">Rare 8.5 per pellet</span> · <span style="color:#f2c94c">Gold 9 per pellet</span></p></div></div>
+    <div class="it"><span class="dot" data-pic="sniper:1"></span><div><b>Bolt Sniper</b><p>Scoped, one shot per load, reaches across the whole map. A Rare one waits at the top of the Bell Tower every match.</p><p class="tiers">Damage per shot: <span style="color:#7bd36a">Common 70</span> · <span style="color:#5aa8ff">Rare 75</span> · <span style="color:#f2c94c">Gold 80</span></p></div></div>
+    <div class="it"><span class="dot" data-pic="grenade:0"></span><div><b>Grenade</b><p>Throw it and it goes off after about 3 seconds: 70 damage in a 6 m blast. Stacks to 4.</p></div></div>
+    <h4>Healing and shields</h4>
+    <div class="it"><span class="dot" data-pic="bandage:0"></span><div><b>Al's Burger</b><p>Heals 75 health, a little at a time, up to 100. 2 seconds to eat. Stacks to 2.</p></div></div>
+    <div class="it"><span class="dot" data-pic="bowl:0"></span><div><b>Purple Bowl</b><p>Heals 25 health, up to 100. 2.5 seconds. Stacks to 4.</p></div></div>
+    <div class="it"><span class="dot" data-pic="tea:0"></span><div><b>Blue Cup</b><p>+25 shield, up to 50. 2 seconds. Stacks to 6.</p></div></div>
+    <div class="it"><span class="dot" data-pic="bigtea:0"></span><div><b>BORG</b><p>+50 shield, up to 100. 5 seconds. Stacks to 2.</p></div></div>
+    <h4>Specials</h4>
+    <div class="it"><span class="dot" data-pic="dukear:3"></span><div><b>Duke AR</b><p>Only dropped by The Duke Devil, the boss who guards the quad. Glows red. 40 damage every shot and a 35-round magazine: better than any other AR.</p></div></div>
+    <div class="it"><span class="dot" data-pic="scooter:3"></span><div><b>Athlete Scooter of Death</b><p>One per match, somewhere outside. Hold it to ride across campus far faster than you can run.</p></div></div>
+    <div class="it"><span class="dot" data-pic="jordans:3"></span><div><b>Air Jordans</b><p>One pair per match, somewhere outside. Just carry them: you jump 4 times as high.</p></div></div>
+    <h4>Building</h4>
+    <div class="it"><span class="dot" data-pic="wood:0"></span><div><b>Wood</b><p>Collected with the pickaxe. Walls, floors and ramps cost 10 wood each (Z, X, C).</p></div></div>
+  </div>
+</div></div>
+<div id="notesModal" class="modal hidden"><div class="card">
+  <button class="x" data-close>Close</button><h3 class="hd">Patch notes</h3>
+  <ul class="notes"></ul>
+</div></div>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#mini{position:absolute;top:16px;left:16px;width:200px;height:200px;border-radius:14px;border:3px solid #fff;box-shadow:0 4px 0 rgba(19,41,75,.6);background:#13294b}
+#zoneInfo{position:absolute;top:224px;left:16px;width:200px;background:var(--panel);border-radius:10px;padding:6px 10px;font-weight:800;font-size:14px}
+#topR{position:absolute;top:16px;right:16px;display:flex;gap:8px}
+.pill{background:var(--panel);border-radius:10px;padding:6px 12px;font-weight:900;font-size:17px;display:flex;align-items:center;gap:6px}
+.pill small{font-weight:700;opacity:.7;font-size:12px}
+#feed{position:absolute;top:62px;right:16px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:14px}
+#feed div{background:rgba(19,41,75,.7);padding:3px 10px;border-radius:8px}
+#feed b{color:var(--cb)} #feed .me{color:var(--gold)}
+#vitals{position:absolute;left:16px;bottom:18px;width:290px}
+.vb{position:relative;height:24px;border-radius:8px;background:rgba(19,41,75,.75);overflow:hidden;margin-top:6px;border:2px solid rgba(255,255,255,.7)}
+.vb i{position:absolute;inset:0 auto 0 0;transition:width .15s}
+.vb span{position:relative;display:block;padding-left:9px;font-weight:900;font-size:14px;line-height:20px;text-shadow:0 1px 0 #000}
+#shB i{background:linear-gradient(#7cc6f5,#3b8fd0)} #hpB i{background:linear-gradient(#8ee06a,#45a336)}
+#hot{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+.sl.pk{width:52px;height:52px;align-self:end;margin-right:8px;opacity:.92}
+.sl{width:66px;height:66px;border-radius:12px;background:rgba(19,41,75,.72);border:3px solid rgba(255,255,255,.35);position:relative;display:grid;place-items:center;text-align:center;font-size:11px;line-height:1.05;font-weight:900;padding:4px}
+.sl.on{border-color:#fff;transform:translateY(-6px);box-shadow:0 6px 0 rgba(0,0,0,.25)}
+.sl .k{position:absolute;top:2px;left:6px;font-size:11px;opacity:.7}
+.sl .ic{width:58px;height:29px;margin-top:4px;filter:drop-shadow(0 1px 0 rgba(255,255,255,.35))}
+.sl .lb{position:absolute;bottom:3px;left:0;right:0;font-size:8.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.sl .n{position:absolute;bottom:2px;right:6px;font-size:13px}
+.sl .rb{position:absolute;left:5px;right:5px;bottom:-3px;height:4px;border-radius:3px}
+#ammoBox{position:absolute;right:18px;bottom:18px;text-align:right}
+#ammo{font-size:40px;line-height:1;text-shadow:0 3px 0 rgba(19,41,75,.8)}
+#ammo small{font-size:20px;opacity:.8}
+#reloadKey{display:flex;width:max-content;margin-left:auto;gap:8px;align-items:center;margin-top:8px;opacity:.75}
+#reloadKey kbd{font-size:16px;min-width:26px;text-align:center}
+#reloadKey.hot{opacity:1;box-shadow:0 0 0 2px var(--gold)}
+#wood{display:inline-flex;gap:6px;align-items:center;margin-top:8px}
+.plank{width:22px;height:12px;border-radius:3px;background:repeating-linear-gradient(0deg,#d3a26a 0 4px,#b98549 4px 6px);border:2px solid #7a5230}
+#buildHint{margin-top:6px;font-size:13px;opacity:.9}
+#cross{position:absolute;left:50%;top:50%;width:0;height:0}
+#roadName{position:absolute;top:14px;left:50%;transform:translateX(-50%);font:800 15px Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;background:rgba(19,41,75,.72);padding:4px 14px;border-radius:999px;opacity:0;transition:opacity .3s;white-space:nowrap}
+#roadName.on{opacity:1}
+#cross i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
+#cross b{position:absolute;box-sizing:border-box;filter:drop-shadow(0 0 1px #000)}
+#cross .ring{border:2px solid #fff;border-radius:50%}
+#cross .par{border:2.5px solid transparent;border-radius:50%}
+#cross .par.l{border-left-color:#fff}
+#cross .par.r{border-right-color:#fff}
+#hitm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0}
+#hitm i{position:absolute;left:12px;top:0;width:2px;height:8px;background:#fff;transform-origin:1px 13px}
+#hitm.head i{background:#ffd84a}
+#prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:var(--panel);padding:6px 14px;border-radius:10px;font-weight:800}
+#prompt .r{font-weight:900}
+#banner{position:absolute;left:50%;top:15%;transform:translateX(-50%);text-align:center;font-size:30px;text-shadow:0 3px 0 #13294b;white-space:nowrap;transition:opacity .4s}
+#banner small{display:block;font:800 15px Nunito,sans-serif;opacity:.9}
+#useBar{position:absolute;left:50%;top:56%;width:180px;margin-left:-90px;height:10px;border-radius:6px;background:rgba(19,41,75,.7);overflow:hidden}
+#useBar i{display:block;height:100%;background:#fff;width:0}
+#vig{position:absolute;inset:0;opacity:0;background:radial-gradient(circle,transparent 55%,rgba(220,30,30,.6))}
+#stormVig{position:absolute;inset:0;opacity:0;background:radial-gradient(circle,rgba(110,60,200,.15) 30%,rgba(90,30,170,.65))}
+#scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0 31vmin,#000 31.3vmin);display:none}
+#scope::before,#scope::after{content:"";position:absolute;background:#000}
+#scope::before{left:50%;top:0;bottom:0;width:2px}#scope::after{top:50%;left:0;right:0;height:2px}
+#dmgLayer div{position:absolute;font:900 20px Nunito,sans-serif;color:#fff;text-shadow:0 2px 0 #13294b;transform:translate(-50%,-50%)}
+#dmgLayer .s{color:#8fd3ff}#dmgLayer .h{color:#ffd84a;font-size:24px}
+#busTip{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);background:var(--panel);padding:10px 18px;border-radius:12px;font-weight:800;font-size:17px}
+</style>
+<div id="hud" class="hidden">
+  <canvas id="mini" width="200" height="200"></canvas>
+  <div id="zoneInfo">Storm forming…</div>
+  <div id="topR"><div class="pill"><small>Alive</small><span id="alive">100</span></div><div class="pill"><small>Elims</small><span id="kills">0</span></div></div>
+  <div id="feed"></div>
+  <div id="stormVig"></div><div id="vig"></div><div id="scope"></div>
+  <div id="dmgLayer"></div>
+  <div id="cross"></div>
+  <div id="roadName"></div>
+  <div id="hitm"><i style="transform:rotate(45deg)"></i><i style="transform:rotate(135deg)"></i><i style="transform:rotate(225deg)"></i><i style="transform:rotate(315deg)"></i></div>
+  <div id="banner" class="hd"></div>
+  <div id="maxMsg" class="hd"></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="useBar" class="hidden"><i></i></div>
+  <div id="busTip" class="hidden">Press <kbd>Space</kbd> to jump out of the P2P Express</div>
+  <div id="vitals"><div class="vb" id="shB"><i></i><span>0</span></div><div class="vb" id="hpB"><i></i><span>100</span></div></div>
+  <div id="hot"></div>
+  <div id="ammoBox"><div id="ammo" class="hd"></div><div id="reloadKey" class="pill"><kbd>R</kbd><small>reload</small></div><div id="wood" class="pill"><i class="plank"></i><span id="woodN">0</span><small>wood</small></div><div id="buildHint"><kbd>Z</kbd> wall <kbd>X</kbd> floor <kbd>C</kbd> ramp</div></div>
+</div>
+
+<style>
+.overlay{position:fixed;inset:0;display:grid;place-items:center;z-index:30;background:rgba(19,41,75,.55)}
+.play{font-family:"Luckiest Guy",sans-serif;font-size:34px;padding:14px 46px;background:var(--gold);color:var(--navy);box-shadow:0 6px 0 #b8901e}
+.overlay .card{text-align:center;min-width:min(420px,90vw)}
+.big{font-size:clamp(34px,5.6vw,64px);line-height:1;margin:4px 0 10px;text-shadow:0 4px 0 #13294b}
+.stats{display:flex;gap:18px;justify-content:center;margin:12px 0 20px;flex-wrap:wrap}
+.stats div{font-size:26px;font-weight:900}.stats small{display:block;font-size:12px;opacity:.7;font-weight:700}
+.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.sec{background:rgba(255,255,255,.15);color:#fff;padding:0 22px;font-weight:800}
+#mapOv canvas{width:min(86vh,92vw);height:min(86vh,92vw);border-radius:16px;border:4px solid #fff}
+</style>
+<div id="pause" class="overlay hidden"><div class="card"><div class="big hd">Paused</div><p>Click to jump back in.</p><div class="btns"><button class="play" id="resumeBtn" style="font-size:26px">Resume</button><button class="sec" id="quitBtn">Quit to menu</button></div></div></div>
+<div id="over" class="overlay hidden"><div class="card"><div id="overSub" style="font-weight:800;opacity:.8"></div><div class="big hd" id="overTitle"></div><div class="stats"><div><span id="stPlace"></span><small>Survived</small></div><div><span id="stKills"></span><small>Elims</small></div><div><span id="stDmg"></span><small>Damage</small></div></div><div class="btns"><button class="play" id="againBtn" style="font-size:26px">Play again</button><button class="sec" id="menuBtn">Main menu</button></div></div></div>
+<div id="mapOv" class="overlay hidden"><canvas id="bigMap" width="900" height="900"></canvas></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
