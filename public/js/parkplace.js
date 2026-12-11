@@ -1,7 +1,7 @@
 // 106 Park Place: a Dutch colonial (gambrel roof, full-width front dormer, gray lap siding, white trim) on Park Pl,
 // built from the "106 Park Pl 3D Build Reference". Every number below is in that document's frame, in feet:
 //   x = south -> north along Park Pl, z = back (west) -> front (east, the street), y = up; origin = rear-south corner
-//   of the main block at first-floor level. The whole group is scaled 1.3x (game characters are chunky) and turned
+//   of the main block at first-floor level. The whole group is scaled 1.75x (game characters are chunky and the camera sits behind them) and turned
 //   so the front faces the street. The basement is left out (the game's ground is solid at y 0).
 import { THREE, toon } from './core.js';
 import { W, addPoly, addSeg, addSlab, addStair, addCircle, addFootprint } from './world.js';
@@ -287,13 +287,7 @@ export function buildParkPlace(scene, map, b) {
     const rope = mat('rope', 0xd7c49a); for (const dz of [-1.2, 1.2]) box(bx + 8 - 0.05, bx + 8 + 0.05, 2, 22, bz + 3 + dz - 0.05, bz + 3 + dz + 0.05, rope); box(bx + 7.2, bx + 8.8, 2, 2.2, bz + 1.6, bz + 4.4, mat('seat', 0x8a5a36));
     box(bx - 6 - 0.05, bx - 6 + 0.05, 2.5, 22, bz - 4 - 0.05, bz - 4 + 0.05, rope); cyl(bx - 6, bz - 4, 1, 2.3, 2.5, mat('disc', 0x2e6fb0), 14);
     const bulb = toon(0xfff0b0, { emissive: 0xb89a30, noCache: true }); for (let t = 0; t <= 1.001; t += 0.07) { const x = bx + (0 - bx) * t, z = bz + (-10 - bz) * t, y = 16 - Math.sin(t * Math.PI) * 4 - t * 6; const s = new THREE.Mesh(new THREE.SphereGeometry(0.25, 6, 5), bulb); s.position.set(x, y, z); g.add(s); } }
-  // tall pines (bare trunks, canopy near the top)
-  for (const [x, z] of [[-12, -52], [-5, -88], [30, -90], [68, -72], [71, -22], [-30, 12], [71, 44], [-28, 48], [50, -84], [14, -64], [60, -95], [-15, -80]]) {
-    const h = 55 + ((x * 7 + z * 3) % 10 + 10) % 10; cyl(x, z, 0.9, 0, h - 8, mat('pbark', 0x6b4a32), 8); addCircle(...P(x, z), 0.9 * K, h * K);
-    for (const [y, r] of [[h - 12, 8], [h - 6, 6.5], [h - 1, 4.5]]) { const me = new THREE.Mesh(new THREE.ConeGeometry(r, 8, 9), mat('pine', C.pine)); me.position.set(x, y, z); me.castShadow = true; g.add(me); } }
-  // bare winter hardwoods
-  for (const [x, z] of [[-18, 44], [40, 47], [58, -8]]) { cyl(x, z, 1.1, 0, 30, mat('hbark', 0x7d7368), 8); addCircle(...P(x, z), 1.1 * K, 30 * K);
-    for (let i = 0; i < 6; i++) { const a = i * 1.05, br = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.45, 14, 6), mat('hbark', 0x7d7368)); br.position.set(x + Math.cos(a) * 4, 28 + (i % 3) * 3, z + Math.sin(a) * 4); br.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); g.add(br); } }
+  // (the lot's other trees are ordinary campus trees, listed in map.json's trees)
   // camellia / holly shrubs
   for (const [x, z] of [[-17, 35], [47, 34], [36, 40], [-18, 18], [51.5, -4], [63, -12]]) { const me = new THREE.Mesh(new THREE.IcosahedronGeometry(3.6, 1), mat('shrub', 0x2f4a2e)); me.scale.y = 0.85; me.position.set(x, 3, z); me.castShadow = true; g.add(me); addCircle(...P(x, z), 3.2 * K, 6 * K); }
   // dry-laid fieldstone walls (front with a gap for the walk, along the driveway, along the south side)
@@ -312,7 +306,7 @@ export function buildParkPlace(scene, map, b) {
   // ---------- footprints, clear zones (no random trees on the lot), loot ----------
   addFootprint([P(0, -10), P(18, -10), P(18, 0), P(42, 0), P(42, 36), P(0, 36)], F2 * K, { name: NAME });
   addFootprint(rectW(-14, 0, 0, 32), F1 * K, { name: NAME }); addFootprint(rectW(42, 52, 4, 30), F1 * K, { name: NAME });
-  for (const [x, z, r] of [[19, 13, 40], [30, -30, 22], [32, -56, 16], [59.5, 20, 12], [59.5, 45, 10], [-50, -10, 40], [-50, 35, 30], [20, -75, 25], [55, -70, 25], [10, 45, 12]]) { const [wx, wz] = P(x, z); (W.clearZones ||= []).push({ x: wx, z: wz, r: r * K }); }
+  for (const [x, z, r] of [[19, 13, 36], [33, -29, 17], [32, -56, 15], [59.5, 20, 9], [59.5, 45, 8], [19, 46, 6]]) { const [wx, wz] = P(x, z); (W.clearZones ||= []).push({ x: wx, z: wz, r: r * K }); }
   const chest = (x, z, y = 0, yaw = 0) => { const [wx, wz] = P(x, z); (W.fixedChests ||= []).push({ x: wx, y: y * K + 0.06, z: wz, yaw }); };
   chest(34, 6); chest(34, 25, F1); chest(32, -60); chest(9, -7, F1);
   const spot = (x, z, y = 0) => { const [wx, wz] = P(x, z); W.spots.push({ x: wx, y: y * K + 0.06, z: wz, level: y ? 1 : 0, bid: b }); };
