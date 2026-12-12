@@ -5,6 +5,8 @@ import { buildSuttons } from './suttons.js';
 import { buildPostOffice } from './postoffice.js';
 import { buildSouthBuilding } from './southbuilding.js';
 import { canesMural, cornerFront } from './shops.js';
+import { buildSundial } from './sundial.js';
+import { buildMorehead } from './morehead.js';
 import { assignShops, buildShopRow } from './shops.js';
 import { buildStudyCenter } from './studycenter.js';
 import { buildParkPlace } from './parkplace.js';
@@ -1396,6 +1398,8 @@ export function buildWorld(map, scene, hi) {
   { const cs = (map.shops || []).find(s => s.look === 'canes'); const cb = cs && map.buildings.find(b => pointInPoly(cs.x, cs.z, b.p)); if (cb) try { canesMural(THREE, scene, cb); } catch (e) { console.warn('canes mural', e); } }
   { const sbB = map.buildings.find(b => b.n === 'South Building'); if (sbB) try { buildSouthBuilding(scene, sbB); } catch (e) { console.warn('south building', e); } }
   { const pb = map.buildings.find(b => b.po); if (pb) try { buildPostOffice(scene, pb); } catch (e) { console.warn('post office', e); } }
+  try { buildSundial(scene, map); } catch (e) { console.warn('sundial', e); }
+  { const mb = map.buildings.find(b => b.n === 'Morehead Planetarium'); if (mb) try { buildMorehead(scene, mb); } catch (e) { console.warn('morehead', e); } }
   buildTrees(map, scene);
   buildProps(map, scene);
   buildCars(map, scene);
