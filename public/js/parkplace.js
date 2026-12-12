@@ -202,14 +202,14 @@ export function buildParkPlace(scene, map, b) {
   box(42, 53, 10, 10.6, 3, 31, mat('low', C.lowRoof)); box(42, 53.1, 9.7, 10, 2.9, 31.1, white);
   cyl(52, 30, 0.45, 0, 9.7, white, 14);   // round corner column of the sunroom
   // chimney: exterior brick, from grade up through the sunroom roof, past the main eave
-  const brick = mat('chim', C.chimney); box(42.2, 45, 0, 31.5, 12.5, 16.5, brick); box(42, 45.2, 31.2, 31.6, 12.3, 16.7, mat('cap', 0x6e3a2a));
+  const brick = mat('chim', C.chimney); box(42.2, 45, 10.6, 31.5, 12.5, 16.5, brick); /* starts at the sunroom roof: nothing stands in the sunroom */ box(42, 45.2, 31.2, 31.6, 12.3, 16.7, mat('cap', 0x6e3a2a));
   // fireplace inside the living room
   box(41, 42, 0, 4.5, 12.6, 16.9, brick); box(41.1, 41.6, 0.4, 2.8, 13.5, 16, mat('fire', 0x111111)); box(40.7, 42, 4.5, 4.8, 12.4, 17.1, white);
   // roof collision (rough): stand on the gambrel, the rear gable, the flat roofs; chimney is solid
   addPoly(rectW(-0.6, 42.6, -0.9, 5.5), 20.5 * K, { y0: F2 * K, name: NAME }); addPoly(rectW(-0.6, 42.6, 30.5, 36.9), 20.5 * K, { y0: F2 * K, name: NAME });
   addPoly(rectW(-0.6, 42.6, 5.5, 30.5), 24.8 * K, { y0: F2 * K, name: NAME }); addPoly(rectW(-0.6, 18.6, -10.6, -0.9), 20.2 * K, { y0: F2 * K, name: NAME });
   addSlab(rectW(-14.6, 0, -0.6, 32.6), [], 10.7 * K); addSlab(rectW(42, 53, 3, 31), [], 10.6 * K);
-  solid(42.2, 45, 12.5, 16.5, 31.5);
+  solid(42.2, 45, 12.5, 16.5, 31.5, 10.6);
 
   // ---------- front portico, lanterns, house number, stoop ----------
   box(16, 22, 8.4, 8.8, 36.2, 39.6, white); cyl(16.6, 39, 0.35, 0, 8.4, white); cyl(21.4, 39, 0.35, 0, 8.4, white);
@@ -255,7 +255,7 @@ export function buildParkPlace(scene, map, b) {
     g.add(m);
   };
   const PW = 4.4, PH = 3.33, SW = 2.3, SH = 3.45;
-  hang(paintingTexture('quad'), 'x', 42, 14.75, 7.2, -1, PW, PH);     // over the living-room fireplace
+  hang(paintingTexture('quad'), 'x', 23, 9.5, 5.2, +1, PW, PH);      // living room, on the wall across from the fireplace
   hang(paintingTexture('well'), 'x', 0, 26.5, 5.5, +1, PW, PH);       // dining room
   hang(paintingTexture('dusk'), 'z', 11, 19, 5.3, +1, PW * 0.8, PH * 0.8); // foyer
   hang(paintingTexture('ram'), 'z', 0, 11, 14.6, -1, PW * 0.8, PH * 0.8);  // window bedroom
@@ -271,36 +271,35 @@ export function buildParkPlace(scene, map, b) {
   const furn = (x0, x1, z0, z1, h, c, y = 0, coll = true) => { box(x0, x1, y + (y ? 0 : 0.12), y + h, z0, z1, typeof c === 'number' ? mat('f' + c, c) : c); if (coll && h > 1.2) solid(x0, x1, z0, z1, y + h, y); };
   const counter = mat('ctr', 0xe9e4d8), cab = mat('cab', C.cabinet), appl = mat('appl', 0xf4f4f2);
   // kitchen
-  furn(0.3, 2.3, 1, 15, 3, cab); box(0.2, 2.5, 3, 3.2, 1, 15, counter); furn(7.5, 12.2, 0.3, 2.3, 3, cab); box(7.5, 12.2, 3, 3.2, 0.2, 2.5, counter); // back-wall run sits past the porch door (x 4-7)
-  box(0.25, 1.4, 5.2, 7.6, 1, 15, cab); box(7.5, 12.2, 5.2, 7.6, 0.25, 1.4, cab);
-  furn(12.5, 14.7, 0.4, 2.8, 6.2, appl); furn(0.3, 2.3, 8, 10.5, 3.1, appl); box(0.3, 2.3, 3.1, 3.2, 8.2, 10.3, blackM);
+  /* side run starts past the fridge corner and is cut round the stove, so no two boxes share a face (no flicker) */ for (const [za, zb] of [[2.9, 8], [10.5, 15]]) { furn(0.3, 2.3, za, zb, 3, cab); box(0.2, 2.5, 3, 3.2, za, zb, counter); } furn(7.5, 12.2, 0.3, 2.3, 3, cab); box(7.5, 12.2, 3, 3.2, 0.2, 2.5, counter); // back-wall run sits past the porch door (x 4-7)
+  box(0.25, 1.4, 5.2, 7.6, 2.9, 15, cab); box(7.5, 12.2, 5.2, 7.6, 0.25, 1.4, cab);
+  furn(0.3, 2.6, 0.3, 2.7, 6.2, appl); /* fridge in the corner by the porch door */ furn(0.3, 2.35, 8, 10.5, 3.1, appl); box(0.5, 2.15, 3.1, 3.17, 8.25, 10.25, blackM); /* cooktop sits inside the stove's edges */
   // utility room: two fridges
   furn(16, 18.5, 0.3, 2.3, 6, appl); furn(19, 21.5, 0.3, 2.3, 6, appl);
   // dining
   furn(4, 11, 23, 30, 2.6, 0x4a2e1e); for (const [cx, cz] of [[5, 22], [8, 22], [5, 31], [8, 31], [3, 26.5], [12, 26.5]]) furn(cx - 0.7, cx + 0.7, cz - 0.7, cz + 0.7, 1.6, 0x4a2e1e, 0, false);
   furn(0.3, 1.2, 29, 35.5, 6.5, 0x7a5232);
-  // living room
-  const sofa = 0x6f8196; furn(26, 33, 32.5, 35, 2.6, sofa); furn(24, 26.5, 17, 26, 2.6, sofa); furn(28, 32, 24, 27, 1.5, 0x8a5a36);
-  furn(35, 40, 0.4, 1.6, 2.2, 0x2a2a2a); box(35.3, 39.7, 2.2, 5.6, 0.7, 0.9, blackM);
-  // double-decker couch on the back wall, between the utility-room door and the TV: a couch below, a second couch on a
-  // wooden platform above with a front rail, and a climbable ladder at the door end
-  { const x0 = 25.6, x1 = 34.4, z0 = 0.3, z1 = 3.4, fab = mat('ddFab', 0x2f3f5a), cush = mat('ddCush', 0x3d5275), wood = mat('ddWood', 0x6b4a32);
-    // lower couch
-    furn(x0, x1, z0, z1, 1.5, fab); box(x0 + 0.2, x1 - 0.2, 1.5, 1.85, z0 + 0.9, z1 - 0.15, cush); box(x0, x1, 1.5, 3.3, z0, z0 + 0.9, fab); box(x0, x0 + 0.6, 1.5, 2.4, z0, z1, fab); box(x1 - 0.6, x1, 1.5, 2.4, z0, z1, fab);
-    // corner posts and the upper platform
-    for (const px of [x0, x1]) for (const pz of [z0 + 0.05, z1 - 0.05]) { box(px - 0.25, px + 0.25, 0, 8, pz - 0.25, pz + 0.25, wood); solid(px - 0.25, px + 0.25, pz - 0.25, pz + 0.25, 8); }
-    box(x0, x1, 4.1, 4.6, z0, z1 + 0.1, wood); addSlab(rectW(x0, x1, z0, z1 + 0.1), [], 4.6 * K);
-    // upper couch
-    box(x0 + 0.6, x1 - 0.6, 4.6, 5.9, z0 + 0.9, z1 - 0.1, fab); box(x0 + 0.8, x1 - 0.8, 5.9, 6.2, z0 + 1, z1 - 0.2, cush); box(x0 + 0.6, x1 - 0.6, 4.6, 7.4, z0, z0 + 0.9, fab);
-    box(x0, x0 + 0.6, 4.6, 6.6, z0, z1, fab); box(x1 - 0.6, x1, 4.6, 6.6, z0, z1, fab); solid(x0 + 0.6, x1 - 0.6, z0 + 0.9, z1 - 0.1, 5.9, 4.6);
-    // front rail on the upper deck (open at the ladder end)
-    box(x0 + 2.2, x1, 6.6, 6.85, z1 - 0.05, z1 + 0.2, wood); for (let x = x0 + 2.2; x <= x1 + 0.01; x += 1.1) box(x - 0.08, x + 0.08, 4.6, 6.6, z1 - 0.05, z1 + 0.15, wood);
-    seg(x0 + 2.2, z1 + 0.1, x1, z1 + 0.1, 4.6, 7.2);
-    // ladder: two rails and rungs, leaning against the door end of the platform; a steep walkable ramp up to the top deck
-    for (const lz of [z0 + 0.5, z1 - 0.5]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.18, Math.hypot(1.9, 4.6) + 0.6, 0.18), wood); r.position.set(x0 - 0.95, 2.4, lz); r.rotation.z = -Math.atan2(1.9, 4.6); g.add(r); }
-    for (let i = 1; i <= 5; i++) { const t = i / 6; box(x0 - 1.9 + t * 1.9 - 0.08, x0 - 1.9 + t * 1.9 + 0.08, t * 4.6 - 0.06, t * 4.6 + 0.06, z0 + 0.4, z1 - 0.4, wood); }
-    const l0 = P(x0 - 1.95, z0 + 0.4); addStair({ ox: l0[0], oz: l0[1], ux: 0, uz: -1, vx: 1, vz: 0, len: 1.95 * K, wid: (z1 - z0 - 0.8) * K, y0: 0, y1: 4.6 * K });
+  // living room (from the house photo): window wall has the double-decker (gray couch on the floor, navy sofa up on a
+  // wooden platform behind it), fireplace on the right wall with the TV over the mantel, lamp table in that corner,
+  // a beige couch on the left facing the fireplace, a big wooden coffee table on a rug in the middle
+  { const x0 = 25.6, x1 = 34.4, z0 = 0.3, zP = 3.4, zG = 6.8, PT = 2.5;
+    const wood = mat('ddWood', 0x8a6a45), navy = mat('ddNavy', 0x1c2638), navyC = mat('ddNavyC', 0x25324a), gray = mat('ddGray', 0x9a968c), grayC = mat('ddGrayC', 0xaaa69b);
+    box(x0, x1, 0.12, PT, z0, zP, wood); solid(x0, x1, z0, zP, PT);                                                  // platform
+    box(x0 + 0.3, x1 - 0.3, PT, PT + 1.3, z0 + 1.0, zP - 0.05, navy); box(x0 + 0.5, x1 - 0.5, PT + 1.3, PT + 1.55, z0 + 1.05, zP - 0.15, navyC); // navy seat
+    box(x0 + 0.3, x1 - 0.3, PT, PT + 3.6, z0, z0 + 1.0, navy); for (const xa of [x0, x1 - 0.6]) box(xa, xa + 0.6, PT, PT + 2.2, z0, zP - 0.05, navy); // back, arms
+    for (const xm of [x0 + 3.1, x0 + 5.8]) box(xm - 0.04, xm + 0.04, PT + 1.3, PT + 3.4, z0 + 0.95, z0 + 1.0, navyC);   // recliner seams
+    solid(x0 + 0.6, x1 - 0.6, z0 + 1.0, zP, PT + 1.3, PT);
+    box(x0, x1, 0.12, 1.25, zP, zG, gray); box(x0 + 0.5, x1 - 0.5, 1.25, 1.6, zP + 1.0, zG - 0.1, grayC); solid(x0, x1, zP, zG, 1.25); // gray seat
+    box(x0, x1, 1.25, PT, zP, zP + 1.0, gray); solid(x0, x1, zP, zP + 1.0, PT, 1.25);                                  // its back, level with the platform
+    for (const xa of [x0, x1 - 0.7]) box(xa, xa + 0.7, 1.25, 2.1, zP, zG, gray);
   }
+  { const beige = mat('beige', 0xc9b48a), beigeC = mat('beigeC', 0xd8c59c);                                          // beige couch, facing the fireplace
+    box(23.4, 26.6, 0.12, 1.3, 8, 18, beige); box(24.4, 26.5, 1.3, 1.65, 8.6, 17.4, beigeC); box(23.4, 24.4, 1.3, 3.0, 8, 18, beige);
+    for (const za of [8, 17.3]) box(23.4, 26.6, 1.3, 2.2, za, za + 0.7, beige); solid(23.4, 26.6, 8, 18, 1.3); }
+  box(26.5, 39.5, 0.12, 0.16, 7.5, 20, mat('rug', 0x9b6a6a)); box(27.3, 38.7, 0.16, 0.17, 8.3, 19.2, mat('rug2', 0x7f9c9c));   // rug
+  furn(29, 34.5, 10.5, 15.5, 1.6, 0x5a3a22);                                                                          // coffee table
+  furn(39.3, 41.6, 0.6, 2.9, 2.2, 0x6b4a32); box(40.2, 40.7, 2.2, 3.6, 1.5, 2.0, mat('lampB', 0x3f6fb5)); box(39.8, 41.1, 3.6, 4.6, 1.1, 2.4, mat('shade', 0xefe6cf)); // lamp table in the corner
+  box(41.45, 41.7, 5.3, 9.0, 11.6, 17.9, blackM); box(41.4, 41.45, 5.4, 8.9, 11.7, 17.8, mat('tvGlass', 0x10141c)); // TV over the mantel
   // sunroom desks + chairs
   furn(43, 45.5, 6, 12, 2.6, 0x8a5a36); furn(47, 50, 20, 23, 2.6, 0x8a5a36); furn(45.7, 47, 8, 9.5, 1.8, 0x2a2a2a, 0, false); furn(47.8, 49.2, 23.3, 24.8, 1.8, 0x2a2a2a, 0, false);
   // wing: two beds (blue bedding), shower + toilet
@@ -310,14 +309,18 @@ export function buildParkPlace(scene, map, b) {
   furn(3, 7, -7, -3, 2.6, 0x8a5a36); furn(11.3, 17.7, -9.7, -8.5, 6, 0x8a5a36);
   // upstairs
   const U = F1;
-  furn(0.5, 3.8, 1, 7.5, 5, 0x8a5a36, U); box(0.6, 3.7, U + 2.6, U + 2.9, 1.1, 7.4, mat('bunk', 0x3f6fb5));   // bunk bed (Bed 4)
+  { /* bunk bed (Bed 4): open frame on four posts, two mattresses, along the wall and clear of the doorway (door at x 2-4.5 on z=0) */
+    const bx0 = 0.4, bx1 = 3.7, bz0 = 5.2, bz1 = 11.8, wd = mat('bunkW', 0x8a5a36), mt = mat('bunk', 0x3f6fb5), sh = mat('bunkS', 0xf2f0ea);
+    for (const px of [bx0, bx1 - 0.25]) for (const pz of [bz0, bz1 - 0.25]) box(px, px + 0.25, U, U + 4.6, pz, pz + 0.25, wd);
+    for (const y of [0.9, 3.0]) { box(bx0, bx1, U + y, U + y + 0.3, bz0, bz1, wd); box(bx0 + 0.15, bx1 - 0.15, U + y + 0.3, U + y + 0.75, bz0 + 0.15, bz1 - 0.15, mt); box(bx0 + 0.4, bx1 - 0.4, U + y + 0.75, U + y + 0.95, bz0 + 0.3, bz0 + 1.3, sh); }
+    box(bx1 - 0.1, bx1 + 0.05, U + 3.75, U + 4.3, bz0 + 1.8, bz1 - 0.25, wd);   /* little guard on the top bunk */
+    solid(bx0, bx1, bz0, bz1, 1.65 + U, U); }
   furn(1, 4.5, -9.5, -3.5, 2, 0xd9d4c7, U); furn(13, 16.5, -9.5, -3.5, 2, 0xd9d4c7, U);                       // window bedroom
   furn(37.5, 41.5, 1, 7.5, 2, 0x7a9bc4, U); furn(37.5, 41.5, 9, 15.5, 2, 0x7a9bc4, U);                       // Bed 2
   furn(1, 5, 27, 34, 2, 0xc4a77a, U); furn(10, 15, 34.5, 35.7, 2.6, 0x8a5a36, U);                            // Bed 3
   furn(37, 41.5, 28, 35, 2, 0x9fb0c7, U); furn(28, 33, 34.5, 35.7, 2.6, 0x8a5a36, U);                        // Bed 1
   shower(24.6, 28.2, 0.3, 3.9, U, 24.6, 3.9); toilet(19.5, 0.3, +1, U);           // hall bath
   shower(16.3, 20.1, 32.1, 35.7, U, 20.1, 32.1); toilet(24.8, 35.7, -1, U);         // shared bath
-  box(28.6, 33.4, U + 13.2 - U, U + 16.6 - U, 35.6, 35.75, mat('curtain', 0xe9e2cf)); // curtain on Bed 1's front window
   // AC condenser, electric meter
   furn(18.5, 21.5, -3.2, -0.2, 3, 0x9aa0a5); box(19, 21, 3, 3.05, -2.9, -0.5, blackM);
   box(-14.6, -14.25, 3.5, 5.3, 1, 2.4, mat('meter', 0x8e9499));

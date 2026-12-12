@@ -946,7 +946,10 @@ function buildTrees(map, scene) {
   const limb = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 1, 7), toon(0x5e4330, { roughness: 0.95 }), n * 4);
   const leaf = new THREE.InstancedMesh(blobG, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), n * 9);
   const pine = new THREE.InstancedMesh(coneG, toon(0xffffff, { roughness: 0.9 }), n * 3);
-  const litter = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false }), n);
+  const litter = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), (() => { /* a soft shadow, not brown leaves: dark in the middle, fading to nothing at the rim */
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); return new THREE.MeshBasicMaterial({ color: 0x0c1a08, alphaMap: t, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); })(), n);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), c = new THREE.Color(), UPv = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
   const greens = ['#3f7f2a', '#4a8f30', '#3a7426', '#557f2c', '#4c8a34'];
   const autumn = ['#c9782a', '#d89a2e', '#b8532a', '#a8392a', '#c9a23a', '#8f9a35', '#d0682a'];
