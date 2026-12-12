@@ -24,8 +24,9 @@ export class GeoBuf {
     (inn && inn.sign === 1 ? inn.buf : this).quad(P(0, 1, y0), P(L, 1, y0), P(L, 1, y1), P(0, 1, y1), [-dz, 0, dx], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], inn && inn.sign === 1 ? inn.col : col);
     (inn && inn.sign === -1 ? inn.buf : this).quad(P(L, -1, y0), P(0, -1, y0), P(0, -1, y1), P(L, -1, y1), [dz, 0, -dx], [[u1, v0], [u0, v0], [u0, v1], [u1, v1]], inn && inn.sign === -1 ? inn.col : col);
     // ends and top
-    this.quad(P(0, -1, y0), P(0, 1, y0), P(0, 1, y1), P(0, -1, y1), [-dx, 0, -dz], [[0, y0], [t, y0], [t, y1], [0, y1]], col);
-    this.quad(P(L, 1, y0), P(L, -1, y0), P(L, -1, y1), P(L, 1, y1), [dx, 0, dz], [[0, y0], [t, y0], [t, y1], [0, y1]], col);
+    /* end caps carry on the face's own texture mapping, so brick wraps round corners (no thin squeezed mortar strip that shimmers white) */
+    this.quad(P(0, -1, y0), P(0, 1, y0), P(0, 1, y1), P(0, -1, y1), [-dx, 0, -dz], [[u0 - t, v0], [u0, v0], [u0, v1], [u0 - t, v1]], col);
+    this.quad(P(L, 1, y0), P(L, -1, y0), P(L, -1, y1), P(L, 1, y1), [dx, 0, dz], [[u1, v0], [u1 + t, v0], [u1 + t, v1], [u1, v1]], col);
     this.quad(P(0, 1, y1), P(L, 1, y1), P(L, -1, y1), P(0, -1, y1), [0, 1, 0], [[0, 0], [0, 0], [0, 0], [0, 0]], col);
   }
   // axis-aligned-in-local-frame box given 4 world corners at the base
@@ -348,8 +349,11 @@ export function buildHollow(b, bufs, indoor) {
       { // the flight is a solid mass: you can't walk into it from the side or underneath, only up the steps
         const lo = up ? st.vc - LANE : st.vc, hi = lo + LANE, outer = up ? lo : hi, inner = up ? hi : lo, hiEnd = up ? st.u1 : st.u0;
         const W2 = (a, b) => { const p = f.toW(a), q = f.toW(b); addSeg(p[0], p[1], q[0], q[1], y0, y1 - 0.35, 0.08); };
-        W2([st.u0, outer], [st.u1, outer]);
-        if (up) W2([st.u0 + STAIR_L * 0.3, inner], [st.u1, inner]); else W2([st.u0, inner], [st.u1 - STAIR_L * 0.3, inner]);
+        /* the sides only block as high as the steps actually are there (no tall invisible wall beside the low steps) */
+        const side = (v, skip) => { for (let k = 0; k < steps; k++) { const ua = up ? st.u0 + k * sl : st.u1 - (k + 1) * sl, ub = ua + sl, top = y0 + (k + 1) * H / steps - 0.05;
+            if ((k + 1) * sl <= skip || top - y0 < 0.6) continue; /* low steps are stepped over anyway */
+            const p = f.toW([ua, v]), q = f.toW([ub, v]); addSeg(p[0], p[1], q[0], q[1], y0, top, 0.08); } };
+        side(outer, 0); side(inner, STAIR_L * 0.3);
         W2([hiEnd, lo], [hiEnd, hi]);
       }
     }
@@ -384,6 +388,22 @@ export function buildHollow(b, bufs, indoor) {
 // Everything is walk-through except dorm beds.
 const OPEN_USE = new Set(['library', 'hall', 'gym', 'museum', 'lounge', 'dining', 'store']);
 function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
+  /* a huge classroom floor (Hill Hall...) becomes a grid of real classrooms: partition walls with a doorway, each room furnished on its own */
+  if (use === 'class' && !sp.cell && ((sp.u1 - sp.u0) > 14 || (sp.v1 - sp.v0) > 13)) {
+    const nu = Math.max(1, Math.round((sp.u1 - sp.u0) / 10)), nv = Math.max(1, Math.round((sp.v1 - sp.v0) / 9));
+    const du = (sp.u1 - sp.u0) / nu, dv = (sp.v1 - sp.v0) / nv, PL = bufs.curPL, SR = bufs.curSt, yb = y0 + (y0 < 0.01 ? 0.08 : 0.03), wc = new THREE.Color('#ece6db');
+    const free = (a0, a1, b0, b1) => (!PL || rectInside(PL, Math.min(a0, a1), Math.max(a0, a1), Math.min(b0, b1), Math.max(b0, b1), 0.2)) && !(SR && Math.max(a0, a1) > SR[0] - 1.2 && Math.min(a0, a1) < SR[1] + 1.2 && Math.max(b0, b1) > SR[2] - 1.2 && Math.min(b0, b1) < SR[3] + 1.2);
+    /* one partition line, built in 1 m pieces that skip the stairwell, outside the footprint, and a 2.2 m doorway */
+    const part = (alongU, c, s0, s1, door) => { for (let s = s0; s < s1 - 0.05; s += 1) { const e = Math.min(s1, s + 1), m = (s + e) / 2;
+        if (Math.abs(m - door) < 1.1 || nearDoor(alongU, c, s, e)) continue;
+        const [a, b] = alongU ? [[s, c], [e, c]] : [[c, s], [c, e]]; if (!free(a[0] - 0.1, b[0] + 0.1, a[1] - 0.1, b[1] + 0.1)) continue;
+        const A = f.toW(a), Bw = f.toW(b); bufs.int.wall(A[0], A[1], Bw[0], Bw[1], yb - 0.03, yb + 3.4, 0.16, wc); addSeg(A[0], A[1], Bw[0], Bw[1], yb, yb + 3.4, 0.16); } };
+    const nearDoor = (alongU, c, s0, s1) => extDoors.some(([u, v]) => alongU ? (Math.abs(v - c) < 2.5 && u > s0 - 2.5 && u < s1 + 2.5) : (Math.abs(u - c) < 2.5 && v > s0 - 2.5 && v < s1 + 2.5));
+    for (let i = 1; i < nu; i++) for (let j = 0; j < nv; j++) part(false, sp.u0 + i * du, sp.v0 + j * dv, sp.v0 + (j + 1) * dv, sp.v0 + (j + 0.5) * dv + (j % 2 ? 2 : -2));
+    for (let j = 1; j < nv; j++) for (let i = 0; i < nu; i++) part(true, sp.v0 + j * dv, sp.u0 + i * du, sp.u0 + (i + 1) * du, sp.u0 + (i + 0.75) * du);
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) furnishRoom(bufs, f, { ...sp, cell: true, u0: sp.u0 + i * du, u1: sp.u0 + (i + 1) * du, v0: sp.v0 + j * dv, v1: sp.v0 + (j + 1) * dv }, y0, use, extDoors);
+    return;
+  }
   y0 += y0 < 0.01 ? 0.08 : 0.03; // sit on the floor surface (the ground floor slab is a little higher)
   const u0 = sp.u0 + 0.35, u1 = sp.u1 - 0.35, v0 = sp.v0 + 0.35, v1 = sp.v1 - 0.35;
   if (u1 - u0 < 2.6 || v1 - v0 < 2.4) return;
@@ -519,7 +539,7 @@ function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
     B(u0 + 0.07, u0 + 0.12, vm - bw / 2, vm + bw / 2, 0.88, 0.92, '#8a9199');                    // marker tray
     B(u0 + 0.9, u0 + 1.6, vm - 0.75, vm + 0.75, 0.74, 0.8, '#7a5a3c'); B(u0 + 0.95, u0 + 1.55, vm - 0.7, vm + 0.7, 0, 0.74, '#5d4330'); // teacher desk
     let n = 0;
-    for (let u = u0 + 2.4; u < u1 - 0.5 && n < 20; u += 1.35) for (let v = v0 + 0.55; v < v1 - 0.45 && n < 20; v += 1.15) {
+    for (let u = u0 + 2.4; u < u1 - 1.2 && n < 30; u += 1.35) for (let v = v0 + 0.55; v < v1 - 0.45 && n < 30; v += 1.15) {
       if (!ok(u - 0.32, u + 0.55, v - 0.4, v + 0.4)) continue;
       B(u - 0.3, u + 0.05, v - 0.38, v + 0.38, 0.72, 0.76, '#c9a36f');                          // desk top
       B(u - 0.28, u - 0.24, v - 0.05, v + 0.05, 0, 0.72, '#4a4f55');                             // desk leg
@@ -527,6 +547,8 @@ function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
       B(u + 0.28, u + 0.34, v - 0.03, v + 0.03, 0, 0.44, '#4a4f55'); n++;
     }
     for (const v of [v0 + 0.2, v1 - 0.2]) B(u1 - 0.25, u1, v - 0.15, v + 0.15, 0, 0.3, '#5a6a75');  // backpacks / bins
+    if (v1 - v0 > 3.4) { B(u1 - 0.4, u1, v1 - 2.0, v1 - 0.5, 0, 1.8, '#7a5a3c'); for (const y of [0.45, 0.95, 1.45]) B(u1 - 0.42, u1 - 0.38, v1 - 1.95, v1 - 0.55, y, y + 0.32, pick(['#b33a3a', '#2f5d8a', '#3f7a4a', '#c99a2e'])); } /* bookshelf at the back */
+    B(u0, u0 + 0.06, vm - 0.2, vm + 0.2, 2.35, 2.75, '#fbfbf8'); B(u0 + 0.06, u0 + 0.08, vm - 0.02, vm + 0.02, 2.5, 2.68, '#222'); /* clock over the board */
     // now and then a framed painting hangs on the front wall beside the whiteboard (the Ram, the Old Well, ...)
     if (bufs.art && Math.random() < 0.2) { const pw = 1.25, ph = pw * 436 / 576, va = vm + bw / 2 + 0.4, vb = va + pw;
       if (vb < v1 - 0.2 && ok(u0 - 0.02, u0 + 0.06, va - 0.03, vb + 0.03, 0.05))

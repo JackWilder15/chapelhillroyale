@@ -5,6 +5,7 @@
 //   so the front faces the street. The basement is left out (the game's ground is solid at y 0).
 import { THREE, toon } from './core.js';
 import { W, addPoly, addSeg, addSlab, addStair, addCircle, addFootprint } from './world.js';
+import { paintingTexture, posterTexture, disposeArt } from './art.js';
 
 const C = {
   siding: 0xb9bec2, trim: 0xffffff, roof: 0x4a4f55, lowRoof: 0x6a6f75, black: 0x1c1c1c, brickRed: 0xa0472f, chimney: 0x8b4a35,
@@ -217,6 +218,55 @@ export function buildParkPlace(scene, map, b) {
   for (const lx of [16.9, 21.1]) { box(lx - 0.3, lx + 0.3, 5.2, 6.4, 36.25, 36.75, blackM); box(lx - 0.2, lx + 0.2, 5.35, 6.2, 36.3, 36.8, toon(0xffd27a, { emissive: 0x9a6a10, noCache: true })); }
   { const n = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.8), new THREE.MeshBasicMaterial({ map: tex(128, 48, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = '#1c1c1c'; x.font = 'bold 34px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('106', w / 2, h / 2 + 2); }) })); n.position.set(19, 7.85, 36.3); g.add(n); }
 
+  // ---------- bathroom fixtures ----------
+  // toilet against a wall at z = zw (face = +1: it faces +z, away from a wall at its back; -1: the other way)
+  const porc = toon(0xf7f7f4, { emissive: 0x4a4a48, noCache: true });
+  function toilet(x, zw, face, y) {
+    const zt = zw + face * 0.45; box(x - 0.9, x + 0.9, y + 1.6, y + 3.1, Math.min(zt, zt + face * 0.75), Math.max(zt, zt + face * 0.75), porc);     // tank
+    box(x - 0.95, x + 0.95, y + 3.1, y + 3.25, Math.min(zt - face * 0.05, zt + face * 0.8), Math.max(zt - face * 0.05, zt + face * 0.8), porc);
+    const bowlZ = zt + face * 1.75, bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.6, 1.4, 16), porc); bowl.scale.z = 1.3; bowl.position.set(x, y + 0.85, bowlZ); bowl.castShadow = true; g.add(bowl);
+    const seat = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.13, 8, 20), porc); seat.rotation.x = Math.PI / 2; seat.scale.y = 1.3; seat.position.set(x, y + 1.6, bowlZ); g.add(seat);
+    const lid = new THREE.Mesh(new THREE.CircleGeometry(0.8, 18), porc); lid.rotation.x = -Math.PI / 2; lid.scale.y = 1.3; lid.position.set(x, y + 1.62, bowlZ); g.add(lid);
+    box(x - 0.5, x + 0.5, y, y + 0.3, Math.min(zt + face * 1.2, zt + face * 2.2), Math.max(zt + face * 1.2, zt + face * 2.2), porc);
+    solid(x - 0.9, x + 0.9, Math.min(zw, bowlZ + face * 1.1), Math.max(zw, bowlZ + face * 1.1), 1.6, y);
+  }
+  // walk-in shower: low tray, a glass wall and glass door panel, tiled back, chrome head and pipe
+  const glassP = new THREE.MeshStandardMaterial({ color: 0xcfe6ef, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+  // gx / gz: which side (x0 or x1, z0 or z1) is open to the room and gets glass; the other two sides are bathroom walls
+  function shower(x0, x1, z0, z1, y, gx, gz) {
+    box(x0, x1, y + 0.12, y + 0.4, z0, z1, porc);
+    box(x0 + 0.2, x1 - 0.2, y + 0.4, y + 0.42, z0 + 0.2, z1 - 0.2, mat('drain', 0xc9d1d6));
+    const H = 7.2, chrome = mat('chrome', 0xc0c6cc), wx = gx === x0 ? x1 : x0, wz = gz === z0 ? z1 : z0;
+    for (const [px, pz, w, rot] of [[gx, (z0 + z1) / 2, z1 - z0, Math.PI / 2], [(x0 + x1) / 2, gz, x1 - x0, 0]]) { const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, H - 0.4), glassP); pane.position.set(px, y + 0.4 + (H - 0.4) / 2, pz); pane.rotation.y = rot; pane.renderOrder = 3; g.add(pane); }
+    box(gx - 0.05, gx + 0.05, y + 0.4, y + H, gz - 0.05, gz + 0.05, chrome);                                     // corner post
+    box(Math.min(gx, wx), Math.max(gx, wx), y + H - 0.05, y + H + 0.05, gz - 0.05, gz + 0.05, chrome);          // top rail
+    const pz = wz + (gz > wz ? 0.35 : -0.35), px = (x0 + x1) / 2;                                               // pipe + head on the back wall
+    box(px - 0.08, px + 0.08, y + 0.4, y + 6.6, pz - 0.08, pz + 0.08, chrome);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.2, 0.18, 14), chrome); head.position.set(px, y + 6.5, pz + (gz > wz ? 0.35 : -0.35)); head.rotation.x = (gz > wz ? 1 : -1) * Math.PI / 2.6; g.add(head);
+    seg(gx, z0, gx, z1, y, y + H); seg(x0, gz, x1, gz, y, y + H);
+    void wx;
+  }
+  // ---------- art and posters (the same paintings and dorm posters as the rest of campus) ----------
+  // on a wall line axis = c, centred at a, facing +1/-1 across that axis
+  const hang = (tex, axis, c, a, y, face, w, h) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+    const off = c + face * (T / 2 + 0.06);
+    if (axis === 'x') { m.position.set(off, y, a); m.rotation.y = face > 0 ? Math.PI / 2 : -Math.PI / 2; } else { m.position.set(a, y, off); m.rotation.y = face > 0 ? 0 : Math.PI; }
+    g.add(m);
+  };
+  const PW = 4.4, PH = 3.33, SW = 2.3, SH = 3.45;
+  hang(paintingTexture('quad'), 'x', 42, 14.75, 7.2, -1, PW, PH);     // over the living-room fireplace
+  hang(paintingTexture('well'), 'x', 0, 26.5, 5.5, +1, PW, PH);       // dining room
+  hang(paintingTexture('dusk'), 'z', 11, 19, 5.3, +1, PW * 0.8, PH * 0.8); // foyer
+  hang(paintingTexture('ram'), 'z', 0, 11, 14.6, -1, PW * 0.8, PH * 0.8);  // window bedroom
+  hang(posterTexture('rise'), 'x', 0, 22.6, 14.6, +1, SW, SH);        // Bed 3
+  hang(posterTexture('squad'), 'x', 42, 21.5, 14.6, -1, SW, SH);      // Bed 1
+  hang(posterTexture('rush'), 'z', 16.5, 37, 14.6, -1, SW, SH);       // Bed 2
+  hang(posterTexture('coach'), 'z', 13.5, 6.5, 14.6, -1, SW, SH);     // Bed 4
+  hang(posterTexture('rise'), 'z', 10, -6.25, 5.2, +1, SW * 0.85, SH * 0.85); // wing bedroom
+  hang(posterTexture('rush'), 'z', 36, 31.5, 5.2, -1, SW, SH);        // living room, between the front windows
+  disposeArt();
+
   // ---------- furniture (heights above each floor) ----------
   const furn = (x0, x1, z0, z1, h, c, y = 0, coll = true) => { box(x0, x1, y + (y ? 0 : 0.12), y + h, z0, z1, typeof c === 'number' ? mat('f' + c, c) : c); if (coll && h > 1.2) solid(x0, x1, z0, z1, y + h, y); };
   const counter = mat('ctr', 0xe9e4d8), cab = mat('cab', C.cabinet), appl = mat('appl', 0xf4f4f2);
@@ -232,11 +282,30 @@ export function buildParkPlace(scene, map, b) {
   // living room
   const sofa = 0x6f8196; furn(26, 33, 32.5, 35, 2.6, sofa); furn(24, 26.5, 17, 26, 2.6, sofa); furn(28, 32, 24, 27, 1.5, 0x8a5a36);
   furn(35, 40, 0.4, 1.6, 2.2, 0x2a2a2a); box(35.3, 39.7, 2.2, 5.6, 0.7, 0.9, blackM);
+  // double-decker couch on the back wall, between the utility-room door and the TV: a couch below, a second couch on a
+  // wooden platform above with a front rail, and a climbable ladder at the door end
+  { const x0 = 25.6, x1 = 34.4, z0 = 0.3, z1 = 3.4, fab = mat('ddFab', 0x2f3f5a), cush = mat('ddCush', 0x3d5275), wood = mat('ddWood', 0x6b4a32);
+    // lower couch
+    furn(x0, x1, z0, z1, 1.5, fab); box(x0 + 0.2, x1 - 0.2, 1.5, 1.85, z0 + 0.9, z1 - 0.15, cush); box(x0, x1, 1.5, 3.3, z0, z0 + 0.9, fab); box(x0, x0 + 0.6, 1.5, 2.4, z0, z1, fab); box(x1 - 0.6, x1, 1.5, 2.4, z0, z1, fab);
+    // corner posts and the upper platform
+    for (const px of [x0, x1]) for (const pz of [z0 + 0.05, z1 - 0.05]) { box(px - 0.25, px + 0.25, 0, 8, pz - 0.25, pz + 0.25, wood); solid(px - 0.25, px + 0.25, pz - 0.25, pz + 0.25, 8); }
+    box(x0, x1, 4.1, 4.6, z0, z1 + 0.1, wood); addSlab(rectW(x0, x1, z0, z1 + 0.1), [], 4.6 * K);
+    // upper couch
+    box(x0 + 0.6, x1 - 0.6, 4.6, 5.9, z0 + 0.9, z1 - 0.1, fab); box(x0 + 0.8, x1 - 0.8, 5.9, 6.2, z0 + 1, z1 - 0.2, cush); box(x0 + 0.6, x1 - 0.6, 4.6, 7.4, z0, z0 + 0.9, fab);
+    box(x0, x0 + 0.6, 4.6, 6.6, z0, z1, fab); box(x1 - 0.6, x1, 4.6, 6.6, z0, z1, fab); solid(x0 + 0.6, x1 - 0.6, z0 + 0.9, z1 - 0.1, 5.9, 4.6);
+    // front rail on the upper deck (open at the ladder end)
+    box(x0 + 2.2, x1, 6.6, 6.85, z1 - 0.05, z1 + 0.2, wood); for (let x = x0 + 2.2; x <= x1 + 0.01; x += 1.1) box(x - 0.08, x + 0.08, 4.6, 6.6, z1 - 0.05, z1 + 0.15, wood);
+    seg(x0 + 2.2, z1 + 0.1, x1, z1 + 0.1, 4.6, 7.2);
+    // ladder: two rails and rungs, leaning against the door end of the platform; a steep walkable ramp up to the top deck
+    for (const lz of [z0 + 0.5, z1 - 0.5]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.18, Math.hypot(1.9, 4.6) + 0.6, 0.18), wood); r.position.set(x0 - 0.95, 2.4, lz); r.rotation.z = -Math.atan2(1.9, 4.6); g.add(r); }
+    for (let i = 1; i <= 5; i++) { const t = i / 6; box(x0 - 1.9 + t * 1.9 - 0.08, x0 - 1.9 + t * 1.9 + 0.08, t * 4.6 - 0.06, t * 4.6 + 0.06, z0 + 0.4, z1 - 0.4, wood); }
+    const l0 = P(x0 - 1.95, z0 + 0.4); addStair({ ox: l0[0], oz: l0[1], ux: 0, uz: -1, vx: 1, vz: 0, len: 1.95 * K, wid: (z1 - z0 - 0.8) * K, y0: 0, y1: 4.6 * K });
+  }
   // sunroom desks + chairs
   furn(43, 45.5, 6, 12, 2.6, 0x8a5a36); furn(47, 50, 20, 23, 2.6, 0x8a5a36); furn(45.7, 47, 8, 9.5, 1.8, 0x2a2a2a, 0, false); furn(47.8, 49.2, 23.3, 24.8, 1.8, 0x2a2a2a, 0, false);
   // wing: two beds (blue bedding), shower + toilet
   for (const [z0, z1] of [[15, 21], [24, 30]]) { furn(-13, -9, z0, z1, 2, 0x3f6fb5); box(-13, -12.5, 0.12, 3.2, z0, z1, mat('hb', 0x6b4a32)); }
-  furn(-13.7, -10.5, 0.3, 3.5, 7, mat('shower', 0xe8eef2)); furn(-7.5, -6, 0.4, 2, 2.2, appl);
+  shower(-13.7, -10.2, 0.3, 3.8, 0, -10.2, 3.8); toilet(-6.8, 0.3, +1, 0);   // wing bath
   // back porch breakfast table, pantry shelving
   furn(3, 7, -7, -3, 2.6, 0x8a5a36); furn(11.3, 17.7, -9.7, -8.5, 6, 0x8a5a36);
   // upstairs
@@ -246,7 +315,8 @@ export function buildParkPlace(scene, map, b) {
   furn(37.5, 41.5, 1, 7.5, 2, 0x7a9bc4, U); furn(37.5, 41.5, 9, 15.5, 2, 0x7a9bc4, U);                       // Bed 2
   furn(1, 5, 27, 34, 2, 0xc4a77a, U); furn(10, 15, 34.5, 35.7, 2.6, 0x8a5a36, U);                            // Bed 3
   furn(37, 41.5, 28, 35, 2, 0x9fb0c7, U); furn(28, 33, 34.5, 35.7, 2.6, 0x8a5a36, U);                        // Bed 1
-  furn(24.3, 28.2, 0.3, 3.5, 7, mat('shower', 0xe8eef2), U); furn(16.3, 20, 32.5, 35.7, 7, mat('shower', 0xe8eef2), U); furn(24, 25.5, 33.8, 35.6, 2.2, appl, U); // baths
+  shower(24.6, 28.2, 0.3, 3.9, U, 24.6, 3.9); toilet(19.5, 0.3, +1, U);           // hall bath
+  shower(16.3, 20.1, 32.1, 35.7, U, 20.1, 32.1); toilet(24.8, 35.7, -1, U);         // shared bath
   box(28.6, 33.4, U + 13.2 - U, U + 16.6 - U, 35.6, 35.75, mat('curtain', 0xe9e2cf)); // curtain on Bed 1's front window
   // AC condenser, electric meter
   furn(18.5, 21.5, -3.2, -0.2, 3, 0x9aa0a5); box(19, 21, 3, 3.05, -2.9, -0.5, blackM);
@@ -294,7 +364,7 @@ export function buildParkPlace(scene, map, b) {
   // ---------- footprints, clear zones (no random trees on the lot), loot ----------
   addFootprint([P(0, -10), P(18, -10), P(18, 0), P(42, 0), P(42, 36), P(0, 36)], F2 * K, { name: NAME });
   addFootprint(rectW(-14, 0, 0, 32), F1 * K, { name: NAME }); addFootprint(rectW(42, 52, 4, 30), F1 * K, { name: NAME });
-  for (const [x, z, r] of [[19, 13, 36], [33, -29, 17], [32, -56, 15], [59.5, 20, 9], [59.5, 45, 8], [19, 46, 6]]) { const [wx, wz] = P(x, z); (W.clearZones ||= []).push({ x: wx, z: wz, r: r * K }); }
+  for (const [x, z, r] of [[19, 13, 36], [33, -29, 17], [32, -56, 15], [59.5, 20, 9], [59.5, 45, 8], [19, 46, 6], [6, -44, 45]]) /* the beech stands alone */ { const [wx, wz] = P(x, z); (W.clearZones ||= []).push({ x: wx, z: wz, r: r * K }); }
   const chest = (x, z, y = 0, yaw = 0) => { const [wx, wz] = P(x, z); (W.fixedChests ||= []).push({ x: wx, y: y * K + 0.06, z: wz, yaw }); };
   chest(34, 6); chest(34, 25, F1); chest(32, -60); chest(9, -7, F1);
   const spot = (x, z, y = 0) => { const [wx, wz] = P(x, z); W.spots.push({ x: wx, y: y * K + 0.06, z: wz, level: y ? 1 : 0, bid: b }); };

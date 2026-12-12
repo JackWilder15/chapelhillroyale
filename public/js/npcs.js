@@ -150,7 +150,7 @@ export function updateNPC(a, dt) {
 }
 
 // Marta hands out a heal every 40 s
-// ten of the best-known Bible verses (King James Version), handed out in order
+// ten of the best-known Bible verses (King James Version), handed out at random (never the same one twice in a row, even after a reload)
 const VERSES = [
   ['John 3:16', 'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.'],
   ['Philippians 4:13', 'I can do all things through Christ which strengtheneth me.'],
@@ -163,7 +163,12 @@ const VERSES = [
   ['Matthew 11:28', 'Come unto me, all ye that labour and are heavy laden, and I will give you rest.'],
   ['Psalm 46:1', 'God is our refuge and strength, a very present help in trouble.'],
 ];
-let verseI = 0;
+function nextVerse() {
+  let last = -1; try { last = +(localStorage.getItem('chr_verse') ?? -1); } catch (e) {}
+  let i = Math.floor(Math.random() * VERSES.length); if (i === last) i = (i + 1 + Math.floor(Math.random() * (VERSES.length - 1))) % VERSES.length;
+  try { localStorage.setItem('chr_verse', String(i)); } catch (e) {}
+  return VERSES[i];
+}
 const WHIZ = ['Have a magnificent Monday!', 'Have a terrific Tuesday!', 'Have a wonderful Wednesday!', 'Have a thankful Thursday!', 'Have a fantastic Friday!'];
 const RITA = ['Go ahead, sweetie!', 'How you doing, baby?'];
 let whizI = 0, ritaI = 0;
@@ -173,7 +178,7 @@ export function talkTo(npc) {
   if (npc.talk === 'chancellor') { npc.shakeT = 1.2; G.player.shakeT = 1.2; return 'Chancellor Lee Roberts shakes your hand.'; } return npc.talk === 'madison' ? talkToMadison(npc) : talkToMarta(npc); }
 function talkToMadison(m) {
   if (m.cooldown > 0) return `Madison: "Come back in ${Math.ceil(m.cooldown)}s."`;
-  const p = G.player, [ref, txt] = VERSES[verseI++ % VERSES.length];
+  const p = G.player, [ref, txt] = nextVerse();
   p.shield = 100; m.cooldown = 45; sfx('heal', 0.6);
   return `Madison: "${txt}" (${ref} KJV)  +100 shield`;
 }

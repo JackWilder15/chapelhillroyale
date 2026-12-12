@@ -64,6 +64,9 @@ export function placement(a0, type) {
     const ix = Math.floor(a.pos.x / GS), iz = Math.floor(a.pos.z / GS);
     return axisX ? { type, ix: fx > 0 ? ix + 1 : ix, iy, iz, dir: 0 } : { type, ix, iy, iz: fz > 0 ? iz + 1 : iz, dir: 1 };
   }
+  if (type === 'floor' && a0.pitch < -0.8) { /* looking down: the floor goes right under you, at the grid level just below your feet (jump + floor) */
+    return { type, ix: Math.floor(a.pos.x / GS), iy: Math.max(0, Math.floor((feet + 0.3) / GS)), iz: Math.floor(a.pos.z / GS), dir: 0 };
+  }
   const reach = type === 'ramp' ? 2.6 : 3;
   const ix = Math.floor((a.pos.x + fx * reach) / GS), iz = Math.floor((a.pos.z + fz * reach) / GS);
   const on = a.standingOn;

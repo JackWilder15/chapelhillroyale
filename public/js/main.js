@@ -312,16 +312,16 @@ function nearestInteract() {
 // walking over consumables you already carry tops up that stack automatically (Blue Cups, BORGs, burgers, bowls, med kits, grenades)
 // the first time a player ever picks up each heal / shield item, a short note says what it does
 const ITEM_TIPS = {
-  bandage: "Al's Burger: heals 75 health, a bit at a time, up to 100. Pick it in your hotbar (1-5) and click to eat.",
-  bowl: 'Purple Bowl: heals 25 health, up to 100. Pick it in your hotbar (1-5) and click to eat.',
-  tea: 'Blue Cup: gives you 25 shield, up to 50. Shield takes damage before your health. Pick it in your hotbar (1-5) and click to drink.',
-  bigtea: 'BORG: gives you 50 shield, up to 100. Shield takes damage before your health. Pick it in your hotbar (1-5) and click to drink.',
+  bandage: "Al's Burger: heals 75 health, up to 100",
+  bowl: 'Purple Bowl: heals 25 health, up to 100',
+  tea: 'Blue Cup: +25 shield, up to 50',
+  bigtea: 'BORG: +50 shield, up to 100',
 };
 function itemTip(id) {
   if (!ITEM_TIPS[id]) return;
   let seen = {}; try { seen = JSON.parse(localStorage.getItem('chr_tips') || '{}'); } catch (e) {}
   if (seen[id]) return; seen[id] = 1; try { localStorage.setItem('chr_tips', JSON.stringify(seen)); } catch (e) {}
-  const el = $('maxMsg'); el.textContent = ITEM_TIPS[id]; el.classList.add('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 6500);
+  const el = $('maxMsg'); el.textContent = ITEM_TIPS[id]; el.classList.remove('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 4000);
 }
 function autoPickup(p) {
   if (!p.alive || p.state !== 'ground') return;
@@ -475,9 +475,12 @@ function updateFx(dt) {
 }
 // damage numbers
 const dmgLayer = $('dmgLayer'); const nums = [];
-function dmgNumber(pos, amt, cls) {
+function dmgNumber(pos, amt, cls, who) {
+  /* shotgun pellets from one blast land together: hits on the same target within 0.1 s add up into one number */
+  const prev = who && nums.find(n => n.who === who && n.t < 0.1);
+  if (prev) { prev.amt += amt; prev.el.textContent = Math.round(prev.amt); if (cls === 'h' || (cls === 's' && prev.el.className === '')) prev.el.className = cls; return; }
   const el = document.createElement('div'); el.textContent = amt; el.className = cls; dmgLayer.appendChild(el);
-  nums.push({ el, pos: pos.clone().add(new THREE.Vector3(rand(-.4, .4), 2.2, rand(-.4, .4))), t: 0 });
+  nums.push({ el, who, amt, pos: pos.clone().add(new THREE.Vector3(rand(-.4, .4), 2.2, rand(-.4, .4))), t: 0 }); el.textContent = Math.round(amt);
 }
 function updateNums(dt) {
   for (let i = nums.length - 1; i >= 0; i--) {
@@ -489,7 +492,7 @@ function updateNums(dt) {
 }
 let hitT = 0, hurtT = 0;
 G.onDamage = (t, amt, src, head, shield) => {
-  if (src === G.player && t !== G.player) { hitT = 0.25; $('hitm').classList.toggle('head', !!head); sfx(head ? 'head' : 'hit', 0.45); dmgNumber(t.pos, amt, head ? 'h' : shield ? 's' : ''); }
+  if (src === G.player && t !== G.player) { hitT = 0.25; $('hitm').classList.toggle('head', !!head); sfx(head ? 'head' : 'hit', 0.45); dmgNumber(t.pos, amt, head ? 'h' : shield ? 's' : '', t); }
   if (t === G.player) { hurtT = 0.5; sfx('hurt', 0.35); }
 };
 G.onKill = (t, src) => {

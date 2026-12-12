@@ -300,7 +300,7 @@ function makeGroundCanvas(map, px, withBuildings) {
       let cx = 0, cz = 0; a.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= a.p.length; cz /= a.p.length;
       x.save(); drawPoly(x, a.p, tf); x.clip();
       const [ox, oy] = tf([cx, cz]); x.translate(ox, oy); x.rotate(ang);
-      if (kind === 'parking') { x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 0.15 * k; for (let u = -150; u < 150; u += 2.7) { x.beginPath(); x.moveTo(u * k, -150 * k); x.lineTo(u * k, 150 * k); x.stroke(); } x.fillStyle = PAL.parking; for (let v = -150; v < 150; v += 16) x.fillRect(-150 * k, (v + 5.2) * k, 300 * k, 5.6 * k); }
+      if (kind === 'parking') { /* stall lines are real meshes now (paintStalls) */ }
       else { for (let u = -150, i = 0; u < 150; u += 5, i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(0,40,0,.07)'; x.fillRect(u * k, -150 * k, 5 * k, 300 * k); } }
       x.restore();
       if (kind === 'pitch') { x.save(); drawPoly(x, a.p, tf); x.clip(); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 0.6 * k; drawPoly(x, a.p, tf); x.stroke();
@@ -1067,7 +1067,18 @@ export function updateFlag(t) { // a steady breeze ripples the cloth, more towar
 function buildStreetSigns(map, scene) {
   const named = map.roads.filter(r => r.n && r.w >= 5 && !/Path|Walk|Alley|Court$/i.test(r.n));
   const ab = n => n.replace(/^East /, 'E ').replace(/^West /, 'W ').replace(/^North /, 'N ').replace(/^South (?=\w+ (Street|Road))/, 'S ').replace(/ Street$/, ' St').replace(/ Road$/, ' Rd').replace(/ Avenue$/, ' Ave').replace(/ Drive$/, ' Dr').replace(/ Boulevard$/, ' Blvd').replace(/ Lane$/, ' Ln');
-  const texCache = new Map(), tex = n => { if (!texCache.has(n)) texCache.set(n, textTexture(ab(n).toUpperCase(), { font: '800 60px Nunito, Arial, sans-serif', w: 512, h: 96, bg: '#7cb8e4', color: '#ffffff', stroke: '#13294b' })); return texCache.get(n); };
+  const signTex = txt => { /* the font shrinks until the whole name fits inside the blue blade with a margin */
+    const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d');
+    x.fillStyle = '#7cb8e4'; x.fillRect(0, 0, 512, 96); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    let px = 60; do { x.font = `800 ${px}px Nunito, Arial, sans-serif`; } while (x.measureText(txt).width + px * 0.16 > 512 - 44 && --px > 18);
+    x.lineWidth = Math.max(4, px / 6); x.strokeStyle = '#13294b'; x.strokeText(txt, 256, 50); x.fillStyle = '#fff'; x.fillText(txt, 256, 50);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const texCache = new Map(), tex = n => { if (!texCache.has(n)) texCache.set(n, signTex(ab(n).toUpperCase())); return texCache.get(n); };
+  /* how far a point sits inside any road's pavement (negative = clear of every road) */
+  const onRoad = (px, pz) => { let worst = -1e9; for (const r of map.roads) { if (!r.w) continue; for (let k = 1; k < r.p.length; k++) { const [ax, az] = r.p[k - 1], [bx, bz] = r.p[k];
+    if (Math.max(ax, bx) < px - 20 || Math.min(ax, bx) > px + 20 || Math.max(az, bz) < pz - 20 || Math.min(az, bz) > pz + 20) continue;
+    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2));
+    worst = Math.max(worst, r.w / 2 + 0.9 - Math.hypot(px - ax - t * dx, pz - az - t * dz)); } } return worst; };
   const dirAt = (r, i) => { const a = r.p[Math.max(0, i - 1)], b = r.p[Math.min(r.p.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
   const done = [], poleM = toon(0x3d4a55);
   for (let ai = 0; ai < named.length; ai++) for (let bi = ai + 1; bi < named.length; bi++) {
@@ -1075,11 +1086,15 @@ function buildStreetSigns(map, scene) {
     for (let i = 0; i < A.p.length; i++) { const j = Bn.p.findIndex(q => Math.abs(q[0] - A.p[i][0]) < 1 && Math.abs(q[1] - A.p[i][1]) < 1); if (j < 0) continue;
       const [x, z] = A.p[i]; if (done.some(d => Math.hypot(d[0] - x, d[1] - z) < 25)) continue; done.push([x, z]);
       const da = dirAt(A, i), db = dirAt(Bn, j);
-      // corner: just off the edge of street A, then stepped along A until clear of street B too
-      const cx = x - da[1] * (A.w / 2 + 1.6), cz = z + da[0] * (A.w / 2 + 1.6);
-      // step along A until clear of B's pavement too
-      let sx = cx, sz = cz; for (let k = 0; k < 20; k++) { const d = Math.abs((sx - x) * -db[1] + (sz - z) * db[0]); if (d > Bn.w / 2 + 1.4) break; sx += da[0] * 0.5; sz += da[1] * 0.5; }
-      if (W.polys.some(o => o.y0 === 0 && o.h > 0.5 && sx > o.x0 && sx < o.x1 && sz > o.z0 && sz < o.z1 && pointInPoly(sx, sz, o.p))) continue;
+      /* corner: try all four corners of the crossing, pushed out until the post stands clear of every road's pavement and of buildings */
+      let sx = null, sz = null;
+      outer: for (let grow = 1; grow <= 3.01; grow += 0.25) for (const [sa, sb] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const oa = (A.w / 2 + 1.6) * grow, ob = (Bn.w / 2 + 1.6) * grow;
+        const px = x + sa * -da[1] * oa + sb * -db[1] * ob, pz = z + sa * da[0] * oa + sb * db[0] * ob;
+        if (onRoad(px, pz) > 0) continue;
+        if (W.polys.some(o => o.y0 === 0 && o.h > 0.5 && px > o.x0 && px < o.x1 && pz > o.z0 && pz < o.z1 && pointInPoly(px, pz, o.p))) continue;
+        sx = px; sz = pz; break outer; }
+      if (sx === null) continue;
       const g = new THREE.Group(); g.position.set(sx, 0, sz);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.93, 10), poleM); pole.position.y = 1.465; g.add(pole); // the post stops under the blades, so no name is hidden behind it
       { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), poleM); cap.position.y = 2.93; g.add(cap); }
@@ -1109,7 +1124,7 @@ function buildProps(map, scene) {
   map.props.forEach(([k, x, z, a], i) => { if (k === 'hydrant') news.push([x, z, a]); else if (k === 'bench' && i % 2 === 0) { const b = a - Math.PI / 2; news.push([x + Math.cos(b) * 1.5, z - Math.sin(b) * 1.5, b]); } });
   buildNewsBoxes(scene, news.filter(([x, z]) => !insideBuilding(x, z) && x > W.bounds[0] && x < W.bounds[2] && z > W.bounds[1] && z < W.bounds[3]));
   for (const [k, x, z, a] of map.props) {
-    if (k === 'hydrant') continue;
+    if (k === 'hydrant' || k === 'vend') continue; /* no red boxes anywhere: only the blue Daily Tar Heel boxes */
     if (!PARTS[k] || insideBuilding(x, z) || x < W.bounds[0] || x > W.bounds[2] || z < W.bounds[1] || z > W.bounds[3]) continue;
     (groups[k] ||= []).push([x, z, k === 'bench' || k === 'bikes' || k === 'vend' ? a - Math.PI / 2 : a]);
     if (k === 'lamp') addCircle(x, z, 0.16, 4.6);
@@ -1228,7 +1243,30 @@ function buildGrass(scene) {
 }
 // parked cars in the parking lots
 const STREET0 = { primary: 1, secondary: 1, tertiary: 1, residential: 1, unclassified: 1, living_street: 1, service: 0.35 };
+/* crisp painted stall lines on every lot: two facing rows of 2.7 m x 5.2 m stalls, then a 5.6 m aisle, matching where cars park */
+function paintStalls(map, scene) {
+  const pos = [], idx = [], quad = (ax, az, bx, bz, w) => { const L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2, i = pos.length / 3;
+    pos.push(ax + nx, 0.04, az + nz, ax - nx, 0.04, az - nz, bx - nx, 0.04, bz - nz, bx + nx, 0.04, bz + nz); idx.push(i, i + 2, i + 1, i, i + 3, i + 2); };
+  const ok = (x, z, p) => pointInPoly(x, z, p) && !insideBuilding(x, z);
+  for (const a of map.areas) if (a.k === 'parking') {
+    let L = 0, ang = 0; for (let i = 0; i < a.p.length; i++) { const p = a.p[i], q = a.p[(i + 1) % a.p.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > L) { L = l; ang = Math.atan2(q[1] - p[1], q[0] - p[0]); } }
+    let cx = 0, cz = 0; a.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= a.p.length; cz /= a.p.length;
+    const ux = Math.cos(ang), uz = Math.sin(ang), P = (u, v) => [cx + ux * u - uz * v, cz + uz * u + ux * v];
+    for (let vv = -150; vv < 150; vv += 16) for (const [v0, v1] of [[vv - 5.2, vv], [vv, vv + 5.2]]) {
+      /* a divider is painted only where the whole line lies in the lot */
+      for (let u = -150; u < 150; u += 2.7) {
+        const A = P(u, v0), B = P(u, v1), M = P(u, (v0 + v1) / 2);
+        if (ok(...A, a.p) && ok(...B, a.p) && ok(...M, a.p)) { quad(...A, ...B, 0.13); }
+      }
+    }
+  }
+  if (!pos.length) return;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xf4f4ee, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  m.receiveShadow = true; scene.add(m); W.stallLines = idx.length / 6;
+}
 function buildCars(map, scene) {
+  paintStalls(map, scene);
   const spots = [];
   for (const a of map.areas) if (a.k === 'parking') {
     let L = 0, ang = 0; for (let i = 0; i < a.p.length; i++) { const p = a.p[i], q = a.p[(i + 1) % a.p.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > L) { L = l; ang = Math.atan2(q[1] - p[1], q[0] - p[0]); } }
