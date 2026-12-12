@@ -169,3 +169,10 @@ export function itemPicture(it, size = 160) {
   cm.position.copy(c).addScaledVector(dir, r / Math.sin(15 * Math.PI / 180) * 1.05); cm.lookAt(c);
   const r2 = renderer(); r2.setClearColor(0x000000, 0); return shoot(s, cm, size, size).toDataURL();
 }
+
+// one shared texture per dorm poster, made on first use
+const posterTex = new Map();
+export function posterTexture(k) {
+  if (posterTex.has(k)) return posterTex.get(k);
+  const t = new THREE.CanvasTexture(posterCanvas(k)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; posterTex.set(k, t); return t;
+}

@@ -98,8 +98,8 @@ export function buildParkPlace(scene, map, b) {
   wall('x', 42, 30, 36, 0, F1, [Wn(31, 34)], +1);
   wall('x', 42, 4, 30, 0, F1, [{ a0: 21, a1: 26.5, y0: 0, y1: 7.2, door: true }], 0);   // living room <-> sunroom (French doors stand open)
   // rear projection (back porch + pantry)
-  wall('z', -10, -0.22, 18.22, 0, F1, [Wn(1.5, 5.5), D(8.5, 11, 1, { leaf: white }), Wn(13, 16)], -1);
-  wall('x', 0, -10, 0, 0, F1, [Wn(-8.5, -2, 1, { picture: true })], -1);
+  wall('z', -10, -0.22, 18.22, 0, F1, [Wn(1.5, 5.5), Wn(8.5, 11), Wn(13, 16)], -1);
+  wall('x', 0, -10, 0, 0, F1, [Wn(-8.5, -4.8, 1, { picture: true }), D(-4, -1, 1, { leaf: white })], -1); // back door, beside the picture window
   wall('x', 18, -10, 0, 0, F1, [Wn(-7, -4)], +1);
   // bedroom wing (one storey)
   wall('x', -14, -0.22, 32.22, 0, F1, [Wn(2, 5), Wn(14, 17), Wn(20, 23), Wn(26, 29)], -1);
@@ -112,13 +112,12 @@ export function buildParkPlace(scene, map, b) {
   wall('z', 4, 42, 52.22, 0, F1, [Wn(43, 46.5, 1, { picture: true }), D(47, 50, 1, { leaf: white })], -1);
   // interior walls (ceiling at 9)
   wall('x', 15, 0, 14.5, 0, 9, [D(5, 8), D(11, 13)]);
-  wall('x', 15, 14.5, 18, 0, 6.4, []);                      // under the main stair (it passes over here at ~7 ft)
   wall('x', 15, 18, 36, 0, 9, [OPEN(25, 33)]);
-  wall('x', 23, 0, 36, 0, 9, [D(2.5, 5.5), OPEN(26, 35)]);
-  wall('z', 17.5, 0, 15, 0, 9, [D(11, 14)]);
+  wall('x', 23, 0, 36, 0, 9, [D(2.5, 5.5), OPEN(14.5, 18), OPEN(26, 35)]); // the stair's foot opens into the living room too
+  wall('z', 17.5, 0, 11.5, 0, 9, [D(7.5, 10.5)]); // kitchen <-> dining; stops at the stair (the flight crosses the kitchen corner)
   wall('z', 11, 15, 23, 0, 9, []);
   wall('x', 19, 11, 14.5, 0, 9, []); wall('x', 19, 18, 24, 0, 9, []);
-  wall('z', 24, 15, 19, 0, 9, [D(15.5, 18.5)]);             // coat closet (the door with the dartboard)
+  wall('z', 24, 15, 19, 0, 9, []);                         // coat closet wall: solid, the dartboard hangs here
   wall('z', 0, 0, 18, 0, 9, [D(4, 7)]);                     // kitchen <-> back porch / pantry
   wall('x', 11, -10, 0, 0, 9, [D(-6, -3)]);                 // back porch <-> pantry
   wall('z', 10, -14, 0, 0, 9, [D(-11.5, -8.5), D(-4, -1.5)]);
@@ -169,25 +168,14 @@ export function buildParkPlace(scene, map, b) {
   addSlab([P(0, -10), P(18, -10), P(18, 0), P(42, 0), P(42, 36), P(0, 36)], [], F2 * K);
   box(-14, 0, 9, 9.3, 0, 32, ceilM); box(42, 52, 9, 9.3, 4, 30, ceilM);
 
-  // ---------- main stair: 14 steps across the house, climbing south from the foyer (x 23, y 0) to the upstairs hall (x 11.5, y 10) ----------
-  { const n = 14, run = (23 - 11.5) / n, rise = 10 / n, tread = mat('oak', C.oak);
-    for (let i = 0; i < n; i++) { const xa = 23 - (i + 1) * run, xb = 23 - i * run, top = (i + 1) * rise; box(xa, xb, top - 0.12, top, 14.5, 18, tread); box(xb - 0.05, xb, top - rise, top - 0.12, 14.5, 18, blackM); box(xa, xb, top - rise - 0.4, top - rise, 14.5, 18, white); }
-    // closed stringers under the stair in the foyer (x 15..23), white
-    for (const zz of [14.5, 18]) { const sh = new THREE.Shape([new THREE.Vector2(15, 0), new THREE.Vector2(23, 0), new THREE.Vector2(15, (23 - 15) / 11.5 * 10)]); const ge = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false }); const me = new THREE.Mesh(ge, white); me.position.z = zz === 14.5 ? 14.5 : 17.7; me.castShadow = true; g.add(me); }
-    // handrail on the open (front) side, white balusters, square newel at the bottom
-    const hr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, Math.hypot(11.5, 10), 8), mat('oakDk', 0x8a5a36)); hr.position.set((11.5 + 23) / 2, 5 + 3, 18.1); hr.rotation.z = Math.PI / 2 + Math.atan2(10, 11.5); g.add(hr);
-    for (let i = 1; i < n; i += 1) { const xb = 23 - i * run, top = i * rise; box(xb - 0.08, xb + 0.08, top, top + 3, 17.95, 18.1, white); }
-    box(22.6, 23.2, 0, 4, 17.7, 18.3, white);
-    const s0 = P(23, 14.5), s1 = P(22, 14.5);
+  // ---------- main stair: climbs south across the house from the foyer (x 23, y 0) to the upstairs hall (x 11.5, y 10) ----------
+  // built like every other stair in the game: a solid stepped mass from the floor up, a walkable ramp on top, closed sides
+  // (the low end is open on the foyer side and straight on from the living room), no railings
+  { const n = 16, run = (23 - 11.5) / n, rise = 10 / n, tread = mat('oak', C.oak);
+    for (let i = 0; i < n; i++) { const xa = 23 - (i + 1) * run, xb = 23 - i * run, top = (i + 1) * rise; box(xa, xb, 0.12, top - 0.12, 14.5, 18, white); box(xa, xb, top - 0.12, top, 14.5, 18, tread); }
+    const s0 = P(23, 14.5);
     addStair({ ox: s0[0], oz: s0[1], ux: 0, uz: 1, vx: 1, vz: 0, len: 11.5 * K, wid: 3.5 * K, y0: 0, y1: F1 * K });
-    void s1;
-    seg(11.5, 14.5, 23, 14.5, 0, 13); seg(11.5, 18, 21, 18, 0, 13);              // stair sides (front side open at the bottom two steps)
-    // rail round the stairwell upstairs (the closet wall closes the front side from x 16 on)
-    seg(11.5, 18, 16, 18, 10, 13); seg(23, 14.5, 23, 18, 10, 13); seg(11.5, 14.5, 23, 14.5, 10, 13);
-    for (const [xa, za, xb, zb] of [[11.5, 14.5, 23, 14.5], [23, 14.5, 23, 18], [11.5, 18, 16, 18]]) {
-      const L = Math.hypot(xb - xa, zb - za), rl = box(Math.min(xa, xb) - 0.1, Math.max(xa, xb) + 0.1, 13, 13.25, Math.min(za, zb) - 0.1, Math.max(za, zb) + 0.1, mat('oakDk', 0x8a5a36)); void rl;
-      for (let t = 0; t <= L; t += 0.6) { const px = xa + (xb - xa) * t / L, pz = za + (zb - za) * t / L; box(px - 0.06, px + 0.06, 10, 13, pz - 0.06, pz + 0.06, white); }
-    }
+    seg(11.5, 14.5, 23, 14.5, 0, 9.6); seg(11.5, 18, 23 - 11.5 * 0.3, 18, 0, 9.6); seg(11.5, 14.5, 11.5, 18, 0, 9.6);
   }
 
   // ---------- roofs ----------
@@ -233,8 +221,8 @@ export function buildParkPlace(scene, map, b) {
   const furn = (x0, x1, z0, z1, h, c, y = 0, coll = true) => { box(x0, x1, y + (y ? 0 : 0.12), y + h, z0, z1, typeof c === 'number' ? mat('f' + c, c) : c); if (coll && h > 1.2) solid(x0, x1, z0, z1, y + h, y); };
   const counter = mat('ctr', 0xe9e4d8), cab = mat('cab', C.cabinet), appl = mat('appl', 0xf4f4f2);
   // kitchen
-  furn(0.3, 2.3, 1, 15, 3, cab); box(0.2, 2.5, 3, 3.2, 1, 15, counter); furn(2.3, 10, 0.3, 2.3, 3, cab); box(2.3, 10, 3, 3.2, 0.2, 2.5, counter);
-  box(0.25, 1.4, 5.2, 7.6, 1, 15, cab); box(2.3, 10, 5.2, 7.6, 0.25, 1.4, cab);
+  furn(0.3, 2.3, 1, 15, 3, cab); box(0.2, 2.5, 3, 3.2, 1, 15, counter); furn(7.5, 12.2, 0.3, 2.3, 3, cab); box(7.5, 12.2, 3, 3.2, 0.2, 2.5, counter); // back-wall run sits past the porch door (x 4-7)
+  box(0.25, 1.4, 5.2, 7.6, 1, 15, cab); box(7.5, 12.2, 5.2, 7.6, 0.25, 1.4, cab);
   furn(12.5, 14.7, 0.4, 2.8, 6.2, appl); furn(0.3, 2.3, 8, 10.5, 3.1, appl); box(0.3, 2.3, 3.1, 3.2, 8.2, 10.3, blackM);
   // utility room: two fridges
   furn(16, 18.5, 0.3, 2.3, 6, appl); furn(19, 21.5, 0.3, 2.3, 6, appl);

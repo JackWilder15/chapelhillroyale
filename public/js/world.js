@@ -12,7 +12,7 @@ import { buildCrispGround, macroCanvas } from './ground.js';
 import { buildWilson, wilsonFacade } from './wilson.js';
 import { buildStores, storesFacade, buildLenoir } from './stores.js';
 import { prepFrats, buildSigmaNu } from './frats.js';
-import { PAINTINGS, paintingTexture, disposeArt } from './art.js';
+import { PAINTINGS, POSTERS, paintingTexture, posterTexture, disposeArt } from './art.js';
 
 const CELL = 10;
 export const W = { polys: [], circles: [], footprints: [], spots: [], grid: new Map(), bounds: null, mapCanvas: null, size: 1440, stamp: 0 }; // ground / map square, centred on the origin: covers the play area out to Park Place (x 700)
@@ -821,21 +821,22 @@ function clockTex() {
 // classroom paintings: one textured quad per frame, facing into the room
 function hangPaintings(scene, list) {
   if (!list.length) { W.paintings = 0; return; }
-  const mats = new Map(), mat = k => { if (!mats.has(k)) mats.set(k, toon(0xffffff, { map: paintingTexture(k), noCache: true })); return mats.get(k); };
+  const mats = new Map(), mat = (k, poster) => { const key = (poster ? 'p:' : '') + k; if (!mats.has(key)) mats.set(key, toon(0xffffff, { map: poster ? posterTexture(k) : paintingTexture(k), noCache: true })); return mats.get(key); };
   const wins = W._wins || [], segD = (px, pz, s) => { const dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - s.ax) * dx + (pz - s.az) * dz) / L2)); return Math.hypot(px - s.ax - dx * t, pz - s.az - dz * t); };
-  const frameM = toon(0x4a3424); let hung = 0;
+  const frameM = toon(0x4a3424); let hung = 0, posters = 0;
   list.forEach((p, n) => { let [A, B] = [p.a, p.b];
     // never over a window: sample along the frame and skip the spot if any window opening is right there
     if (wins.some(s => s.y1 > p.y0 - 0.1 && s.y0 < p.y1 + 0.1 && [0, 0.25, 0.5, 0.75, 1].some(t => segD(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, s) < 0.9))) return;
-    if (hung >= 12) return; hung++; const dx = B[0] - A[0], dz = B[1] - A[1]; // normal of A->B x up is (-dz, dx); flip so the picture faces inward
+    if (p.k === 'poster') { if (posters >= 40) return; posters++; } else { if (hung >= 30) return; hung++; } const dx = B[0] - A[0], dz = B[1] - A[1]; // normal of A->B x up is (-dz, dx); flip so the picture faces inward
     if (-dz * (p.ins[0] - A[0]) + dx * (p.ins[1] - A[1]) < 0) [A, B] = [B, A];
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([A[0], p.y0, A[1], B[0], p.y0, B[1], B[0], p.y1, B[1], A[0], p.y1, A[1]], 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals();
-    const k = PAINTINGS[(Math.random() * PAINTINGS.length) | 0], m = new THREE.Mesh(g, mat(k)); m.receiveShadow = true; m.userData.painting = k; scene.add(m);
+    const poster = p.k === 'poster', k = poster ? POSTERS[(Math.random() * POSTERS.length) | 0] : PAINTINGS[(Math.random() * PAINTINGS.length) | 0], m = new THREE.Mesh(g, mat(k, poster)); m.receiveShadow = true; m.userData.painting = (poster ? 'poster:' : '') + k; scene.add(m);
+    if (poster) return; // posters are taped flat to the wall: no frame
     // a thin dark backing board behind the canvas gives the frame some depth
     const nx = -(B[1] - A[1]), nz = B[0] - A[0], nl = Math.hypot(nx, nz), bw = Math.hypot(B[0] - A[0], B[1] - A[1]);
     const bk = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.06, p.y1 - p.y0 + 0.06, 0.06), frameM); bk.position.set((A[0] + B[0]) / 2 - nx / nl * 0.035, (p.y0 + p.y1) / 2, (A[1] + B[1]) / 2 - nz / nl * 0.035); bk.rotation.y = Math.atan2(nx, nz); scene.add(bk); });
-  W.paintings = hung;
+  W.paintings = hung; W.posters = posters;
   disposeArt();
 }
 export function oldWellModel() {
@@ -1233,16 +1234,19 @@ function buildCars(map, scene) {
     let L = 0, ang = 0; for (let i = 0; i < a.p.length; i++) { const p = a.p[i], q = a.p[(i + 1) % a.p.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > L) { L = l; ang = Math.atan2(q[1] - p[1], q[0] - p[0]); } }
     let cx = 0, cz = 0; a.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= a.p.length; cz /= a.p.length;
     const ux = Math.cos(ang), uz = Math.sin(ang);
-    let inLot = 0; // lots are only lightly filled: a few cars each, never a packed lot
+    // every lot gets two or three cars parked in its stalls (one if only one fits)
+    const cand = [];
     for (let u = -82.5; u < 80; u += 2.7) for (let vv = -86; vv < 80; vv += 16) for (const off of [2.6, -2.6]) {
-      if (Math.random() > 0.16 || inLot >= 6) continue;
       const x = cx + ux * (u + 1.35) - uz * (vv + off), z = cz + uz * (u + 1.35) + ux * (vv + off);
       if (!pointInPoly(x, z, a.p) || insideBuilding(x, z) || x < W.bounds[0] + 3 || x > W.bounds[2] - 3 || z < W.bounds[1] + 3 || z > W.bounds[3] - 3) continue;
-      if (spots.some(s => Math.hypot(s[0] - x, s[1] - z) < 5.5)) continue;
-      spots.push([x, z, -ang + (Math.random() < 0.5 ? Math.PI : 0)]); inLot++;
+      // the whole car has to fit inside the lot
+      const ca = Math.cos(-ang), sa = Math.sin(-ang); if (![[0.95, 2.15], [-0.95, 2.15], [0.95, -2.15], [-0.95, -2.15]].every(([dx, dz]) => pointInPoly(x + dx * ca + dz * sa, z - dx * sa + dz * ca, a.p))) continue;
+      cand.push([x, z]);
     }
+    for (let i = cand.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [cand[i], cand[j]] = [cand[j], cand[i]]; }
+    let inLot = 0; const want = Math.random() < 0.5 ? 2 : 3;
+    for (const [x, z] of cand) { if (inLot >= want) break; if (spots.some(s => Math.hypot(s[0] - x, s[1] - z) < 5.5)) continue; spots.push([x, z, -ang + (Math.random() < 0.5 ? Math.PI : 0)]); inLot++; }
   }
-  spots.length = Math.min(spots.length, 45);
   for (const c of map.cars || []) spots.push(c); // hand-placed cars (the pickup in the Park Place driveway)
   // road junctions: no cars near any point where two streets meet
   const seen = new Map(), ends = [];
@@ -1271,8 +1275,8 @@ function buildCars(map, scene) {
       }
     }
   }
-  spots.length = Math.min(spots.length, 150);
-  const n = spots.length; if (!n) return;
+  spots.length = Math.min(spots.length, 280);
+  const n = spots.length; W.carCount = n; if (!n) return;
   const parts = [
     [new THREE.BoxGeometry(1.9, 0.75, 4.3), 0, 0.68, 0, 'body'], [new THREE.BoxGeometry(1.7, 0.65, 2.3), 0, 1.36, -0.2, 'cab'],
     [new THREE.BoxGeometry(1.72, 0.5, 2.0), 0, 1.38, -0.2, 'glass'],

@@ -528,7 +528,7 @@ function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
     }
     for (const v of [v0 + 0.2, v1 - 0.2]) B(u1 - 0.25, u1, v - 0.15, v + 0.15, 0, 0.3, '#5a6a75');  // backpacks / bins
     // now and then a framed painting hangs on the front wall beside the whiteboard (the Ram, the Old Well, ...)
-    if (bufs.art && Math.random() < 0.06) { const pw = 1.25, ph = pw * 436 / 576, va = vm + bw / 2 + 0.4, vb = va + pw;
+    if (bufs.art && Math.random() < 0.2) { const pw = 1.25, ph = pw * 436 / 576, va = vm + bw / 2 + 0.4, vb = va + pw;
       if (vb < v1 - 0.2 && ok(u0 - 0.02, u0 + 0.06, va - 0.03, vb + 0.03, 0.05))
         bufs.art.push({ a: f.toW([u0 + 0.065, va]), b: f.toW([u0 + 0.065, vb]), y0: y0 + 1.03, y1: y0 + 1.03 + ph, ins: f.toW([u0 + 1.5, (va + vb) / 2]) }); }
   } else {
@@ -544,6 +544,9 @@ function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
       B(bedU1 - 0.5, bedU1 - 0.1, b0 + 0.12, b1 - 0.12, 0.58, 0.72, '#f5f5f2');                // pillow
       B(bedU1 - 0.06, bedU1, b0, b1, 0.42, 1.0, '#6d4c41');                                      // headboard
       addPoly(cs, y0 + 0.6, { y0 });                                                            // beds stay solid
+      // now and then a dorm basketball poster goes up on the wall over the headboard
+      if (bufs.art && Math.random() < 0.33) { const pc = (b0 + b1) / 2, pw = 0.7, ph = 1.05;
+        bufs.art.push({ k: 'poster', a: f.toW([u1 - 0.02, pc - pw / 2]), b: f.toW([u1 - 0.02, pc + pw / 2]), y0: y0 + 1.15, y1: y0 + 1.15 + ph, ins: f.toW([u1 - 1.5, pc]) }); }
       B(u0, u0 + 1.2, b0, b0 + 0.6, 0.74, 0.78, '#a1887f'); B(u0 + 0.05, u0 + 0.12, b0 + 0.05, b0 + 0.55, 0, 0.74, '#6d4c41'); // desk
       B(u0 + 0.9, u0 + 1.2, b0 + 0.05, b0 + 0.55, 0.78, 1.1, '#263238');                        // laptop screen
       B(u0 + 1.3, u0 + 1.7, b0 + 0.6, b0 + 1.0, 0.44, 0.48, '#37474f'); B(u0 + 1.64, u0 + 1.7, b0 + 0.6, b0 + 1.0, 0.48, 0.95, '#37474f'); // chair

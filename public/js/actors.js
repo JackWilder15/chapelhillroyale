@@ -516,11 +516,12 @@ export function physics(a, wishX, wishZ, jump, dt) {
     if (jump && a.onGround) { v.y = 9.2 * (a.slots.some(s => s && s.id === 'jordans') ? 2 : 1); /* Air Jordans (anywhere in your inventory): 4x the height */ a.onGround = false; if (!a.bot) sfx('jump', 0.25); }
     v.y -= GRAVITY * dt;
   }
+  const prevXZ = { x: p.x, z: p.z };
   p.x += v.x * dt; p.z += v.z * dt;
   const prevY = p.y; p.y += v.y * dt;
   const head = p.y + PLAYER_H;
   let bumped = collide(p, PLAYER_R, p.y);
-  bumped = collideBuilds(p, PLAYER_R, p.y, head) || bumped;
+  bumped = collideBuilds(p, PLAYER_R, p.y, head, prevXZ) || bumped;
   a.bumped = bumped;
   const ceil = Math.min(buildCeiling(p.x, p.z, prevY + PLAYER_H), ceilingAt(p.x, p.z, prevY + PLAYER_H));
   if (v.y > 0 && head > ceil) { p.y = ceil - PLAYER_H; v.y = 0; }

@@ -502,44 +502,49 @@ function backRooms(o) {
   const kh = mid - HW, ka = (inR + kh) / 2;
   iwall(o, kh, rd1 + 1.2, kh, back - 1.0);
   iwall(o, kh, rd1, kh - 1.1, rd1);
-  const at3 = (a, y, d) => { const m = addBox(a - 1e-3, a + 1e-3, y - 1e-3, y + 1e-3, d - 1e-3, d + 1e-3, trim); const v = m.position.clone(); grp.remove(m); return v; };
+  const at3 = (a, y, d) => { const b = inR + (kh - 0.08) - a, m = addBox(b - 1e-3, b + 1e-3, y - 1e-3, y + 1e-3, d - 1e-3, d + 1e-3, trim); const v = m.position.clone(); grp.remove(m); return v; };
   const mesh = (geo, m, a, y, d) => { const x = new THREE.Mesh(geo, m); x.position.copy(at3(a, y, d)); x.castShadow = true; grp.add(x); return x; };
   const shaker = len => { const m = toon(0xffffff, { map: shakerTex(), emissive: 0x5a5a5a, noCache: true }); m.map.wrapS = THREE.RepeatWrapping; m.map.repeat.set(Math.max(1, Math.round(len / 0.6)), 1); return m; };
   const quartz = toon(0xf4f2ee, { emissive: 0x6a6a6a, noCache: true }), black = toon(0x1c1c1c), greyBase = toon(0x8e9aa3), beam = toon(0x4a3326);
+  // the kitchen is mirrored side to side (range, hood and fridge on the left wall, the island's stools toward the right):
+  // every kitchen piece is placed through these, which flip the across-the-room coordinate
+  const fa = a => inR + (kh - 0.08) - a;
+  const kBox = (a0, a1, ...r) => addBox(fa(a1), fa(a0), ...r), kSolid = (a0, a1, ...r) => solidBox(fa(a1), fa(a0), ...r);
+  const kPlane = (w, h, m, a, ...r) => plane(w, h, m, fa(a), ...r), kAt = (a, d) => at(fa(a), d);
   // warm wood floor
-  { const fm = toon(0xc9bfb4, { map: woodTex(), noCache: true }); fm.map.wrapS = fm.map.wrapT = THREE.RepeatWrapping; fm.map.repeat.set(3, 3); addBox(inR, kh - 0.08, 0.075, 0.09, rd1 + 0.1, back, fm); }
+  { const fm = toon(0xc9bfb4, { map: woodTex(), noCache: true }); fm.map.wrapS = fm.map.wrapT = THREE.RepeatWrapping; fm.map.repeat.set(3, 3); kBox(inR, kh - 0.08, 0.075, 0.09, rd1 + 0.1, back, fm); }
   // back wall: counter run, farmhouse sink, three windows with cafe curtains, open shelves
   const bl = kh - 0.4 - inR;
-  solidBox(inR, kh - 0.4, back - 0.65, back, 0.9, shaker(bl)); addBox(inR, kh - 0.4, 0.9, 0.96, back - 0.68, back, quartz);
-  addBox(ka - 0.45, ka + 0.45, 0.5, 0.9, back - 0.71, back - 0.65, white); addBox(ka - 0.4, ka + 0.4, 0.955, 0.965, back - 0.6, back - 0.12, toon(0x9aa1a6));
-  addBox(ka - 0.03, ka + 0.03, 0.96, 1.32, back - 0.1, back - 0.04, black); addBox(ka - 0.03, ka + 0.03, 1.28, 1.32, back - 0.36, back - 0.04, black);
+  kSolid(inR, kh - 0.4, back - 0.65, back, 0.9, shaker(bl)); kBox(inR, kh - 0.4, 0.9, 0.96, back - 0.68, back, quartz);
+  kBox(ka - 0.45, ka + 0.45, 0.5, 0.9, back - 0.71, back - 0.65, white); kBox(ka - 0.4, ka + 0.4, 0.955, 0.965, back - 0.6, back - 0.12, toon(0x9aa1a6));
+  kBox(ka - 0.03, ka + 0.03, 0.96, 1.32, back - 0.1, back - 0.04, black); kBox(ka - 0.03, ka + 0.03, 1.28, 1.32, back - 0.36, back - 0.04, black);
   const winM = new THREE.MeshBasicMaterial({ map: cafeWindowTex() });
-  for (const k of [-1, 0, 1]) { const wa = ka + k * 1.3; if (wa - 0.55 > inR && wa + 0.55 < kh - 0.4) plane(1.05, 1.7, winM, wa, 2.0, back - 0.02); }
-  { const sa = Math.min(kh - 0.9, ka + 2.35); for (const y of [1.6, 2.15]) { addBox(sa - 0.45, sa + 0.45, y, y + 0.05, back - 0.3, back - 0.02, wood);
-      for (const e of [-0.36, 0.36]) addBox(sa + e - 0.02, sa + e + 0.02, y - 0.16, y, back - 0.2, back - 0.02, black);
-      for (const [e, c, h] of [[-0.25, 0xe9e4d8, 0.22], [0, 0x2b2b2b, 0.16], [0.24, 0xd7cdb9, 0.26]]) addBox(sa + e - 0.07, sa + e + 0.07, y + 0.05, y + 0.05 + h, back - 0.2, back - 0.08, toon(c)); } }
-  addBox(ka - 1.9, ka - 1.55, 0.96, 1.18, back - 0.45, back - 0.2, steel); // toaster
+  for (const k of [-1, 0, 1]) { const wa = ka + k * 1.3; if (wa - 0.55 > inR && wa + 0.55 < kh - 0.4) kPlane(1.05, 1.7, winM, wa, 2.0, back - 0.02); }
+  { const sa = Math.min(kh - 0.9, ka + 2.35); for (const y of [1.6, 2.15]) { kBox(sa - 0.45, sa + 0.45, y, y + 0.05, back - 0.3, back - 0.02, wood);
+      for (const e of [-0.36, 0.36]) kBox(sa + e - 0.02, sa + e + 0.02, y - 0.16, y, back - 0.2, back - 0.02, black);
+      for (const [e, c, h] of [[-0.25, 0xe9e4d8, 0.22], [0, 0x2b2b2b, 0.16], [0.24, 0xd7cdb9, 0.26]]) kBox(sa + e - 0.07, sa + e + 0.07, y + 0.05, y + 0.05 + h, back - 0.2, back - 0.08, toon(c)); } }
+  kBox(ka - 1.9, ka - 1.55, 0.96, 1.18, back - 0.45, back - 0.2, steel); // toaster
   // outer wall: counters, stainless range + hood, upper cabinets, fridge
   const r0 = rd1 + 1.4, r1 = back - 0.65, dm2 = (r0 + r1) / 2;
-  solidBox(inR, inR + 0.65, r0, r1, 0.9, shaker(r1 - r0)); addBox(inR, inR + 0.68, 0.9, 0.96, r0, r1, quartz);
-  addBox(inR, inR + 0.7, 0.02, 0.92, dm2 - 0.45, dm2 + 0.45, steel); addBox(inR + 0.05, inR + 0.68, 0.92, 0.95, dm2 - 0.42, dm2 + 0.42, black);
-  addBox(inR + 0.7, inR + 0.72, 0.18, 0.62, dm2 - 0.34, dm2 + 0.34, toon(0x3a3f44)); addBox(inR + 0.72, inR + 0.76, 0.7, 0.74, dm2 - 0.32, dm2 + 0.32, steel); // oven window + handle
-  addBox(inR, inR + 0.58, 1.75, 1.95, dm2 - 0.5, dm2 + 0.5, steel); addBox(inR, inR + 0.32, 1.95, FL, dm2 - 0.22, dm2 + 0.22, steel);
-  for (const [u0, u1] of [[r0, dm2 - 0.6], [dm2 + 0.6, r1]]) if (u1 - u0 > 0.5) addBox(inR, inR + 0.38, 1.6, 2.55, u0, u1, shaker(u1 - u0));
-  solidBox(inR, inR + 0.8, rd1 + 0.2, rd1 + 1.2, 2.1, steel);                       // fridge
-  addBox(inR + 0.8, inR + 0.84, 0.9, 1.7, rd1 + 0.66, rd1 + 0.7, black);
+  kSolid(inR, inR + 0.65, r0, r1, 0.9, shaker(r1 - r0)); kBox(inR, inR + 0.68, 0.9, 0.96, r0, r1, quartz);
+  kBox(inR, inR + 0.7, 0.02, 0.92, dm2 - 0.45, dm2 + 0.45, steel); kBox(inR + 0.05, inR + 0.68, 0.92, 0.95, dm2 - 0.42, dm2 + 0.42, black);
+  kBox(inR + 0.7, inR + 0.72, 0.18, 0.62, dm2 - 0.34, dm2 + 0.34, toon(0x3a3f44)); kBox(inR + 0.72, inR + 0.76, 0.7, 0.74, dm2 - 0.32, dm2 + 0.32, steel); // oven window + handle
+  kBox(inR, inR + 0.58, 1.75, 1.95, dm2 - 0.5, dm2 + 0.5, steel); kBox(inR, inR + 0.32, 1.95, FL, dm2 - 0.22, dm2 + 0.22, steel);
+  for (const [u0, u1] of [[r0, dm2 - 0.6], [dm2 + 0.6, r1]]) if (u1 - u0 > 0.5) kBox(inR, inR + 0.38, 1.6, 2.55, u0, u1, shaker(u1 - u0));
+  kSolid(inR, inR + 0.8, rd1 + 0.2, rd1 + 1.2, 2.1, steel);                       // fridge
+  kBox(inR + 0.8, inR + 0.84, 0.9, 1.7, rd1 + 0.66, rd1 + 0.7, black);
   // the island: long, grey base, white top with an overhang on the stool side, a sink and a black gooseneck faucet
   const ia0 = ka - 0.55, ia1 = ka + 0.45, i0 = rd1 + 1.7, i1 = Math.max(i0 + 2.4, back - 1.55), idm = (i0 + i1) / 2;
-  solidBox(ia0, ia1, i0, i1, 0.9, greyBase); addBox(ia0 - 0.06, ia1 + 0.3, 0.9, 0.97, i0 - 0.06, i1 + 0.06, quartz);
-  addBox(ia0 + 0.12, ia0 + 0.62, 0.965, 0.975, i0 + 0.3, i0 + 0.9, toon(0xd9d6d0));
-  addBox(ia0 + 0.05, ia0 + 0.1, 0.97, 1.35, i0 + 0.58, i0 + 0.63, black); addBox(ia0 + 0.05, ia0 + 0.38, 1.31, 1.35, i0 + 0.58, i0 + 0.63, black);
+  kSolid(ia0, ia1, i0, i1, 0.9, greyBase); kBox(ia0 - 0.06, ia1 + 0.3, 0.9, 0.97, i0 - 0.06, i1 + 0.06, quartz);
+  kBox(ia0 + 0.12, ia0 + 0.62, 0.965, 0.975, i0 + 0.3, i0 + 0.9, toon(0xd9d6d0));
+  kBox(ia0 + 0.05, ia0 + 0.1, 0.97, 1.35, i0 + 0.58, i0 + 0.63, black); kBox(ia0 + 0.05, ia0 + 0.38, 1.31, 1.35, i0 + 0.58, i0 + 0.63, black);
   mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.2, 8), toon(0xd8d2c4), ia0 + 0.15, 1.07, i0 + 1.05); // soap bottle
   // stools: tufted grey cushion on a black metal frame
   const legG = new THREE.CylinderGeometry(0.018, 0.018, 0.72, 6), seatG = new THREE.CylinderGeometry(0.22, 0.2, 0.12, 14), ringG = new THREE.TorusGeometry(0.17, 0.012, 6, 16);
   const seatM = toon(0xb9b4ac);
   for (let d = i0 + 0.4; d < i1 - 0.2; d += 0.72) { const sa = ia1 + 0.55;
     mesh(seatG, seatM, sa, 0.78, d); for (const [ea, ed] of [[-0.14, -0.14], [0.14, -0.14], [0.14, 0.14], [-0.14, 0.14]]) mesh(legG, black, sa + ea, 0.36, d + ed);
-    const r = mesh(ringG, black, sa, 0.3, d); r.rotation.x = Math.PI / 2; const [x, z] = at(sa, d); addCircle(x, z, 0.22, 0.84); }
+    const r = mesh(ringG, black, sa, 0.3, d); r.rotation.x = Math.PI / 2; const [x, z] = kAt(sa, d); addCircle(x, z, 0.22, 0.84); }
   // glass pendants with warm bulbs over the island, and dark wood beams across the ceiling
   const glass = new THREE.MeshStandardMaterial({ color: 0xf6dfb3, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.1, depthWrite: false }), bulb = new THREE.MeshBasicMaterial({ color: 0xffb04a });
   for (const t of [0.2, 0.5, 0.8]) { const d = i0 + (i1 - i0) * t, y = FL - 1.75;
@@ -547,8 +552,8 @@ function backRooms(o) {
     mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.08, 10), toon(0xb8913c), ka, y + 0.27, d);
     const gl = mesh(new THREE.SphereGeometry(0.22, 16, 12), glass, ka, y, d); gl.scale.y = 1.2; gl.castShadow = false;
     mesh(new THREE.SphereGeometry(0.06, 8, 6), bulb, ka, y - 0.02, d).castShadow = false; }
-  for (const d of [rd1 + 0.5, idm, back - 0.9]) addBox(inR, kh - 0.08, FL - 0.32, FL - 0.02, d - 0.14, d + 0.14, beam);
+  for (const d of [rd1 + 0.5, idm, back - 0.9]) kBox(inR, kh - 0.08, FL - 0.32, FL - 0.02, d - 0.14, d + 0.14, beam);
   // loot
   { const [x, z] = at(ka, idm); W.scKitchen = { x, z, look: at(ka, back) }; }
-  for (const [a, d] of [[oa + 0.6, om + 0.9], [(inR + 0.7 + ia0) / 2, idm]]) { const [x, z] = at(a, d); (W.fixedChests ||= []).push({ x, y: 0.09, z, yaw: Math.random() * 6 }); }
+  for (const [a, d] of [[oa + 0.6, om + 0.9], [inR + (kh - 0.08) - (inR + 0.7 + ia0) / 2, idm]]) { const [x, z] = at(a, d); (W.fixedChests ||= []).push({ x, y: 0.09, z, yaw: Math.random() * 6 }); }
 }

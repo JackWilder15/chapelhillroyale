@@ -130,13 +130,16 @@ export function buildCeiling(x0, z0, head) {
   if (l) for (const p of l) if (p.type === 'floor') { const y = p.iy * GS - 0.15; if (y >= head - 0.4 && y < c) c = y; }
   return c;
 }
-export function collideBuilds(wpos, r, feet, head) {
+// prev = where the mover stood before this frame's step: walls always push back to that side, so nothing can slip
+// through a wall by covering more than its thickness in one frame (backing up, sprinting, a slow frame)
+export function collideBuilds(wpos, r, feet, head, prev) {
   const [lx0, lz0] = toL(wpos.x, wpos.z), pos = { x: lx0, z: lz0 };
-  const res = collideLocal(pos, r, feet, head);
+  const pv = prev ? (([x, z]) => ({ x, z }))(toL(prev.x, prev.z)) : null;
+  const res = collideLocal(pos, r, feet, head, pv);
   if (res) { const [x, z] = toW(pos.x, pos.z); wpos.x = x; wpos.z = z; }
   return res;
 }
-function collideLocal(pos, r, feet, head) {
+function collideLocal(pos, r, feet, head, pv) {
   const ix = Math.floor(pos.x / GS), iz = Math.floor(pos.z / GS); let hit = false;
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
     const l = cells.get(ck(ix + a, iz + b)); if (!l) continue;
@@ -147,7 +150,13 @@ function collideLocal(pos, r, feet, head) {
       if (p.dir === 0) { ax = bx = p.ix * GS; az = p.iz * GS; bz = az + GS; } else { az = bz = p.iz * GS; ax = p.ix * GS; bx = ax + GS; }
       const ex = bx - ax, ez = bz - az, L = ex * ex + ez * ez;
       let t = ((pos.x - ax) * ex + (pos.z - az) * ez) / L; t = Math.max(0, Math.min(1, t));
-      const cx = ax + ex * t, cz = az + ez * t; let dx = pos.x - cx, dz = pos.z - cz; const d = Math.hypot(dx, dz), m = r + 0.13;
+      const m = r + 0.13;
+      if (pv) { // along the wall's length: hold the mover on the side it came from
+        const raw = ((pos.x - ax) * ex + (pos.z - az) * ez) / L, nx = p.dir === 0 ? 1 : 0, nz = 1 - nx;
+        const dNow = (pos.x - ax) * nx + (pos.z - az) * nz, dPrev = (pv.x - ax) * nx + (pv.z - az) * nz, side = Math.abs(dPrev) > 1e-4 ? Math.sign(dPrev) : (Math.sign(dNow) || 1);
+        if (raw > 0 && raw < 1 && dNow * side < m) { if (nx) pos.x = ax + side * m; else pos.z = az + side * m; hit = true; continue; }
+      }
+      const cx = ax + ex * t, cz = az + ez * t; let dx = pos.x - cx, dz = pos.z - cz; const d = Math.hypot(dx, dz);
       if (d < m) { if (d < 1e-4) { dx = p.dir === 0 ? 1 : 0; dz = 1 - dx; } else { dx /= d; dz /= d; } pos.x = cx + dx * m; pos.z = cz + dz * m; hit = true; }
     }
   }

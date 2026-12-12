@@ -265,7 +265,10 @@ addEventListener('mousemove', e => {
   const s = 0.0022 * G.settings.sens * (aimZoom > 0.5 ? (G.player.item?.id === 'sniper' ? 0.3 : 0.6) : 1);
   G.player.yaw -= e.movementX * s; G.player.pitch = clamp(G.player.pitch - e.movementY * s, -1.35, 1.2);
 });
+let everLocked = false; // once the mouse has locked, a refusal is only the browser's short cool-down after Esc, never "unavailable"
 function lockFallback() {
+  // the browser refuses a re-lock for about a second after Esc: stay paused and let the player click Resume again
+  if (everLocked) { if (!locked && (G.phase === 'play' || G.phase === 'bus') && G.player?.alive) { G.paused = true; $('pause').classList.remove('hidden'); const b = $('resumeBtn'); b.textContent = 'Click to resume'; } return; }
   // pointer lock refused (e.g. inside a sandboxed frame): steer with plain mouse movement + screen edges
   if (lockFailed) return; lockFailed = true; G.paused = false; $('pause').classList.add('hidden');
   if (G.phase === 'play' || G.phase === 'bus') banner('Mouse lock unavailable', 'Move the mouse to aim · push it to the screen edge to keep turning · Esc pauses');
@@ -278,6 +281,7 @@ function requestLock() {
 document.addEventListener('pointerlockerror', lockFallback);
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
+  if (locked) { everLocked = true; $('resumeBtn').textContent = 'Resume'; }
   if (lockFailed) return;
   const inGame = (G.phase === 'play' || G.phase === 'bus') && G.player?.alive;
   $('pause').classList.toggle('hidden', locked || !inGame);
@@ -306,6 +310,19 @@ function nearestInteract() {
   return best;
 }
 // walking over consumables you already carry tops up that stack automatically (Blue Cups, BORGs, burgers, bowls, med kits, grenades)
+// the first time a player ever picks up each heal / shield item, a short note says what it does
+const ITEM_TIPS = {
+  bandage: "Al's Burger: heals 75 health, a bit at a time, up to 100. Pick it in your hotbar (1-5) and click to eat.",
+  bowl: 'Purple Bowl: heals 25 health, up to 100. Pick it in your hotbar (1-5) and click to eat.',
+  tea: 'Blue Cup: gives you 25 shield, up to 50. Shield takes damage before your health. Pick it in your hotbar (1-5) and click to drink.',
+  bigtea: 'BORG: gives you 50 shield, up to 100. Shield takes damage before your health. Pick it in your hotbar (1-5) and click to drink.',
+};
+function itemTip(id) {
+  if (!ITEM_TIPS[id]) return;
+  let seen = {}; try { seen = JSON.parse(localStorage.getItem('chr_tips') || '{}'); } catch (e) {}
+  if (seen[id]) return; seen[id] = 1; try { localStorage.setItem('chr_tips', JSON.stringify(seen)); } catch (e) {}
+  const el = $('maxMsg'); el.textContent = ITEM_TIPS[id]; el.classList.add('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 6500);
+}
 function autoPickup(p) {
   if (!p.alive || p.state !== 'ground') return;
   for (const e of [...loot.items]) { if (e.it.kind) continue; const U = USES[e.it.id] || THROWS[e.it.id]; if (!U) continue;
@@ -317,7 +334,7 @@ function interact() {
   const n = nearestInteract(); if (!n) return;
   if (n.npc) { const el = $('maxMsg'); el.textContent = talkTo(n.npc); el.classList.toggle('long', el.textContent.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, el.textContent.length > 60 ? 7000 : 2400); return; }
   if (n.c) openChest(n.c, G.player);
-  else { const id = n.e.it.id; if (takeItem(G.player, n.e)) { sfx('pickup', 0.5);
+  else { const id = n.e.it.id; if (takeItem(G.player, n.e)) { sfx('pickup', 0.5); itemTip(id);
     if (id === 'jordans') { const el = $('maxMsg'); el.textContent = 'Air Jordans: jump 4 times as high'; el.classList.remove('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 3000); }
     if (id === 'scooter') { const el = $('maxMsg'); el.textContent = "You picked up the special Athlete Scooter of Death. It's time to hit pedestrians as hard as you can!"; el.classList.add('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 5000); } } }
 }
@@ -770,6 +787,7 @@ $('playBtn').onclick = () => {
   }
   audioInit(); newMatch(); requestLock();
 };
+$('homeInput').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.settings.input = b.dataset.v; saveSettings(); inputHints(); });
 for (const id of ['diff', 'shad', 'inputMode']) $(id).addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   [...$(id).children].forEach(c => c.classList.toggle('on', c === b));
@@ -814,7 +832,8 @@ function inputHints() {
   const tp = noMouse();
   $('zoomHint').innerHTML = tp ? 'hold <kbd>Shift</kbd> to zoom' : 'right click zoom';
   $('shiftSprint').style.display = tp ? 'none' : '';
-  [...$('inputMode').children].forEach(c => c.classList.toggle('on', c.dataset.v === (G.settings.input || 'mouse')));
+  $('hudShiftZoom').style.display = tp ? '' : 'none'; // Shift zooms only when playing without a mouse
+  for (const seg of ['inputMode', 'homeInput']) [...$(seg).children].forEach(c => c.classList.toggle('on', c.dataset.v === (G.settings.input || 'mouse')));
 }
 function resetBinds() { G.settings.binds = {}; rebinding = null; saveSettings(); drawBinds(); }
 function saveSettings() { try { localStorage.setItem('chr-settings', JSON.stringify(G.settings)); } catch (e) { } }
