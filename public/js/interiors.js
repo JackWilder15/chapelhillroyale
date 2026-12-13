@@ -211,7 +211,7 @@ const ROOMWALLS = ['#efe6d6', '#e6eef5', '#f3e3d3', '#e8f0e0', '#f0e6f2'];
 // Build one hollow building into the shared buffers. Returns loot spots [{x,y,z}]
 export function buildHollow(b, bufs, indoor) {
   const P = b.p, f = frame(P), PL = P.map(f.toL);
-  const n = (b.lib || b.use === 'hall' || b.use === 'gym') ? 1 : Math.max(1, Math.floor(b.h / 4.3)), H = b.h / n; // auditoriums, churches and gyms are one tall room // floors at least ~4.3 m tall
+  const n = (b.lib || b.use === 'hall' || b.use === 'gym' || b.use === 'memorial') ? 1 : Math.max(1, Math.floor(b.h / 4.3)), H = b.h / n; // auditoriums, churches and gyms are one tall room // floors at least ~4.3 m tall
   const wallC = bufs.wallC, segs = [];
   let umin = 1e9, umax = -1e9, vmin = 1e9, vmax = -1e9;
   for (const [u, v] of PL) { umin = Math.min(umin, u); umax = Math.max(umax, u); vmin = Math.min(vmin, v); vmax = Math.max(vmax, v); }
@@ -386,7 +386,7 @@ export function buildHollow(b, bufs, indoor) {
 
 // classrooms: whiteboard + teacher's desk at the front, rows of student desks; dorms: two solid beds, desks, dressers, rug.
 // Everything is walk-through except dorm beds.
-const OPEN_USE = new Set(['library', 'hall', 'gym', 'museum', 'lounge', 'dining', 'store']);
+const OPEN_USE = new Set(['memorial', 'library', 'hall', 'gym', 'museum', 'lounge', 'dining', 'store']);
 function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
   /* a huge classroom floor (Hill Hall...) becomes a grid of real classrooms: partition walls with a doorway, each room furnished on its own */
   if (use === 'class' && !sp.cell && ((sp.u1 - sp.u0) > 14 || (sp.v1 - sp.v0) > 13)) {
@@ -466,6 +466,7 @@ function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
     if (B(u1 - 0.45, u1 - 0.1, v1 - 0.45, v1 - 0.1, 0, 0.4, '#8d6e4f')) B(u1 - 0.5, u1 - 0.05, v1 - 0.5, v1 - 0.05, 0.4, 1.0, '#3f8f4a'); // potted plant
     return;
   }
+  if (use === 'memorial') return; // Memorial Hall's auditorium is built whole in memorial.js
   if (use === 'hall') { // auditorium / theatre / church: a stage (or altar) at one end, rows of seats facing it
     const church = bufs.curChurch, vm = (v0 + v1) / 2, sd = Math.min(4, (u1 - u0) * 0.25);
     if (ok(u0, u0 + sd, v0 + 0.3, v1 - 0.3, 0.2) && !nearDoor(u0, u0 + sd, v0, v1, 1.5)) { B(u0, u0 + sd, v0 + 0.3, v1 - 0.3, 0, 0.6, church ? '#c9b48f' : '#5d4330'); solid(u0, u0 + sd, v0 + 0.3, v1 - 0.3, 0.6);
