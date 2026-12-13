@@ -231,10 +231,9 @@ function customFront(look, R) {
     plane(Wb - 0.3, 1.25, new THREE.MeshBasicMaterial({ map: T('hib', hibSign) }), mid, -0.21, 3.6, Math.PI);
     plane((dm - door / 2) - a0 - 0.6, 0.9, new THREE.MeshBasicMaterial({ map: T('hibw', hibWin), transparent: true }), (a0 + 0.3 + dm - door / 2) / 2, -0.03, 2.05, Math.PI);
   } else if (look === 'shb') {
-    // flat light-blue canopy on two rods, name on its edge; white pilasters with blue footprints
+    // flat light-blue canopy, name on its edge; white pilasters with blue footprints
     box(a0 + 0.2, a1 - 0.2, -1.2, 0, 3.15, 3.27, '#a9d2ee', false);
     plane(Wb - 0.4, 0.26, new THREE.MeshBasicMaterial({ map: T('shbE', shbEdge), side: THREE.DoubleSide }), mid, -1.21, 3.2, Math.PI);
-    for (const a of [a0 + 0.9, a1 - 0.9]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.9, 6), toon(0xd8dde2)); const [x, z] = at(a, -0.6); r.position.set(x, 4.0, z); r.rotation.order = 'YXZ'; r.rotation.y = ang; r.rotation.x = -0.56; grp.add(r); }
     for (const a of [a0 + 0.3, a1 - 0.3]) plane(0.55, 2.9, new THREE.MeshBasicMaterial({ map: T('feet', feetPanel) }), a, -0.25, 1.45, Math.PI);
   } else if (look === 'yaya') {
     // dark wood-panel sign band, white lettering; black-framed glass grid
@@ -259,16 +258,12 @@ function customFront(look, R) {
       const [fx, fz] = at((rw0 + rw1) / 2, 2.2); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 5, 8), toon(0xf1f1ee)); pole.position.set(fx, H + 2.75 + 2.5, fz); grp.add(pole);
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.8), new THREE.MeshBasicMaterial({ map: T('flag', flagTex), side: THREE.DoubleSide })); fl.position.set(fx, H + 2.75 + 4.5, fz); fl.rotation.y = ang + Math.PI / 2; fl.translateX(0.78); grp.add(fl); }
   } else if (look === 'amber') {
-    // Amber Alley, right beside Sutton's: a narrow passage with stairs down and a metal stair up, a black arched AMBER ALLEY sign,
-    // a glass skylight over it; the rest is the cream two-storey front continuing from Yaya Tea, with big windows upstairs
+    // Amber Alley, right beside Sutton's: a narrow passage under a black arched AMBER ALLEY sign; the rest is the cream two-storey front continuing from Yaya Tea, with big windows upstairs
     const x0 = 0.15, x1 = 3.1, xm = (x0 + x1) / 2;
     plane(x1 - x0, Math.min(H, 7.5), new THREE.MeshBasicMaterial({ color: 0x2a2622 }), xm, -0.22, Math.min(H, 7.5) / 2, Math.PI);
     box(x0, x1, -0.6, -0.2, 0, 0.04, '#b9876b');
-    for (let k = 0; k < 9; k++) box(x0 + 1.4, x1 - 0.15, -0.6 + k * 0.05 - 0.05, -0.2, 0.2 + k * 0.38, 0.26 + k * 0.38, '#3b3d40');
-    box(x0 + 1.35, x0 + 1.4, -0.65, -0.2, 0, 3.6, '#2b2d30'); box(x0 + 0.2, x0 + 1.2, -0.5, -0.45, 0.85, 0.9, '#2b2d30');
     const arc = new THREE.Mesh(new THREE.TorusGeometry((x1 - x0) / 2 + 0.1, 0.05, 6, 20, Math.PI), toon(0x1a1a1c)); const [ax, az] = at(xm, -0.5); arc.position.set(ax, 3.4, az); arc.rotation.y = ang; grp.add(arc);
     plane(x1 - x0 - 0.2, 0.36, new THREE.MeshBasicMaterial({ map: T('amber', amberSign), transparent: true, side: THREE.DoubleSide }), xm, -0.52, 3.95, Math.PI);
-    const sky = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 6), new THREE.MeshBasicMaterial({ map: T('skyl', skylight), transparent: true, opacity: 0.85, side: THREE.DoubleSide })); const [sx, sz] = at(xm, 2.5); sky.position.set(sx, Math.min(H, 7.5) + 0.9, sz); sky.rotation.order = 'YXZ'; sky.rotation.y = ang; sky.rotation.x = -Math.PI / 2 + 0.35; grp.add(sky);
     const r0 = x1 + 0.4; box(r0, L - 0.1, -0.32, -0.17, 3.0, 3.35, '#efe9da'); box(r0, L - 0.1, -0.32, -0.17, H - 0.45, H - 0.1, '#efe9da');
     for (const k of [0.3, 0.72]) plane(Math.min(3, (L - r0) * 0.36), Math.min(2.4, H - 4.6), new THREE.MeshBasicMaterial({ map: T('upw', upWin) }), r0 + (L - r0) * k, -0.2, (3.6 + H - 0.6) / 2, Math.PI);
     box(x1 + 0.1, x1 + 0.12, -0.5, -0.2, 3.85, 3.88, '#5d6368'); box(x1 - 0.2, x1 + 0.15, -0.62, -0.46, 3.65, 3.85, '#5d6368');

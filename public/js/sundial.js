@@ -1,7 +1,7 @@
 // The Morehead Planetarium sundial: a big granite dial in the courtyard circle, a bronze gnomon whose edge rises
 // toward true north at Chapel Hill's latitude, an engraved ring of numerals, and rose beds around it.
 import { THREE } from './core.js';
-import { W, addCircle, addSeg } from './world.js';
+import { W, addPoly, addSeg } from './world.js';
 
 const R = 6.4, H = 0.45, LAT = 35.9 * Math.PI / 180;
 
@@ -60,7 +60,7 @@ export function buildSundial(scene, map) {
   }
   scene.add(g);
   // you can hop up onto the dial; the bronze web is solid
-  addCircle(cx, cz, R, H);
+  addPoly([...Array(32)].map((_, i) => { const a = i / 32 * Math.PI * 2; return [cx + Math.cos(a) * (R + 0.05), cz + Math.sin(a) * (R + 0.05)]; }), H, { name: 'sundial' }); /* a standable solid, not a trunk collider */
   addSeg(cx, cz, cx, cz - 3.8, H, H + 2.6, 0.3);
   (W.clearZones ||= []).push({ x: cx, z: cz, r: 13 });
   W.sundial = { x: cx, z: cz };

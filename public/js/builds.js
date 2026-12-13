@@ -163,7 +163,30 @@ function collideLocal(pos, r, feet, head, pv) {
       if (d < m) { if (d < 1e-4) { dx = p.dir === 0 ? 1 : 0; dz = 1 - dx; } else { dx /= d; dz /= d; } pos.x = cx + dx * m; pos.z = cz + dz * m; hit = true; }
     }
   }
+  /* ramps: the slope blocks the body wherever it cuts across it (above step height, below the head), so you slide along
+     a ramp's side or high end instead of walking through it; the space under a high ramp stays open */
+  if (rampCuts(pos.x, pos.z, r, feet, head)) {
+    if (pv && !rampCuts(pv.x, pos.z, r, feet, head)) pos.x = pv.x;
+    else if (pv && !rampCuts(pos.x, pv.z, r, feet, head)) pos.z = pv.z;
+    else if (pv) { pos.x = pv.x; pos.z = pv.z; }
+    hit = true;
+  }
   return hit;
+}
+export function rampCuts(x, z, r, feet, head) {
+  const ix = Math.floor(x / GS), iz = Math.floor(z / GS);
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    const l = cells.get(ck(ix + a, iz + b)); if (!l) continue;
+    for (const p of l) {
+      if (p.type !== 'ramp') continue;
+      const cx0 = p.ix * GS, cz0 = p.iz * GS;
+      for (const [sx, sz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, r * 0.7], [r * 0.7, -r * 0.7], [-r * 0.7, -r * 0.7]]) {
+        const qx = x + sx, qz = z + sz; if (qx <= cx0 || qx >= cx0 + GS || qz <= cz0 || qz >= cz0 + GS) continue;
+        const h = rampHeight(p, qx, qz) + 0.15; if (h > feet + 0.75 && h - 0.35 < head) return true;
+      }
+    }
+  }
+  return false;
 }
 export function rayBuilds(o, d, maxT) {
   if (!buildGroup.children.length) return null;
