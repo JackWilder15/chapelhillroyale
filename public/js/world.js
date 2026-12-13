@@ -6,6 +6,7 @@ import { buildPostOffice } from './postoffice.js';
 import { buildSouthBuilding } from './southbuilding.js';
 import { canesMural, cornerFront } from './shops.js';
 import { buildSundial } from './sundial.js';
+import { buildOldEast } from './oldeast.js';
 import { buildMorehead } from './morehead.js';
 import { assignShops, buildShopRow } from './shops.js';
 import { buildStudyCenter } from './studycenter.js';
@@ -1396,6 +1397,7 @@ export function buildWorld(map, scene, hi) {
   if (W.suttons) buildSuttons(scene, W.suttons);
   for (const cb of map.buildings) if (cb.corner) try { cornerFront(scene, cb, cb.corner.look, cb.corner.edge); if (cb.corner.look === 'starbucks') cornerSignals(scene, map, cb, cb.corner.edge); } catch (e) { console.warn('corner front', e); }
   { const cs = (map.shops || []).find(s => s.look === 'canes'); const cb = cs && map.buildings.find(b => pointInPoly(cs.x, cs.z, b.p)); if (cb) try { canesMural(THREE, scene, cb); } catch (e) { console.warn('canes mural', e); } }
+  { const oe = map.buildings.find(b => b.n === 'Old East'); if (oe) try { buildOldEast(scene, oe); } catch (e) { console.warn('old east', e); } }
   { const sbB = map.buildings.find(b => b.n === 'South Building'); if (sbB) try { buildSouthBuilding(scene, sbB); } catch (e) { console.warn('south building', e); } }
   { const pb = map.buildings.find(b => b.po); if (pb) try { buildPostOffice(scene, pb); } catch (e) { console.warn('post office', e); } }
   try { buildSundial(scene, map); } catch (e) { console.warn('sundial', e); }
