@@ -578,9 +578,9 @@ function drawBigMap() {
   /* crop to the playable rectangle and centre it (the ground image is a square round the old origin) */
   const B = W.bounds, side = Math.max(B[2] - B[0], B[3] - B[1]) + 20, ox = (B[0] + B[2]) / 2 - side / 2, oz = (B[1] + B[3]) / 2 - side / 2;
   const S = 900, k = S / side, tf = (x, z) => [(x - ox) * k, (z - oz) * k], ik = W.mapCanvas.width / W.size;
-  big.fillStyle = '#2b3a2e'; big.fillRect(0, 0, S, S);
+  big.fillStyle = '#7fb069'; big.fillRect(0, 0, S, S);
   big.drawImage(W.mapCanvas, (ox + W.size / 2) * ik, (oz + W.size / 2) * ik, side * ik, side * ik, 0, 0, S, S);
-  big.fillStyle = 'rgba(10,20,30,.45)'; big.beginPath(); big.rect(0, 0, S, S); for (const p of W.play || [[[B[0], B[1]], [B[2], B[1]], [B[2], B[3]], [B[0], B[3]]]]) { p.forEach((q, i) => { const [a, c] = tf(q[0], q[1]); i ? big.lineTo(a, c) : big.moveTo(a, c); }); big.closePath(); } big.fill('evenodd'); // dim outside the play area
+  if (W.play) { big.strokeStyle = 'rgba(255,255,255,.8)'; big.lineWidth = 2; big.setLineDash([8, 6]); const path = p => p.forEach((q, i) => { const [a, c] = tf(q[0], q[1]); i ? big.lineTo(a, c) : big.moveTo(a, c); }); /* outline of the union: each edge drawn only where it isn't inside another play polygon */ for (const p of W.play) { big.save(); for (const o of W.play) if (o !== p) { big.beginPath(); big.rect(0, 0, S, S); path(o); big.closePath(); big.clip('evenodd'); } big.beginPath(); path(p); big.closePath(); big.stroke(); big.restore(); } big.setLineDash([]); }
   const s = G.storm;
   if (s) {
     const [x, y] = tf(s.cur.x, s.cur.z);

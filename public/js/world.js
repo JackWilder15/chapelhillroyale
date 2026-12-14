@@ -318,7 +318,7 @@ function makeGroundCanvas(map, px, withBuildings) {
   if (!withBuildings) mottle();
   const order = ['grass', 'dirt', 'wood', 'pitch', 'garden', 'parking', 'plaza', 'flower', 'water'];
   for (const kind of order) for (const a of map.areas) if (a.k === kind) {
-    x.fillStyle = kind === 'grass' ? PAL.grass2 : PAL[kind]; drawPoly(x, a.p, tf); x.fill();
+    x.fillStyle = kind === 'grass' || (kind === 'wood' && withBuildings) ? PAL.grass2 : PAL[kind]; drawPoly(x, a.p, tf); x.fill(); /* no dark woods on the map */
     if (kind === 'parking' || kind === 'pitch') {
       // stripes across the long axis: parking stalls, or mowing stripes + white lines on sports fields
       let L = 0, ang = 0; for (let i = 0; i < a.p.length; i++) { const p = a.p[i], q = a.p[(i + 1) % a.p.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > L) { L = l; ang = Math.atan2(q[1] - p[1], q[0] - p[0]); } }
@@ -353,11 +353,6 @@ function makeGroundCanvas(map, px, withBuildings) {
   }
   if (withBuildings) {
     for (const b of map.buildings) { x.fillStyle = b.t === 'retail' ? '#c9b18a' : '#b0624a'; drawPoly(x, b.p, tf); x.fill(); x.strokeStyle = '#13294b'; x.lineWidth = 1; x.stroke(); }
-    // outside the play area
-    const bd = W.bounds; x.fillStyle = 'rgba(19,41,75,.55)';
-    if (W.play) { x.beginPath(); x.rect(0, 0, px, px); for (const p of W.play) { p.forEach((q, i) => { const [a, c] = tf(q); i ? x.lineTo(a, c) : x.moveTo(a, c); }); x.closePath(); } x.fill('evenodd'); }
-    else { x.fillRect(0, 0, px, tf([0, bd[1]])[1]); x.fillRect(0, tf([0, bd[3]])[1], px, px);
-    x.fillRect(0, 0, tf([bd[0], 0])[0], px); x.fillRect(tf([bd[2], 0])[0], 0, px, px); }
   }
   return c;
 }
