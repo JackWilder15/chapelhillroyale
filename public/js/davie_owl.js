@@ -13,16 +13,31 @@ function edgesOf(b) { const out = []; for (let i = 0; i < b.p.length; i++) { con
   out.push({ A, B, L, dx, dz, nx, nz, ang: -Math.atan2(dz, dx) }); } return out; }
 
 export function buildDavie(scene, b) {
+  // a full skin over the generic walls: concrete frame and fins, tan brick spandrels, real glass on both upper floors,
+  // and a ground floor of glass bays between dark brick piers, open at every doorway
   const H = b.h, g = new THREE.Group(), doors = b.e || []; scene.add(g);
-  const ob = (w, h, d, x, y, z, ang, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), toon(c)); m.position.set(x, y, z); m.rotation.y = ang; m.castShadow = m.receiveShadow = true; g.add(m); };
+  const glass = new THREE.MeshStandardMaterial({ color: 0x5f7f93, roughness: 0.12, metalness: 0.45 });
+  const ob = (w, h, d, x, y, z, ang, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof m === 'number' ? toon(m) : m); me.position.set(x, y, z); me.rotation.y = ang; me.castShadow = me.receiveShadow = true; g.add(me); };
+  const Y0 = 4.25, Y1 = H - 1.3, FH = (Y1 - Y0) / 2;
   for (const e of edgesOf(b)) {
     const at = (s, o) => [e.A[0] + e.dx * s + e.nx * o, e.A[1] + e.dz * s + e.nz * o];
-    { const [x, z] = at(e.L / 2, 0.35); ob(e.L + 0.7, 1.3, 0.7, x, H - 0.65, z, e.ang, CONC); }                 // roof fascia
-    { const [x, z] = at(e.L / 2, 0.35); ob(e.L + 0.7, 0.55, 0.7, x, 4.0, z, e.ang, CONC); }                     // floor band over the ground floor
-    { let s0 = 0; const cuts = doors.map(([x, z]) => { const t = (x - e.A[0]) * e.dx + (z - e.A[1]) * e.dz, o = (x - e.A[0]) * e.nx + (z - e.A[1]) * e.nz; return Math.abs(o) < 1.2 && t > -1 && t < e.L + 1 ? t : null; }).filter(t => t !== null).sort((a, c) => a - c);
-      for (const c of [...cuts, null]) { const s1 = c === null ? e.L : c - 1.3; if (s1 - s0 > 0.2) { const [x, z] = at((s0 + s1) / 2, 0.06); ob(s1 - s0, 3.7, 0.1, x, 1.95, z, e.ang, DARKB); } if (c !== null) s0 = c + 1.3; } } // dark brick ground floor, open at the doors
-    for (const y0 of [4.3, 4.3 + (H - 1.3 - 4.3) / 2]) { const [x, z] = at(e.L / 2, 0.07); ob(e.L, 1.0, 0.1, x, y0 + 0.5, z, e.ang, TANB); } // brick spandrels
-    for (let s = 0.75; s < e.L; s += 1.5) { const [x, z] = at(s, 0.3); ob(0.3, H - 1.3 - 4.25, 0.6, x, (4.25 + H - 1.3) / 2, z, e.ang, CONC_D); } // fins
+    const doorS = doors.map(([x, z]) => { const t = (x - e.A[0]) * e.dx + (z - e.A[1]) * e.dz, o = (x - e.A[0]) * e.nx + (z - e.A[1]) * e.nz; return Math.abs(o) < 1.2 && t > 0.5 && t < e.L - 0.5 ? t : null; }).filter(t => t !== null);
+    { const [x, z] = at(e.L / 2, 0.35); ob(e.L + 0.7, 1.3, 0.7, x, H - 0.65, z, e.ang, CONC); ob(e.L + 0.7, 0.55, 0.7, x, Y0 - 0.25, z, e.ang, CONC); }
+    { const [x, z] = at(e.L / 2, 0.05); ob(e.L, Y1 - Y0 + 0.1, 0.06, x, (Y0 + Y1) / 2, z, e.ang, CONC); } // backing over the upper floors
+    const n = Math.max(1, Math.round(e.L / 1.5)), bw = e.L / n;
+    for (let k = 0; k < n; k++) { const s = (k + 0.5) * bw;
+      for (let f = 0; f < 2; f++) { const y = Y0 + f * FH, [x, z] = at(s, 0.1); ob(bw - 0.3, 0.95, 0.05, x, y + 0.5, z, e.ang, TANB);
+        const [gx, gz] = at(s, 0.11); ob(bw - 0.3, FH - 1.15, 0.03, gx, y + 1.0 + (FH - 1.15) / 2, gz, e.ang, glass); }
+      const [fx, fz] = at(k * bw, 0.3); ob(0.3, Y1 - Y0, 0.6, fx, (Y0 + Y1) / 2, fz, e.ang, CONC_D); }
+    // ground floor: dark brick piers every other bay, glass between, nothing at the doorways
+    for (let k = 0; k < n; k++) { const s0 = k * bw, s1 = s0 + bw, sm = (s0 + s1) / 2; if (doorS.some(d => Math.abs(d - sm) < 1.6)) continue;
+      const [x, z] = at(sm, 0.05);
+      if (k % 3 === 0) ob(bw, Y0 - 0.5, 0.08, x, (Y0 - 0.5) / 2, z, e.ang, DARKB);
+      else { ob(bw, 0.8, 0.08, x, 0.4, z, e.ang, DARKB); const [gx, gz] = at(sm, 0.08); ob(bw - 0.1, Y0 - 1.4, 0.03, gx, 0.8 + (Y0 - 1.4) / 2, gz, e.ang, glass); ob(bw, 0.12, 0.1, x, Y0 - 0.56, z, e.ang, 0x30363b); } }
+    // entrances: dark metal door frames with glass, a concrete step and black rails
+    for (const d of doorS) { const [x, z] = at(d, 0.12); ob(2.6, 0.15, 0.12, x, 2.75, z, e.ang, 0x30363b); for (const sd of [-1.3, 1.3]) { const [px, pz] = at(d + sd, 0.12); ob(0.12, 2.8, 0.12, px, 1.4, pz, e.ang, 0x30363b); }
+      const [sx, sz] = at(d, 0.9); ob(4.0, 0.15, 1.6, sx, 0.075, sz, e.ang, CONC);
+      for (const sd of [-2.1, 2.1]) { const [rx, rz] = at(d + sd, 1.0); ob(0.05, 0.95, 1.6, rx, 0.5, rz, e.ang, 0x1c1d20); } }
   }
 }
 

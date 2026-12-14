@@ -573,8 +573,12 @@ function drawMinimap() {
   mini.restore();
 }
 function drawBigMap() {
-  const S = 900, k = S / W.size, tf = (x, z) => worldToMap(x, z, S);
-  big.drawImage(W.mapCanvas, 0, 0, S, S);
+  /* crop to the playable rectangle and centre it (the ground image is a square round the old origin) */
+  const B = W.bounds, side = Math.max(B[2] - B[0], B[3] - B[1]) + 20, ox = (B[0] + B[2]) / 2 - side / 2, oz = (B[1] + B[3]) / 2 - side / 2;
+  const S = 900, k = S / side, tf = (x, z) => [(x - ox) * k, (z - oz) * k], ik = W.mapCanvas.width / W.size;
+  big.fillStyle = '#2b3a2e'; big.fillRect(0, 0, S, S);
+  big.drawImage(W.mapCanvas, (ox + W.size / 2) * ik, (oz + W.size / 2) * ik, side * ik, side * ik, 0, 0, S, S);
+  { const [a, b] = tf(B[0], B[1]), [c, d] = tf(B[2], B[3]); big.fillStyle = 'rgba(10,20,30,.45)'; big.fillRect(0, 0, S, b); big.fillRect(0, d, S, S - d); big.fillRect(0, b, a, d - b); big.fillRect(c, b, S - c, d - b); } // dim outside the play area
   const s = G.storm;
   if (s) {
     const [x, y] = tf(s.cur.x, s.cur.z);

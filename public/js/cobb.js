@@ -23,7 +23,10 @@ export function buildTennis(scene, map) {
   if (!courts.length) return;
   const fence = fenceTex(), white = toon(LINE), blue = toon(BLUE), green = toon(GREEN, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   // courts in a group share an apron and a fence: same direction and within one court-spacing of each other
-  const groups = []; for (const c of courts) { const g = groups.find(gr => gr.some(o => Math.abs(Math.sin(o.ang - c.ang)) < 0.08 && Math.hypot(o.cx - c.cx, o.cz - c.cz) < 17)); if (g) g.push(c); else groups.push([c]); }
+  /* one enclosure per row of courts (open from court to court, no doubled fences): merge until no two groups touch */
+  let groups = courts.map(c => [c]), merged = true;
+  const near = (a, c) => Math.abs(Math.sin(a.ang - c.ang)) < 0.08 && Math.hypot(a.cx - c.cx, a.cz - c.cz) < 26;
+  while (merged) { merged = false; outer: for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) if (groups[i].some(a => groups[j].some(c => near(a, c)))) { groups[i].push(...groups[j]); groups.splice(j, 1); merged = true; break outer; } }
   for (const gr of groups) {
     const c0 = gr[0], vx = c0.ax, vz = c0.az, ux = vz, uz = -vx; // v = along the courts, u = across
     let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
@@ -61,6 +64,7 @@ export function buildDeck(scene, b) {
   x0 += 2.5; x1 -= 1.5; z0 += 2; z1 -= 1; // the main rectangle, inside the small notches
   const LV = 3.2, NL = 3, T = 0.3, g = new THREE.Group(); scene.add(g);
   const conc = toon(CONC), concD = toon(CONC_D), lineM = toon(LINE);
+  { const pav = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 2, z1 - z0 + 2), toon(0x55585c, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); pav.rotation.x = -Math.PI / 2; pav.position.set((x0 + x1) / 2, 0.015, (z0 + z1) / 2); pav.receiveShadow = true; g.add(pav); } // asphalt under the deck
   const box = (a0, a1, y0, y1, b0, b1, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(a1 - a0, y1 - y0, b1 - b0), m); me.position.set((a0 + a1) / 2, (y0 + y1) / 2, (b0 + b1) / 2); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
   // scissor ramps along the north side: strip A (outer) and strip B (inner), 3.2 m wide each, 26 m long
   const RA0 = z1 - 3.2, RA1 = z1, RB0 = z1 - 6.4, RB1 = z1 - 3.2, rx0 = x0 + 12, rx1 = rx0 + 26;
