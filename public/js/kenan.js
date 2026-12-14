@@ -121,6 +121,48 @@ export function buildKenan(scene, field) {
     const frame = new THREE.Mesh(new THREE.BoxGeometry(24, 13, 1.6), toon(0x13294b)); bd.add(frame);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(22.6, 11.3), new THREE.MeshBasicMaterial({ map: boardTex })); scr.position.z = -0.81; scr.rotation.y = Math.PI; bd.add(scr);
     for (const x of [-7, 7]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), toon(0x55595e)); leg.position.set(x, -7.4, 0); bd.add(leg); } }
+  // ---- the Stadium Drive (north) front, Gate 2 (user's photo): grey precast skin with lattice panels, the boxy glazed press
+  // block cantilevered over the middle, a lettered band on a stair tower with an arched glass stair window and blue balcony rails,
+  // an open concourse behind square columns, and two gate piers with hipped caps in a grey fence across a brick-and-concrete plaza
+  { const sN = vz < 0 ? 1 : -1, V = d => sN * d, UB = B1 + 2.5 + 21 * 0.85, UT = top + 0.3 + 21 * 0.55, F = UB + 8, py0 = UT - 0.5, py1 = UT + 8;
+    const conc = toon(0xe2ddd2), conc2 = toon(0xcac5ba), dark = toon(0x2e3236), rail = toon(0x6fa8d6), iron = toon(0x9a9c98);
+    const tex = (w, h, draw, ru = 1, rv = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(ru, rv); return t; };
+    const lattice = tex(64, 64, (x, w, h) => { x.fillStyle = '#cfcabf'; x.fillRect(0, 0, w, h); x.fillStyle = '#9d9a93'; for (let i = 0; i < 4; i++) { x.fillRect(i * 16 + 3, 0, 3, h); x.fillRect(0, i * 16 + 3, w, 3); } });
+    const winT = tex(256, 128, (x, w, h) => { x.fillStyle = '#e8e6e0'; x.fillRect(0, 0, w, h); x.fillStyle = '#2b3946'; for (let r = 0; r < 2; r++) for (let k = 0; k < 6; k++) x.fillRect(8 + k * 41, 10 + r * 58, 36, 50); });
+    const skinV = sN > 0 ? F + 0.15 : -(F + 0.15);
+    B(-UL - 4, UL + 4, 0, py1, V(F), V(F + 0.3), conc); // precast skin over the whole north face
+    for (const u of [-UL + 4, -UL + 20, UL - 20, UL - 4]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(5, py1 - 4), new THREE.MeshStandardMaterial({ map: lattice.clone(), roughness: 0.9 })); p.material.map.repeat.set(2, (py1 - 4) / 2.5); p.material.map.needsUpdate = true; p.position.set(u, (py1 - 4) / 2 + 2, V(F + 0.32)); if (sN < 0) p.rotation.y = Math.PI; g.add(p); } // lattice towers
+    for (let u = -UL + 8; u <= UL - 8; u += 8) if (Math.abs(u) > 12) { B(u - 0.6, u + 0.6, 0, py0 - 5, V(F + 0.3), V(F + 2.2), conc2); addPoly(rect(u - 0.6, u + 0.6, Math.min(V(F + 0.3), V(F + 2.2)), Math.max(V(F + 0.3), V(F + 2.2))), py0 - 5, {}); }
+    B(-UL - 4, UL + 4, py0 - 5.6, py0 - 5, V(F + 0.3), V(F + 2.4), conc); // concourse soffit band
+    for (let u = -UL + 2; u < UL - 2; u += 6) if (Math.abs(u) > 12) B(u, u + 4, 1.2, py0 - 6.2, V(F + 0.31), V(F + 0.33), dark); // open concourse bays (shadowed)
+    // press block over the middle: cantilevered, two bands of windows, rounded-off edges suggested by a darker reveal
+    B(-11, 11, py0 - 2, py1 + 1.5, V(F + 0.3), V(F + 5.5), toon(0xd9d6cf)); addPoly(rect(-11, 11, Math.min(V(F + 0.3), V(F + 5.5)), Math.max(V(F + 0.3), V(F + 5.5))), py1 + 1.5, { y0: py0 - 2 });
+    B(-11.2, 11.2, py0 - 2.4, py0 - 2, V(F + 0.3), V(F + 5.7), conc2);
+    { const wp = new THREE.Mesh(new THREE.PlaneGeometry(13, 5.5), new THREE.MeshStandardMaterial({ map: winT, roughness: 0.4 })); wp.position.set(0, py1 - 3, V(F + 5.52)); if (sN < 0) wp.rotation.y = Math.PI; g.add(wp); }
+    // the stair tower below it, lettered band, arched glass stair window, blue balcony rails
+    const tB = py0 - 2.4;
+    B(-3.6, 3.6, 0, tB, V(F + 0.3), V(F + 7), conc); addPoly(rect(-3.6, 3.6, Math.min(V(F + 0.3), V(F + 7)), Math.max(V(F + 0.3), V(F + 7))), tB, {});
+    { const gw = new THREE.Mesh(new THREE.PlaneGeometry(3, tB - 3.5), new THREE.MeshStandardMaterial({ map: tex(64, 256, (x, w, h) => { x.fillStyle = '#2d4a5e'; x.fillRect(0, 0, w, h); x.strokeStyle = '#e8e6e0'; x.lineWidth = 3; for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 16, 0); x.lineTo(i * 16, h); x.stroke(); } for (let j = 0; j <= 16; j++) { x.beginPath(); x.moveTo(0, j * 16); x.lineTo(w, j * 16); x.stroke(); } x.fillStyle = '#e8e6e0'; x.fillRect(0, 0, w, 6); }), roughness: 0.2, metalness: 0.3 })); gw.position.set(0, 2.5 + (tB - 3.5) / 2, V(F + 7.02)); if (sN < 0) gw.rotation.y = Math.PI; g.add(gw);
+      const arch = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20, 0, Math.PI), gw.material); arch.position.set(0, 2.5 + tB - 3.5, V(F + 7.02)); if (sN < 0) arch.rotation.y = Math.PI; g.add(arch); }
+    { const band = new THREE.Mesh(new THREE.PlaneGeometry(18, 1.3), new THREE.MeshBasicMaterial({ map: sign('KENAN · MEMORIAL · STADIUM') })); B(-9, 9, tB - 1.6, tB - 0.1, V(F + 0.3), V(F + 7.1), toon(0xe4e1da)); band.position.set(0, tB - 0.85, V(F + 7.12)); if (sN < 0) band.rotation.y = Math.PI; g.add(band); }
+    for (const sd of [-1, 1]) for (const y of [4.2, 8.4]) { B(sd * 3.6, sd * 8.5, y - 0.2, y, V(F + 0.3), V(F + 4), conc); B(sd * 3.6, sd * 8.5, y, y + 1.1, V(F + 3.9), V(F + 4.05), rail); addPoly(rect(Math.min(sd * 3.6, sd * 8.5), Math.max(sd * 3.6, sd * 8.5), Math.min(V(F + 0.3), V(F + 4)), Math.max(V(F + 0.3), V(F + 4))), y, { y0: y - 0.2 }); }
+    // plaza: brick fields split by concrete strips; gate piers with hipped standing-seam caps; grey fence with open gates
+    const PV0 = F + 7, PV1 = F + 22;
+    B(-UL - 4, UL + 4, 0.03, 0.07, V(PV0 - 6.7), V(PV1), toon(0xa65640));
+    for (let u = -UL; u <= UL; u += 10) B(u - 0.5, u + 0.5, 0.07, 0.08, V(PV0 - 6.7), V(PV1), toon(0xd8d4ca));
+    for (const v of [PV0 + 4, PV1 - 1]) B(-UL - 4, UL + 4, 0.07, 0.08, V(v - 0.5), V(v + 0.5), toon(0xd8d4ca));
+    const GV = PV0 + 6, cap = toon(0xb7bcc0);
+    for (const u of [-6.5, 6.5, -24, 24, -42, 42]) { const big = Math.abs(u) < 7, w = big ? 1.5 : 0.6, h = big ? 4.2 : 3.2;
+      B(u - w, u + w, 0, h, V(GV - w), V(GV + w), toon(0xd6d1c6)); addPoly(rect(u - w, u + w, Math.min(V(GV - w), V(GV + w)), Math.max(V(GV - w), V(GV + w))), h + (big ? 1.2 : 0.2), {});
+      if (big) { const c = new THREE.Mesh(new THREE.ConeGeometry(w * 1.6, 1.2, 4), cap); c.rotation.y = Math.PI / 4; c.position.set(u, h + 0.6, V(GV)); g.add(c);
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.6), new THREE.MeshBasicMaterial({ map: tex(128, 192, (x, w2, h2) => { x.fillStyle = '#3d4248'; x.fillRect(0, 0, w2, h2); x.fillStyle = '#8fc1ea'; x.font = '900 34px Nunito, Arial'; x.textAlign = 'center'; x.fillText('GATE 2', 64, 40); x.fillStyle = '#e9e9e9'; x.font = '700 14px Nunito, Arial'; ['NORTH SIDE', '', '100-105  106-112', '200-205  206-212', '', 'WELCOME TO', 'KENAN STADIUM'].forEach((l, i) => x.fillText(l, 64, 66 + i * 18)); }) })); pl.position.set(u, 2.1, V(GV + w + 0.02)); if (sN < 0) pl.rotation.y = Math.PI; g.add(pl); } }
+    for (const [a, b2] of [[-42, -24], [-24, -6.5], [6.5, 24], [24, 42]]) { let a0 = a + (Math.abs(a) < 7 ? 1.5 : 0.6), b0 = b2 - (Math.abs(b2) < 7 ? 1.5 : 0.6);
+      if (Math.abs(a) < 7) a0 += (b0 - a0) * 0.35; if (Math.abs(b2) < 7) b0 -= (b0 - a0) * 0.35; // the panels nearest the gate stand open
+      for (let u = a0; u <= b0 + 0.01; u += 0.35) B(u - 0.03, u + 0.03, 0.1, 2.6, V(GV - 0.03), V(GV + 0.03), iron);
+      for (const y of [0.25, 2.5]) B(a0, b0, y, y + 0.08, V(GV - 0.05), V(GV + 0.05), iron);
+      addSeg(...toW(a0, V(GV)), ...toW(b0, V(GV)), 0, 2.7, 0.15); }
+    W.kenanGate = { view: toW(0, V(PV1 + 14)), face: toW(0, V(F)) };
+  }
   (W.clearZones ||= []).push({ x: cx, z: cz, r: Math.max(A1 + 20, B1 + 32) });
   W.kenan = { x: cx, z: cz };
 }
