@@ -211,7 +211,7 @@ const ROOMWALLS = ['#efe6d6', '#e6eef5', '#f3e3d3', '#e8f0e0', '#f0e6f2'];
 // Build one hollow building into the shared buffers. Returns loot spots [{x,y,z}]
 export function buildHollow(b, bufs, indoor) {
   const P = b.p, f = frame(P), PL = P.map(f.toL);
-  const n = (b.lib || b.use === 'hall' || b.use === 'gym' || b.use === 'memorial') ? 1 : Math.max(1, Math.floor(b.h / 4.3)), H = b.h / n; // auditoriums, churches and gyms are one tall room // floors at least ~4.3 m tall
+  const n = (b.lib || b.use === 'hall' || b.use === 'gym' || b.use === 'weights' || b.use === 'memorial') ? 1 : Math.max(1, Math.floor(b.h / 4.3)), H = b.h / n; // auditoriums, churches and gyms are one tall room // floors at least ~4.3 m tall
   const wallC = bufs.wallC, segs = [];
   let umin = 1e9, umax = -1e9, vmin = 1e9, vmax = -1e9;
   for (const [u, v] of PL) { umin = Math.min(umin, u); umax = Math.max(umax, u); vmin = Math.min(vmin, v); vmax = Math.max(vmax, v); }
@@ -386,7 +386,7 @@ export function buildHollow(b, bufs, indoor) {
 
 // classrooms: whiteboard + teacher's desk at the front, rows of student desks; dorms: two solid beds, desks, dressers, rug.
 // Everything is walk-through except dorm beds.
-const OPEN_USE = new Set(['memorial', 'library', 'hall', 'gym', 'museum', 'lounge', 'dining', 'store']);
+const OPEN_USE = new Set(['weights', 'memorial', 'library', 'hall', 'gym', 'museum', 'lounge', 'dining', 'store']);
 function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
   /* a huge classroom floor (Hill Hall...) becomes a grid of real classrooms: partition walls with a doorway, each room furnished on its own */
   if (use === 'class' && !sp.cell && ((sp.u1 - sp.u0) > 14 || (sp.v1 - sp.v0) > 13)) {
@@ -464,6 +464,38 @@ function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
     if (B(u0, u0 + 0.4, v1 - 1.6, v1 - 0.1, 0, 1.9, '#6d4c41')) for (let k = 0; k < 4; k++) B(u0 + 0.4, u0 + 0.43, v1 - 1.5, v1 - 0.2, 0.15 + k * 0.45, 0.45 + k * 0.45, pick(BOOKS)); // bookcase
     B(u1 - 0.5, u1, v0, v0 + 0.5, 0, 1.3, '#8d969e'); // filing cabinet
     if (B(u1 - 0.45, u1 - 0.1, v1 - 0.45, v1 - 0.1, 0, 0.4, '#8d6e4f')) B(u1 - 0.5, u1 - 0.05, v1 - 0.5, v1 - 0.05, 0.4, 1.0, '#3f8f4a'); // potted plant
+    return;
+  }
+  if (use === 'weights') { // the SRC weight room (user's photo): dark polished floor taped into blue squares, rows of black squat
+    // racks on wooden platforms, bench presses loaded with black plates, cable stations, dumbbell racks, mirrors along the walls,
+    // columns wrapped in blue photo collages, long light boxes and a white duct overhead
+    const D = 4.6, BL = '#1b1d20', PLT = '#111214', STL = '#9aa0a6';
+    for (let a = u0; a < u1; a += 1) for (let c = v0; c < v1; c += 1) B(a, Math.min(u1, a + 1), c, Math.min(v1, c + 1), 0.02, 0.05, '#56524d');
+    for (let u = u0 + D / 2; u < u1; u += D) for (let c = v0; c < v1; c += 1) B(u - 0.04, u + 0.04, c, Math.min(v1, c + 1), 0.05, 0.065, '#2f6fd0');
+    for (let v = v0 + D / 2; v < v1; v += D) for (let a = u0; a < u1; a += 1) B(a, Math.min(u1, a + 1), v - 0.04, v + 0.04, 0.05, 0.065, '#2f6fd0');
+    for (let u = u0 + 0.5; u < u1 - 0.5; u += 2.2) { if (!nearDoor(u, u + 2, v0, v0 + 0.2, 1.5)) B(u, u + 2, v0, v0 + 0.05, 0.35, 2.4, '#b9c4cc'); }
+    const plates = (u, v, y, h = 0.42) => { for (const s of [-1, 1]) B(u - 0.08, u + 0.08, v + s * 0.85 - 0.06, v + s * 0.85 + 0.06, y - h / 2, y + h / 2, PLT); };
+    const rack = (u, v) => { B(u - 1.3, u + 1.3, v - 1.4, v + 1.4, 0.05, 0.1, '#b88a4a'); B(u - 0.5, u + 0.5, v - 1.1, v + 1.1, 0.1, 0.11, '#c9a063');
+      for (const a of [-0.65, 0.65]) for (const c of [-0.6, 0.6]) B(u + a - 0.05, u + a + 0.05, v + c - 0.05, v + c + 0.05, 0, 2.4, BL);
+      for (const a of [-0.65, 0.65]) B(u + a - 0.05, u + a + 0.05, v - 0.6, v + 0.6, 2.35, 2.45, BL); B(u - 0.65, u + 0.65, v - 0.6, v + 0.6, 2.35, 2.4, BL);
+      B(u - 0.68, u - 0.62, v - 1.1, v + 1.1, 1.4, 1.43, STL); plates(u - 0.65, v, 1.42); for (const c of [-0.6, 0.6]) for (let k = 0; k < 3; k++) B(u + 0.7, u + 0.85, v + c - 0.12 - k * 0.0, v + c + 0.12, 0.4 + k * 0.45, 0.62 + k * 0.45, PLT);
+      solid(u - 0.7, u + 0.7, v - 0.65, v + 0.65, 2.45); };
+    const bench = (u, v) => { B(u - 0.18, u + 0.18, v - 0.8, v + 0.5, 0.42, 0.5, BL); B(u - 0.05, u + 0.05, v - 0.6, v + 0.3, 0, 0.42, BL);
+      for (const c of [-0.55, 0.55]) B(u - 0.04 + c * 0 - 0.6, u + 0.04 - 0.6 + 0.08, v + c - 0.04, v + c + 0.04, 0, 1.15, BL);
+      B(u - 0.6, u - 0.56, v - 1.1, v + 1.1, 1.1, 1.13, STL); plates(u - 0.58, v, 1.1); solid(u - 0.7, u + 0.2, v - 0.85, v + 0.55, 0.5); };
+    const cable = (u, v) => { for (const a of [-1.1, 1.1]) { B(u + a - 0.25, u + a + 0.25, v - 0.25, v + 0.25, 0, 2.3, BL); B(u + a - 0.15, u + a + 0.15, v - 0.15, v + 0.15, 0.3, 1.6, '#2b2d31'); }
+      B(u - 1.1, u + 1.1, v - 0.06, v + 0.06, 2.2, 2.3, BL); B(u - 1.35, u + 1.35, v - 0.9, v - 0.8, 0, 0.08, BL); B(u - 0.25, u + 0.25, v + 0.4, v + 1.0, 0.45, 0.52, BL); solid(u - 1.35, u + 1.35, v - 0.25, v + 0.25, 2.3); };
+    const dbs = (u, v) => { B(u - 1.6, u + 1.6, v - 0.35, v + 0.35, 0, 0.75, BL); for (let k = 0; k < 9; k++) { const a = u - 1.45 + k * 0.36; B(a - 0.06, a + 0.06, v - 0.3, v - 0.05, 0.75, 0.92, PLT); B(a - 0.06, a + 0.06, v + 0.05, v + 0.3, 0.75, 0.92, PLT); } solid(u - 1.6, u + 1.6, v - 0.35, v + 0.35, 0.92); };
+    const KIND = [rack, bench, cable, rack, bench, dbs];
+    let i = 0;
+    for (let u = u0 + D * 0.5 + 0.3; u < u1 - 1.5; u += D) { let j = 0; for (let v = v0 + D * 0.5 + 0.6; v < v1 - 1.5; v += D, j++, i++) {
+      if (!ok(u - 1.5, u + 1.5, v - 1.5, v + 1.5, 0.3) || nearDoor(u - 1.5, u + 1.5, v - 1.5, v + 1.5, 2.2)) continue;
+      if ((i % 7) === 3 && ok(u - 0.3, u + 0.3, v - 0.3, v + 0.3)) { // a photo-wrapped column, stacked shades of blue
+        for (let y = 0; y < 5.4; y += 0.6) B(u - 0.32, u + 0.32, v - 0.32, v + 0.32, y, y + 0.6, ['#3e5f9e', '#5b7fc0', '#2c4a85', '#7896cf', '#4466a8'][(y / 0.6 + j) % 5 | 0]);
+        solid(u - 0.32, u + 0.32, v - 0.32, v + 0.32, 5.4); continue; }
+      KIND[(i + j) % KIND.length](u, v); } }
+    for (let u = u0 + 2; u < u1 - 2; u += 6) for (let c = v0 + 1; c < v1 - 1; c += 2) B(u - 0.15, u + 0.15, c, c + 1.8, 5.2, 5.28, '#fbfaf5'); // light boxes
+    { const vm = v0 + (v1 - v0) * 0.7; for (let a = u0 + 1; a < u1 - 1; a += 2) B(a, a + 2, vm - 0.35, vm + 0.35, 5.6, 6.3, '#e9e9e4'); } // white duct
     return;
   }
   if (use === 'memorial') return; // Memorial Hall's auditorium is built whole in memorial.js

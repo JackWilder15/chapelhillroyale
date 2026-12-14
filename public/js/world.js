@@ -9,6 +9,7 @@ import { buildSundial } from './sundial.js';
 import { buildTennis, buildDeck } from './cobb.js';
 import { buildKenan } from './kenan.js';
 import { buildUnion, buildUnionSouth, buildPaulGreen } from './union_pg.js';
+import { buildSRC } from './src.js';
 import { buildOldEast } from './oldeast.js';
 import { buildMemorial } from './memorial.js';
 import { buildPhillips } from './phillips.js';
@@ -501,7 +502,8 @@ function buildBuildings(map, scene) {
     [/^(Venable Hall|W\. Lowry and Susan S\. Caudill Labs|William Rand Kenan Junior Laboratory|Morehead Laboratory|Murray Hall|Chapman Hall)$/, 'lab'],
     [/^Memorial Hall$/, 'memorial'],
     [/^(Gerrard Hall|Historic Playmakers Theater|University Baptist Church|University Methodist Church|Newman Center Church|Newman Activity Center)$/, 'hall'],
-    [/^(Woollen Gymnasium|Fetzer Gymnasium|Student Recreation Center|Carmichael Auditorium|McCaskill Soccer Center|Stalling Evans Sports Medicine Centre)$/, 'gym'],
+    [/^Student Recreation Center$/, 'weights'],
+    [/^(Woollen Gymnasium|Fetzer Gymnasium|Carmichael Auditorium|McCaskill Soccer Center|Stalling Evans Sports Medicine Centre)$/, 'gym'],
     [/^(Ackland Art Museum|Morehead Planetarium)$/, 'museum'],
     [/^(Graham Student Union|Campus Y|Love House and Hutchins Forum)$/, 'lounge'],
     [/^(Lenoir Hall)$/, 'dining'],
@@ -1448,6 +1450,7 @@ export function buildWorld(map, scene, hi) {
   { const pb = map.buildings.find(b => b.po); if (pb) try { buildPostOffice(scene, pb); } catch (e) { console.warn('post office', e); } }
   try { buildSundial(scene, map); } catch (e) { console.warn('sundial', e); }
   { const ub = map.buildings.find(b => b.n === 'Graham Student Union'), pit = (map.pois || []).find(p => p.k === 'pit'); if (ub && pit) { try { buildUnion(scene, ub, [pit.x, pit.z]); } catch (e) { console.warn('union', e); } try { buildUnionSouth(scene, ub); } catch (e) { console.warn('union south', e); } } }
+  { const sr = map.buildings.find(b => b.n === 'Student Recreation Center'); if (sr) try { buildSRC(scene, sr, [295.8, 334.9], [291.3, 315.6]); } catch (e) { console.warn('src', e); } }
   { const pg = map.buildings.find(b => b.n === 'Paul Green Theatre'); if (pg) try { buildPaulGreen(scene, pg); } catch (e) { console.warn('paul green', e); } }
   try { buildTennis(scene, map); } catch (e) { console.warn('tennis', e); }
   { const fa = map.areas.find(a => a.k === 'pitch' && a.p.length >= 4 && Math.abs(a.p.reduce((s, q) => s + q[0], 0) / a.p.length - 273) < 4 && Math.abs(a.p.reduce((s, q) => s + q[1], 0) / a.p.length - 574) < 4); if (fa) try { buildKenan(scene, fa.p); } catch (e) { console.warn('kenan', e); } }
