@@ -9,6 +9,10 @@ import { buildSundial } from './sundial.js';
 import { buildOldEast } from './oldeast.js';
 import { buildMemorial } from './memorial.js';
 import { buildPhillips } from './phillips.js';
+import { buildPeabody } from './peabody.js';
+import { buildNewEast } from './neweast.js';
+import { buildDavie, buildHenryOwl } from './davie_owl.js';
+import { buildQuadDorm, buildSwain } from './quaddorms.js';
 import { buildMorehead } from './morehead.js';
 import { assignShops, buildShopRow } from './shops.js';
 import { buildStudyCenter } from './studycenter.js';
@@ -497,6 +501,14 @@ function buildBuildings(map, scene) {
   for (const b of map.buildings) {
     if (sutt && b === sutt.b) continue; // custom-built in suttons.js
     if (b.lm === 'battle' || b.lm === 'parkpl') continue; // custom-built in studycenter.js / parkplace.js
+    if (b.t === 'roof') { /* a porch roof / canopy: a thin slab on corner posts, open underneath (not a solid block) */
+      const sh = new THREE.Shape(b.p.map(([x, z]) => new THREE.Vector2(x, -z)));
+      const cg = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false }); cg.rotateX(-Math.PI / 2); cg.translate(0, 3.4, 0);
+      const cm = new THREE.Mesh(cg, toon(0x8c8f93)); cm.castShadow = cm.receiveShadow = true; scene.add(cm);
+      for (const [x, z] of b.p) { const pm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.4, 8), toon(0xeeeeea)); pm.position.set(x, 1.7, z); pm.castShadow = true; scene.add(pm); addCircle(x, z, 0.14, 3.4); }
+      addPoly(b.p, 3.7, { y0: 3.4 });
+      continue;
+    }
     const wallC = new THREE.Color(b.wallC ? b.wallC : b.lm === 'battle' ? '#f4efe6' : b.t === 'retail' || b.t === 'commercial' ? pick(SHOPS) : ['detached', 'house', 'residential', 'garage', 'shed'].includes(b.t) ? pick(HOUSES) : pick(BRICKS));
     const roofC = new THREE.Color(pick(['#8e9296', '#9a9890', '#868b91', '#a3a199']));
     const brick = !b.paint && b.n === 'Lenoir Hall' || !b.paint && !(b.t === 'retail' || b.t === 'commercial' || ['detached', 'house', 'residential', 'garage', 'shed'].includes(b.t));
@@ -1400,9 +1412,17 @@ export function buildWorld(map, scene, hi) {
   if (W.suttons) buildSuttons(scene, W.suttons);
   for (const cb of map.buildings) if (cb.corner) try { cornerFront(scene, cb, cb.corner.look, cb.corner.edge); if (cb.corner.look === 'starbucks') cornerSignals(scene, map, cb, cb.corner.edge); } catch (e) { console.warn('corner front', e); }
   { const cs = (map.shops || []).find(s => s.look === 'canes'); const cb = cs && map.buildings.find(b => pointInPoly(cs.x, cs.z, b.p)); if (cb) try { canesMural(THREE, scene, cb); } catch (e) { console.warn('canes mural', e); } }
+  { const qd = ['Alderman Residence Hall', 'Kenan Residence Hall', 'McIver Residence Hall'].map(n => map.buildings.find(b => b.n === n)).filter(Boolean);
+    if (qd.length) { let fx = 0, fz = 0; for (const b of qd) { let x = 0, z = 0; b.p.forEach(q => { x += q[0]; z += q[1]; }); fx += x / b.p.length; fz += z / b.p.length; } fx /= qd.length; fz /= qd.length;
+      for (const b of qd) try { buildQuadDorm(scene, b, [fx, fz]); } catch (e) { console.warn('quad dorm', b.n, e); } } }
+  { const sw = map.buildings.find(b => b.n === 'Swain Hall'); if (sw) try { buildSwain(scene, sw); } catch (e) { console.warn('swain', e); } }
+  { const dv = map.buildings.find(b => b.n === 'Davie Hall'); if (dv) try { buildDavie(scene, dv); } catch (e) { console.warn('davie', e); } }
+  { const ho = map.buildings.find(b => b.n === 'Henry Owl Building'); if (ho) try { buildHenryOwl(scene, ho); } catch (e) { console.warn('henry owl', e); } }
+  { const ne = map.buildings.find(b => b.n === 'New East'); if (ne) try { buildNewEast(scene, ne); } catch (e) { console.warn('new east', e); } }
+  { const pb = map.buildings.find(b => b.n === 'Peabody Hall'); if (pb) try { buildPeabody(scene, pb); } catch (e) { console.warn('peabody', e); } }
   { const ph = map.buildings.find(b => b.n === 'Phillips Hall'); if (ph) try { buildPhillips(scene, ph); } catch (e) { console.warn('phillips', e); } }
   { const mh = map.buildings.find(b => b.n === 'Memorial Hall'); if (mh) try { buildMemorial(scene, mh); } catch (e) { console.warn('memorial', e); } }
-  { const oe = map.buildings.find(b => b.n === 'Old East'); if (oe) try { buildOldEast(scene, oe); } catch (e) { console.warn('old east', e); } }
+  for (const nm of ['Old East', 'Old West']) { const oe = map.buildings.find(b => b.n === nm); if (oe) try { buildOldEast(scene, oe); } catch (e) { console.warn(nm, e); } }
   { const sbB = map.buildings.find(b => b.n === 'South Building'); if (sbB) try { buildSouthBuilding(scene, sbB); } catch (e) { console.warn('south building', e); } }
   { const pb = map.buildings.find(b => b.po); if (pb) try { buildPostOffice(scene, pb); } catch (e) { console.warn('post office', e); } }
   try { buildSundial(scene, map); } catch (e) { console.warn('sundial', e); }

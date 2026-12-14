@@ -6,14 +6,15 @@ import { addStair } from './world.js';
 
 const TAN = 0xd8c09a, TAN_D = 0xcdb38b, WHITE = 0xf3f0e8, ROOF = 0x5d4536, DARK = 0x4a2b20, STONE = 0xb9b5ac, IRON = 0x1d1f22;
 
-export function buildOldEast(scene, b) {
+export function buildOldEast(scene, b) { // also used for Old West, its twin
   // frame: the north short edge is the front; local x across the building, local z from the north end toward the south
   let best = null;
   for (let i = 0; i < b.p.length; i++) { const A = b.p[i], B = b.p[(i + 1) % b.p.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 9 || L > 18) continue;
     const mz = (A[1] + B[1]) / 2; if (!best || mz < best.mz) best = { A, B, L, mx: (A[0] + B[0]) / 2, mz }; }
   if (!best) return;
   let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
-  let ux = cx - best.mx, uz = cz - best.mz; const ul = Math.hypot(ux, uz); ux /= ul; uz /= ul;
+  /* the long axis is square to the front edge (not toward the centroid, which extra corner points can skew) */
+  let ux = -(best.B[1] - best.A[1]) / best.L, uz = (best.B[0] - best.A[0]) / best.L; if (ux * (cx - best.mx) + uz * (cz - best.mz) < 0) { ux = -ux; uz = -uz; }
   let len = 0; for (const [px, pz] of b.p) len = Math.max(len, (px - best.mx) * ux + (pz - best.mz) * uz);
   const hw = best.L / 2, H = b.h, R = 3.4, OV = 0.6;
   const g = new THREE.Group(); g.position.set(best.mx, 0, best.mz); g.rotation.y = Math.atan2(ux, uz); scene.add(g);
