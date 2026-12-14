@@ -10,6 +10,7 @@ import { buildTennis, buildDeck } from './cobb.js';
 import { buildKenan } from './kenan.js';
 import { buildUnion, buildUnionSouth, buildPaulGreen } from './union_pg.js';
 import { buildSRC } from './src.js';
+import { buildDorrance, buildHooker } from './fields.js';
 import { buildOldEast } from './oldeast.js';
 import { buildMemorial } from './memorial.js';
 import { buildPhillips } from './phillips.js';
@@ -514,6 +515,7 @@ function buildBuildings(map, scene) {
   for (const b of map.buildings) {
     if (sutt && b === sutt.b) continue; // custom-built in suttons.js
     if (b.lm === 'battle' || b.lm === 'parkpl') continue; // custom-built in studycenter.js / parkplace.js
+    if (b.t === 'grandstand' && (b.n === 'Grandstands & Pressbox' || b.p.some(q => q[0] > 540 && q[0] < 655 && q[1] > 395 && q[1] < 440))) continue; // Dorrance's stands are built in fields.js
     if (b.n === 'Cobb Parking Deck') continue; // built open, level by level, in cobb.js
     if (b.t === 'roof') { /* a porch roof / canopy: a thin slab on corner posts, open underneath (not a solid block) */
       const sh = new THREE.Shape(b.p.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -1445,6 +1447,9 @@ export function buildWorld(map, scene, hi) {
   { const pb = map.buildings.find(b => b.po); if (pb) try { buildPostOffice(scene, pb); } catch (e) { console.warn('post office', e); } }
   try { buildSundial(scene, map); } catch (e) { console.warn('sundial', e); }
   { const ub = map.buildings.find(b => b.n === 'Graham Student Union'), pit = (map.pois || []).find(p => p.k === 'pit'); if (ub && pit) { try { buildUnion(scene, ub, [pit.x, pit.z]); } catch (e) { console.warn('union', e); } try { buildUnionSouth(scene, ub); } catch (e) { console.warn('union south', e); } } }
+  { const cen = a => [a.p.reduce((s, q) => s + q[0], 0) / a.p.length, a.p.reduce((s, q) => s + q[1], 0) / a.p.length], pit = map.areas.filter(a => a.k === 'pitch' && a.p.length === 4);
+    const dor = pit.find(a => { const [x, z] = cen(a); return Math.hypot(x - 589, z - 379) < 8; }); if (dor) try { buildDorrance(scene, dor.p); } catch (e) { console.warn('dorrance', e); }
+    const hk = pit.filter(a => { const [x, z] = cen(a); return x > 550 && x < 705 && z > 190 && z < 310; }); if (hk.length) try { buildHooker(scene, hk.map(a => a.p)); } catch (e) { console.warn('hooker', e); } }
   { const sr = map.buildings.find(b => b.n === 'Student Recreation Center'); if (sr) try { buildSRC(scene, sr, [295.8, 334.9], [291.3, 315.6]); } catch (e) { console.warn('src', e); } }
   { const pg = map.buildings.find(b => b.n === 'Paul Green Theatre'); if (pg) try { buildPaulGreen(scene, pg); } catch (e) { console.warn('paul green', e); } }
   try { buildTennis(scene, map); } catch (e) { console.warn('tennis', e); }
