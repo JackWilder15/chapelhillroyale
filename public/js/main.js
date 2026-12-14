@@ -1,6 +1,6 @@
 // Chapel Hill Royale: game flow, player controls, camera, storm, HUD
 import { THREE, G, CAROLINA, NAVY, PLAYER_H, rand, pick, clamp, lerp, angleDiff, audioInit, setVolume, sfx, toon, textTexture } from './core.js';
-import { loadWorld, buildWorld, W, rayWorld, worldToMap, ceilingAt, updateFlag } from './world.js';
+import { loadWorld, buildWorld, W, rayWorld, worldToMap, ceilingAt, updateFlag, inPlay, nearestPlay } from './world.js';
 import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBuilds, BUILD_COST, setGridAngle } from './builds.js';
 import { SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, throwGrenade, updateGrenades, clearGrenades, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
 import { makeBots, updateBot, RMP, deptOf } from './bots.js';
@@ -88,6 +88,8 @@ function nextPhase(s) {
   let x = s.cur.x + Math.cos(a) * d, z = s.cur.z + Math.sin(a) * d;
   const b = W.bounds, m = Math.min(P.r * 0.4, 200);
   x = clamp(x, b[0] + m, b[2] - m); z = clamp(z, b[1] + m, b[3] - m);
+  for (let k = 0; k < 40 && !inPlay(x, z); k++) { const a2 = rand(0, 6.28), d2 = Math.sqrt(Math.random()) * room; x = clamp(s.cur.x + Math.cos(a2) * d2, b[0] + m, b[2] - m); z = clamp(s.cur.z + Math.sin(a2) * d2, b[1] + m, b[3] - m); }
+  if (!inPlay(x, z)) [x, z] = nearestPlay(x, z); // the circle always closes on somewhere you can stand
   s.next = { x, z, r: P.r }; s.timer = P.wait * (G.settings.difficulty === 'peaceful' ? 2 : 1); s.shrinking = false;
 }
 function updateStorm(dt) {
@@ -578,7 +580,7 @@ function drawBigMap() {
   const S = 900, k = S / side, tf = (x, z) => [(x - ox) * k, (z - oz) * k], ik = W.mapCanvas.width / W.size;
   big.fillStyle = '#2b3a2e'; big.fillRect(0, 0, S, S);
   big.drawImage(W.mapCanvas, (ox + W.size / 2) * ik, (oz + W.size / 2) * ik, side * ik, side * ik, 0, 0, S, S);
-  { const [a, b] = tf(B[0], B[1]), [c, d] = tf(B[2], B[3]); big.fillStyle = 'rgba(10,20,30,.45)'; big.fillRect(0, 0, S, b); big.fillRect(0, d, S, S - d); big.fillRect(0, b, a, d - b); big.fillRect(c, b, S - c, d - b); } // dim outside the play area
+  big.fillStyle = 'rgba(10,20,30,.45)'; big.beginPath(); big.rect(0, 0, S, S); for (const p of W.play || [[[B[0], B[1]], [B[2], B[1]], [B[2], B[3]], [B[0], B[3]]]]) { p.forEach((q, i) => { const [a, c] = tf(q[0], q[1]); i ? big.lineTo(a, c) : big.moveTo(a, c); }); big.closePath(); } big.fill('evenodd'); // dim outside the play area
   const s = G.storm;
   if (s) {
     const [x, y] = tf(s.cur.x, s.cur.z);

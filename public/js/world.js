@@ -26,7 +26,7 @@ import { prepFrats, buildSigmaNu } from './frats.js';
 import { PAINTINGS, POSTERS, paintingTexture, posterTexture, disposeArt } from './art.js';
 
 const CELL = 10;
-export const W = { polys: [], circles: [], footprints: [], spots: [], grid: new Map(), bounds: null, mapCanvas: null, size: 1440, stamp: 0 }; // ground / map square, centred on the origin: covers the play area out to Park Place (x 700)
+export const W = { polys: [], circles: [], footprints: [], spots: [], grid: new Map(), bounds: null, mapCanvas: null, size: 2400, stamp: 0 }; // ground / map square, centred on the origin: covers the play area out to Park Place (x 700)
 
 function key(ix, iz) { return ix * 4096 + iz; }
 function addToGrid(ob, x0, z0, x1, z1) {
@@ -164,8 +164,17 @@ export function collide(pos, r, feet) {
   const b = W.bounds;
   if (pos.x < b[0]) { pos.x = b[0]; hit = true; } if (pos.x > b[2]) { pos.x = b[2]; hit = true; }
   if (pos.z < b[1]) { pos.z = b[1]; hit = true; } if (pos.z > b[3]) { pos.z = b[3]; hit = true; }
+  if (!inPlay(pos.x, pos.z)) { const q = nearestPlay(pos.x, pos.z); pos.x = q[0]; pos.z = q[1]; hit = true; } // the play area is the old campus plus South Campus
   return hit;
 }
+/* the play area: a union of polygons (old campus rectangle + South Campus); everything else in the bounds box is off-limits */
+export function inPlay(x, z) { const P = W.play; if (!P) return true; for (const p of P) if (pointInPoly(x, z, p)) return true; return false; }
+export function nearestPlay(x, z) { let best = null, bd = 1e18;
+  for (const p of W.play) for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const ax = p[j][0], az = p[j][1], ex = p[i][0] - ax, ez = p[i][1] - az, L = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / L)), qx = ax + ex * t, qz = az + ez * t, d = (qx - x) ** 2 + (qz - z) ** 2;
+    if (d < bd) { bd = d; best = [qx, qz, p]; } }
+  // step a little inside
+  const [qx, qz, p] = best; let cx = 0, cz = 0; p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= p.length; cz /= p.length; const L = Math.hypot(cx - qx, cz - qz) || 1;
+  return [qx + (cx - qx) / L * 0.05, qz + (cz - qz) / L * 0.05]; }
 // ray vs buildings, walls, floors, trunks and ground. returns distance or maxT
 export function rayWorld(o, d, maxT) {
   let best = maxT, cur = null, hitOb = null;
@@ -344,8 +353,9 @@ function makeGroundCanvas(map, px, withBuildings) {
     for (const b of map.buildings) { x.fillStyle = b.t === 'retail' ? '#c9b18a' : '#b0624a'; drawPoly(x, b.p, tf); x.fill(); x.strokeStyle = '#13294b'; x.lineWidth = 1; x.stroke(); }
     // outside the play area
     const bd = W.bounds; x.fillStyle = 'rgba(19,41,75,.55)';
-    x.fillRect(0, 0, px, tf([0, bd[1]])[1]); x.fillRect(0, tf([0, bd[3]])[1], px, px);
-    x.fillRect(0, 0, tf([bd[0], 0])[0], px); x.fillRect(tf([bd[2], 0])[0], 0, px, px);
+    if (W.play) { x.beginPath(); x.rect(0, 0, px, px); for (const p of W.play) { p.forEach((q, i) => { const [a, c] = tf(q); i ? x.lineTo(a, c) : x.moveTo(a, c); }); x.closePath(); } x.fill('evenodd'); }
+    else { x.fillRect(0, 0, px, tf([0, bd[1]])[1]); x.fillRect(0, tf([0, bd[3]])[1], px, px);
+    x.fillRect(0, 0, tf([bd[0], 0])[0], px); x.fillRect(tf([bd[2], 0])[0], 0, px, px); }
   }
   return c;
 }
@@ -1396,7 +1406,7 @@ export async function loadWorld(onProgress) {
   const reader = res.body.getReader(); const chunks = []; let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; onProgress(Math.min(0.9, got / total) * 0.6); }
   const map = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
-  G.map = map; W.bounds = map.bounds;
+  G.map = map; W.bounds = map.bounds; W.play = map.play || null;
   return map;
 }
 
@@ -1409,7 +1419,7 @@ export function buildWorld(map, scene, hi) {
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = -20; scene.add(ground);
   buildCrispGround(map, scene, gm);
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), toon(0x5a9f3a, { roughness: 0.95 })); outer.rotation.x = -Math.PI / 2; outer.position.y = -0.4; outer.renderOrder = -21; scene.add(outer);
-  W.mapCanvas = makeGroundCanvas(map, 1024, true);
+  W.mapCanvas = makeGroundCanvas(map, 2048, true);
   buildBuildings(map, scene);
   openDoorways(map);
   const byK = Object.fromEntries(map.pois.map(p => [p.k, p]));

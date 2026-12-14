@@ -1,7 +1,7 @@
 // Scripted bot opponents
 import { THREE, G, rand, randi, pick, clamp, angleDiff } from './core.js';
 import { Actor, physics, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, throwGrenade, THROWS, WEAPONS, USES } from './actors.js';
-import { lineOfSight, W, insideBuilding } from './world.js';
+import { lineOfSight, W, insideBuilding, inPlay } from './world.js';
 import { placement, place, exists, BUILD_COST } from './builds.js';
 
 // pool of 101 UNC faculty, leaders and head coaches; each game draws 99 of them at random
@@ -80,7 +80,7 @@ function pointInSafe() {
   for (let k = 0; k < 20; k++) {
     const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * tgt.r * 0.75;
     const x = clamp(tgt.x + Math.cos(a) * r, b[0] + 5, b[2] - 5), z = clamp(tgt.z + Math.sin(a) * r, b[1] + 5, b[3] - 5);
-    if (!insideBuilding(x, z)) return { x, z };
+    if (!insideBuilding(x, z) && inPlay(x, z)) return { x, z };
   }
   return { x: tgt.x, z: tgt.z };
 }

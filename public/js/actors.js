@@ -1,6 +1,6 @@
 // Players & bots: models, movement physics, weapons, damage, loot
 import { THREE, G, toon, textTexture, CAROLINA, NAVY, GRAVITY, PLAYER_R, PLAYER_H, rand, randi, pick, clamp, sfx } from './core.js';
-import { W, collide, surfaceAt, ceilingAt, rayWorld, insideBuilding, pointInPoly, breakGlass, breakGlassNear, damageWall, damageWallsNear, damageTree } from './world.js';
+import { W, collide, surfaceAt, ceilingAt, rayWorld, insideBuilding, pointInPoly, breakGlass, breakGlassNear, damageWall, damageWallsNear, damageTree, inPlay } from './world.js';
 import { buildSurface, collideBuilds, buildCeiling, rayBuilds, damagePiece } from './builds.js';
 
 // three rarities; damage climbs ~6-10% per step and reloads get a little faster (small edges, not one-shot upgrades)
@@ -861,7 +861,7 @@ export function spawnLoot(map) {
   lootGroup.clear(); loot.items.length = 0; loot.chests.length = 0;
   if (!lootGroup.parent) G.scene.add(lootGroup);
   const b = map.bounds;
-  const free = (x, z) => x > b[0] + 2 && x < b[2] - 2 && z > b[1] + 2 && z < b[3] - 2 && !insideBuilding(x, z) && !nearTree(x, z);
+  const free = (x, z) => x > b[0] + 2 && x < b[2] - 2 && z > b[1] + 2 && z < b[3] - 2 && inPlay(x, z) && !insideBuilding(x, z) && !nearTree(x, z);
   const addChest = (x, y, z, yaw, botOk = true) => {
     const mesh = chestMesh(); mesh.position.set(x, y, z); mesh.rotation.y = yaw; lootGroup.add(mesh);
     loot.chests.push({ pos: mesh.position, mesh, open: false, yaw, botOk });
