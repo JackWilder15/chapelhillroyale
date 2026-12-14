@@ -2,7 +2,7 @@
 // cornice, tan chimneys along the ridge, a white windowed cupola near the north end, and the north gable end with four
 // tall pilasters framing a recessed, full-height dark door-and-window strip over a small stoop with black rails.
 import { THREE, toon } from './core.js';
-import { addStair } from './world.js';
+import { addStair, attachToRoof } from './world.js';
 
 const TAN = 0xd8c09a, TAN_D = 0xcdb38b, WHITE = 0xf3f0e8, ROOF = 0x5d4536, DARK = 0x4a2b20, STONE = 0xb9b5ac, IRON = 0x1d1f22;
 
@@ -22,6 +22,7 @@ export function buildOldEast(scene, b) { // also used for Old West, its twin
   const box = (w, h, d, x, y, z, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), toon(c)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
 
   // ---- gable roof: two standing-seam slopes with an overhang, ridge along the length ----
+  const R0 = g.children.length, roofObs = [];
   const seam = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 8; const x = c.getContext('2d'); x.fillStyle = '#5d4536'; x.fillRect(0, 0, 64, 8); x.fillStyle = '#6f5444'; x.fillRect(0, 0, 3, 8); x.fillStyle = '#4b372b'; x.fillRect(3, 0, 2, 8);
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set((len + 2 * OV) / 0.55, 1); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const ex = hw + OV, slope = Math.hypot(ex, R + OV * R / hw);
@@ -31,7 +32,7 @@ export function buildOldEast(scene, b) { // also used for Old West, its twin
     pl.position.set(sd * ex / 2, H + R - (R + OV * R / hw) / 2 + 0.25, len / 2); pl.castShadow = true; g.add(pl);
     // walkable slope for anyone who lands up there
     const [ox, oz] = toW(sd * hw, 0), [x1, z1] = toW(0, 0), [x2, z2] = toW(0, 1);
-    addStair({ ox, oz, ux: (x1 - ox) / hw, uz: (z1 - oz) / hw, vx: x2 - x1, vz: z2 - z1, len: hw, wid: len, y0: H + 0.25, y1: H + R + 0.25 });
+    roofObs.push(addStair({ ox, oz, ux: (x1 - ox) / hw, uz: (z1 - oz) / hw, vx: x2 - x1, vz: z2 - z1, len: hw, wid: len, y0: H + 0.25, y1: H + R + 0.25 }));
   }
   box(0.25, 0.25, len + 2 * OV, 0, H + R + 0.3, len / 2, 0x4b372b); // ridge cap
   // gable ends: tan triangles, white raking cornices with brackets, a white horizontal cornice closing the pediment
@@ -62,6 +63,7 @@ export function buildOldEast(scene, b) { // also used for Old West, its twin
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, m = new THREE.Mesh(new THREE.PlaneGeometry(cw - 0.2, 1.2), new THREE.MeshBasicMaterial({ map: win })); m.position.set(Math.sin(a) * (cw / 2 + 0.01), y0 + 1.05, z + Math.cos(a) * (cw / 2 + 0.01)); m.rotation.y = a; g.add(m); }
     box(cw + 0.6, 0.3, cw + 0.6, 0, y0 + 2.05, z, WHITE); box(cw + 0.3, 0.35, cw + 0.3, 0, y0 + 2.35, z, DARK); box(cw - 0.4, 0.2, cw - 0.4, 0, y0 + 2.6, z, DARK);
   }
+  attachToRoof(b, g.children.slice(R0), roofObs); // the whole roof comes down when the building's roof breaks
   // ---- the north end: a blank tan face, four tall pilasters, and the recessed dark door-and-window strip ----
   { const z = -0.22, DW = 2.1, DOOR = 3.1, top = H - 0.35;
     // blank tan face (covers the generic windows on this end); open in the middle for the doorway and strip

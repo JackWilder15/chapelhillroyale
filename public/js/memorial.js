@@ -4,7 +4,7 @@
 // Inside: the auditorium — a stage with a blue curtain inside a cream proscenium, three blocks of blue seats, a balcony
 // over the entrance reached by stairs along both side walls, gold chandeliers and rows of ceiling lights.
 import { THREE, toon } from './core.js';
-import { addPoly, addStair, addSeg } from './world.js';
+import { addPoly, addStair, addSeg, attachToRoof } from './world.js';
 
 const LIME = 0xdcd6c9, LIME_D = 0xc9c2b3, ROOF = 0x6a4a3a, DOOR = 0x2a1f1b, IRON = 0x1c1d20, SEAT = 0x2b49a6, SEAT_D = 0x223b87;
 const CREAM = 0xe9dcc0, GOLD = 0xd9b45a, CURTAIN = 0x2448b8, STAGE = 0x4a3a30;
@@ -59,7 +59,7 @@ export function buildMemorial(scene, b) {
     const P = [[a0, H, b0], [a1, H, b0], [a1, H, b1], [a0, H, b1], [(a0 + a1) / 2, H + rh, b0 + ins], [(a0 + a1) / 2, H + rh, b1 - ins]];
     const T = [[0, 4, 1], [1, 4, 5], [1, 5, 2], [2, 5, 3], [3, 5, 4], [3, 4, 0]], pos = []; for (const t of T) for (const k of t) pos.push(...P[k]);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
-    const roof = new THREE.Mesh(geo, toon(ROOF, { side: THREE.DoubleSide })); roof.castShadow = true; g.add(roof); }
+    const roof = new THREE.Mesh(geo, toon(ROOF, { side: THREE.DoubleSide })); roof.castShadow = true; g.add(roof); attachToRoof(b, [roof]); }
 
   // ================= INSIDE: the auditorium =================
   const F = 0.08;

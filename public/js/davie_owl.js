@@ -4,7 +4,7 @@
 // Henry Owl: buff brick Victorian — a steep slate roof with gables at both ends, a bracketed cornice, a carved stone
 // frieze band, and a deep stone-arched entrance with its name over it on the street front.
 import { THREE, toon } from './core.js';
-import { pointInPoly } from './world.js';
+import { pointInPoly, attachToRoof } from './world.js';
 
 const CONC = 0xd9d2c3, CONC_D = 0xc4bcab, TANB = 0xb59a74, DARKB = 0x6e5a48;
 
@@ -47,6 +47,7 @@ export function buildHenryOwl(scene, b) {
   const box = (u0, u1, y0, y1, v0, v1, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(u1 - u0, y1 - y0, v1 - v0), toon(c)); m.position.set((u0 + u1) / 2, (y0 + y1) / 2, (v0 + v1) / 2); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
   const U0 = -9.1, U1 = 9.1, V0 = -13.95, V1 = 13.9, W = U1 - U0, R = 6.2, SLATE = 0x4f4a48, STONE = 0xbfb6a6, BUFF = 0xcdbfa6;
   // steep gable roof, ridge running front to back, with buff gable ends
+  const R0 = g.children.length;
   const sl = Math.hypot(W / 2 + 0.5, R + 0.4);
   for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(V1 - V0 + 1.0, sl), toon(SLATE, { side: THREE.DoubleSide })); m.rotation.order = 'YXZ'; m.rotation.y = Math.PI / 2; m.rotation.x = -sd * (Math.PI / 2 - Math.atan2(R, W / 2)); m.position.set(sd * (W / 2 + 0.5) / 2, H + R / 2 - 0.15, (V0 + V1) / 2); m.castShadow = true; g.add(m); }
   for (const v of [V0, V1]) { const s = new THREE.Shape(); s.moveTo(-W / 2, 0); s.lineTo(W / 2, 0); s.lineTo(0, R); s.lineTo(-W / 2, 0);
@@ -56,6 +57,7 @@ export function buildHenryOwl(scene, b) {
     const a = new THREE.Shape(); a.moveTo(-1.3, 0); a.lineTo(1.3, 0); a.lineTo(1.3, 1.3); a.absarc(0, 1.3, 1.3, 0, Math.PI, false); a.lineTo(-1.3, 0);
     const w = new THREE.Mesh(new THREE.ShapeGeometry(a), toon(0x26313a)); w.position.set(0, H + 1.0, v + (v < 0 ? -0.36 : 0.36)); if (v > 0) w.rotation.y = Math.PI; g.add(w);
     box(-1.5, 1.5, H + 0.75, H + 0.95, v - 0.45, v + 0.45, STONE); }
+  attachToRoof(b, g.children.slice(R0));
   // bracketed cornice round the eaves, and a carved stone frieze band at the third floor
   box(U0 - 0.5, U1 + 0.5, H - 0.4, H, V0 - 0.5, V1 + 0.5, 0x8e8a83);
   for (let u = U0; u <= U1; u += 0.9) for (const v of [V0 - 0.3, V1 + 0.3]) box(u - 0.08, u + 0.08, H - 0.75, H - 0.4, v - 0.2, v + 0.2, 0x8e8a83);

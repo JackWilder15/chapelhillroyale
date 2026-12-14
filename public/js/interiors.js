@@ -379,7 +379,7 @@ export function buildHollow(b, bufs, indoor) {
   const rb = new THREE.ShapeGeometry(roof); rb.rotateX(-Math.PI / 2); rb.translate(0, b.h - 0.22, 0); bufs.ceil.addGeometry(rb, bufs.ceilC, true); rb.dispose();
   { let cx = 0, cz = 0; P.forEach(q => { cx += q[0]; cz += q[1]; });
     const rp = { ranges: [[bufs.roof, r0, bufs.roof.pos.length / 3], [bufs.ceil, c0, bufs.ceil.pos.length / 3]], hp: 600, roof: true, mid: [cx / P.length, b.h, cz / P.length] };
-    const ob = addSlab(P, [], b.h); ob.piece = rp; rp.obs = [ob]; (bufs.pieces ||= []).push(rp); }
+    const ob = addSlab(P, [], b.h); ob.piece = rp; rp.obs = [ob]; (bufs.pieces ||= []).push(rp); b._roofPiece = rp; }
   for (const s of segs) { const ob = addSeg(...s.slice(0, 7)); const pc = s[7]; if (pc) { ob.piece = pc; (pc.obs ||= []).push(ob); (bufs.pieces ||= []).push(pc); } }
   return n;
 }

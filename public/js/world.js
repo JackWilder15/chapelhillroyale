@@ -188,7 +188,7 @@ export function rayWorld(o, d, maxT) {
     if (ob.kind === 'seg') { edge(ob.ax, ob.az, ob.bx - ob.ax, ob.bz - ob.az, ob.y0, ob.y1); return; }
     if (ob.kind === 'slab') {
       if (Math.abs(d.y) < 1e-6) return;
-      for (const y of [ob.y, ob.y - 0.25]) { const t = (y - o.y) / d.y; if (t > 1e-3 && t < best && inSlab(ob, o.x + d.x * t, o.z + d.z * t)) best = t; }
+      for (const y of [ob.y, ob.y - 0.25]) { const t = (y - o.y) / d.y; if (t > 1e-3 && t < best && inSlab(ob, o.x + d.x * t, o.z + d.z * t)) { best = t; hitOb = ob; } } /* record the slab, so roofs take hits */
       return;
     }
     if (ob.kind !== 'poly') return;
@@ -262,7 +262,8 @@ export function damageWall(pc, amt, quiet = false) {
     for (let i = s; i < e; i++) { a[i * 3] = bx; a[i * 3 + 1] = by; a[i * 3 + 2] = bz; }
     g.attributes.position.needsUpdate = true;
   }
-  for (const ob of pc.obs || []) { if (ob.kind === 'slab') ob.y = -1000; else { ob.y0 = -20; ob.y1 = -10; } }
+  for (const ob of pc.obs || []) { if (ob.kind === 'slab') ob.y = -1000; else if (ob.kind === 'stair') { ob.y0 = -1000; ob.y1 = -1000; } else { ob.y0 = -20; ob.y1 = -10; } }
+  for (const m of pc.meshes || []) m.visible = false; // pitched roofs, domes, chimneys added on top go with the roof
   // windows set in a wall that came down go with it (glass and frame)
   if (!pc.roof) for (const g of W.glassList || []) if (Math.hypot((g.ax + g.bx) / 2 - pc.mid[0], (g.az + g.bz) / 2 - pc.mid[2]) < 2.2 && Math.abs((g.gy0 + g.gy1) / 2 - pc.mid[1]) < 3) { g.frameGone = true; if (g.broken) { W.frameMesh.setMatrixAt(g.glass, ZERO_M); W.frameMesh.instanceMatrix.needsUpdate = true; } else breakGlass(g); }
   if (quiet) return true;
@@ -279,6 +280,8 @@ export function openDoorways(map) {
     if (Math.hypot(gx - ob.ax - ex * t, gz - ob.az - ez * t) < 0.55) damageWall(ob.piece, 1e9, true);
   });
 }
+/* landmark modules hang their roof meshes (and any roof collision) on the building's breakable roof piece */
+export function attachToRoof(b, meshes, obs = []) { const pc = b && b._roofPiece; if (!pc) return false; (pc.meshes ||= []).push(...meshes.filter(Boolean)); pc.obs.push(...obs.filter(Boolean)); return true; }
 export function damageWallsNear(p, r, amt) { for (const pc of W.wallPieces || []) if (!pc.dead && Math.hypot(pc.mid[0] - p.x, pc.mid[1] - p.y, pc.mid[2] - p.z) < r + (pc.roof ? 6 : 1.5)) damageWall(pc, amt); }
 export function breakGlassNear(p, r) { for (const ob of W.glassList || []) if (!ob.broken && Math.hypot((ob.ax + ob.bx) / 2 - p.x, (ob.az + ob.bz) / 2 - p.z) < r && Math.abs((ob.gy0 + ob.gy1) / 2 - p.y) < r) breakGlass(ob); }
 export function lineOfSight(a, b) {

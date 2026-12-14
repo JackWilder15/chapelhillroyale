@@ -3,7 +3,7 @@
 // topped by a white balustraded balcony. Swain Hall (the user's photo from Cameron Avenue) — buff brick under a red
 // clay-tile hip roof, a centre bay with a stepped stone-coped gable, and a three-arched stone loggia with the name over it.
 import { THREE, toon } from './core.js';
-import { addPoly } from './world.js';
+import { addPoly, attachToRoof } from './world.js';
 
 // an oriented frame from the footprint's longest edge: u along it, v across; extents of the footprint in that frame
 function frame(b, near) {
@@ -34,7 +34,7 @@ export function buildQuadDorm(scene, b, focus) {
   const F = frame(b), box = mkBox(F.g); scene.add(F.g); const H = b.h, WHITE = 0xf5f3ee, SLATE = 0x5d6066, BRICK = 0x9b4a37;
   const [fu, fv] = F.toL(...focus), front = fv < (F.v0 + F.v1) / 2 ? -1 : 1, FV = front < 0 ? F.v0 : F.v1, out = front; // front face line and outward sign (in v)
   const len = F.u1 - F.u0, um = (F.u0 + F.u1) / 2, rise = Math.min(4.5, (F.v1 - F.v0) * 0.38);
-  const R = hipRoof(F, H + 0.3, rise, 0.4, SLATE);
+  const R0 = F.g.children.length, R = hipRoof(F, H + 0.3, rise, 0.4, SLATE);
   box(F.u0 - 0.45, F.u1 + 0.45, H, H + 0.35, F.v0 - 0.45, F.v1 + 0.45, WHITE); // white cornice
   // white arched dormers on the quad side of the roof
   const nd = Math.max(3, Math.min(7, Math.round(len / 9)));
@@ -45,6 +45,7 @@ export function buildQuadDorm(scene, b, focus) {
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.8, 16, 1, false, 0, Math.PI), toon(SLATE)); cap.rotation.z = Math.PI / 2; cap.rotation.y = Math.PI / 2; cap.position.set(u, y + 1.3, v); F.g.add(cap); }
   // tall chimneys near each end of the ridge
   for (const u of [R.a0 + R.d + 1.5, R.a1 - R.d - 1.5]) { const top = H + 0.3 + rise + 2.6; box(u - 0.8, u + 0.8, H, top, (F.v0 + F.v1) / 2 - 1.1, (F.v0 + F.v1) / 2 + 1.1, BRICK); box(u - 0.95, u + 0.95, top, top + 0.25, (F.v0 + F.v1) / 2 - 1.25, (F.v0 + F.v1) / 2 + 1.25, WHITE); }
+  attachToRoof(b, F.g.children.slice(R0));
   // two-storey white colonnade with a balustraded balcony on top, centred on the quad side
   const PW = Math.min(20, len * 0.42), D = 3.2, CT = 7.4, v0 = FV, v1 = FV + out * D, nc = Math.max(4, Math.round(PW / 2.6) + 1);
   for (let i = 0; i < nc; i++) { const u = um - PW / 2 + i * PW / (nc - 1), v = FV + out * (D - 0.5);
@@ -64,7 +65,7 @@ export function buildSwain(scene, b) {
   const F = frame(b, (b.e || [])[0]), box = mkBox(F.g); scene.add(F.g); const H = b.h, TILE = 0x9a4a35, STONE = 0xd9d0bd, BUFF = 0xd8c29e;
   const door = (b.e || [])[0] || [0, 0], [du, dv] = F.toL(...door), out = dv < (F.v0 + F.v1) / 2 ? -1 : 1, FV = out < 0 ? F.v0 : F.v1;
   const rise = Math.min(5, (F.v1 - F.v0) * 0.36);
-  hipRoof(F, H + 0.25, rise, 0.6, TILE); box(F.u0 - 0.5, F.u1 + 0.5, H, H + 0.3, F.v0 - 0.5, F.v1 + 0.5, STONE);
+  { const R0 = F.g.children.length; hipRoof(F, H + 0.25, rise, 0.6, TILE); box(F.u0 - 0.5, F.u1 + 0.5, H, H + 0.3, F.v0 - 0.5, F.v1 + 0.5, STONE); attachToRoof(b, F.g.children.slice(R0)); }
   // centre bay: buff brick projecting a little, rising into a stepped gable with stone coping and a finial
   const BW = 10, u = du, gy = H + 0.25;
   box(u - BW / 2, u + BW / 2, 0, H, FV, FV + out * 0.6, BUFF);

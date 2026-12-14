@@ -2,7 +2,7 @@
 // of windows over the star theatre, the smaller tall copper dome on the east pavilion, the stone name band over the
 // recessed centre of the north front, and the white colonnade along the ground floor below it.
 import { THREE } from './core.js';
-import { addPoly, addCircle } from './world.js';
+import { addPoly, addCircle, attachToRoof } from './world.js';
 
 export function buildMorehead(scene, b) {
   // the building's own frame: u runs along the long front (east-ish), v points south (into the building from the front)
@@ -13,6 +13,7 @@ export function buildMorehead(scene, b) {
   const glass = new THREE.MeshStandardMaterial({ color: 0x2c3e4c, roughness: 0.2, metalness: 0.4 }), white = new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.7 });
   const put = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
 
+  const R0 = g.children.length;
   // big planetarium dome: stone base ring, glazed drum with white mullions, cornice, then a low copper dome
   { const cu = -5.5, cv = 1.5, r = 10.2;
     put(new THREE.CylinderGeometry(r + 0.4, r + 0.4, 0.8, 48), stone, cu, H + 0.4, cv);
@@ -32,6 +33,7 @@ export function buildMorehead(scene, b) {
     put(new THREE.CylinderGeometry(0.06, 0.12, 1.2, 8), copper, cu, H + 1.9 + r + 0.5, cv);
     const ring = [...Array(10)].map((_, i) => { const a = i / 10 * Math.PI * 2; return W(cu + Math.cos(a) * (r + 0.3), cv + Math.sin(a) * (r + 0.3)); });
     addPoly(ring, H + 1.9, { y0: H }); }
+  attachToRoof(b, g.children.slice(R0));
   // name band: a long stone panel on the recessed centre of the north front, engraved MOREHEAD PLANETARIUM
   { const c = document.createElement('canvas'); c.width = 2048; c.height = 160; const x = c.getContext('2d');
     x.fillStyle = '#ece5d4'; x.fillRect(0, 0, 2048, 160); x.strokeStyle = '#cfc6b2'; x.lineWidth = 8; x.strokeRect(10, 10, 2028, 140);
