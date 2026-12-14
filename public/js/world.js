@@ -7,6 +7,7 @@ import { buildSouthBuilding } from './southbuilding.js';
 import { canesMural, cornerFront } from './shops.js';
 import { buildSundial } from './sundial.js';
 import { buildTennis, buildDeck } from './cobb.js';
+import { buildUnion, buildUnionSouth, buildPaulGreen } from './union_pg.js';
 import { buildOldEast } from './oldeast.js';
 import { buildMemorial } from './memorial.js';
 import { buildPhillips } from './phillips.js';
@@ -1429,6 +1430,8 @@ export function buildWorld(map, scene, hi) {
   { const sbB = map.buildings.find(b => b.n === 'South Building'); if (sbB) try { buildSouthBuilding(scene, sbB); } catch (e) { console.warn('south building', e); } }
   { const pb = map.buildings.find(b => b.po); if (pb) try { buildPostOffice(scene, pb); } catch (e) { console.warn('post office', e); } }
   try { buildSundial(scene, map); } catch (e) { console.warn('sundial', e); }
+  { const ub = map.buildings.find(b => b.n === 'Graham Student Union'), pit = (map.pois || []).find(p => p.k === 'pit'); if (ub && pit) { try { buildUnion(scene, ub, [pit.x, pit.z]); } catch (e) { console.warn('union', e); } try { buildUnionSouth(scene, ub); } catch (e) { console.warn('union south', e); } } }
+  { const pg = map.buildings.find(b => b.n === 'Paul Green Theatre'); if (pg) try { buildPaulGreen(scene, pg); } catch (e) { console.warn('paul green', e); } }
   try { buildTennis(scene, map); } catch (e) { console.warn('tennis', e); }
   { const cd = map.buildings.find(b => b.n === 'Cobb Parking Deck'); if (cd) try { buildDeck(scene, cd); } catch (e) { console.warn('cobb deck', e); } }
   { const mb = map.buildings.find(b => b.n === 'Morehead Planetarium'); if (mb) try { buildMorehead(scene, mb); } catch (e) { console.warn('morehead', e); } }
