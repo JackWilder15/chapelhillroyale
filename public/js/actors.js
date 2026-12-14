@@ -176,7 +176,7 @@ export function makeCharacter(shirt, pants = 0x2f3b52, opt = {}) {
   else if (style === 'locs') { hairCap(); for (let k = 0; k < 12; k++) { const a = Math.PI * 0.2 + k / 11 * Math.PI * 1.6, l = P(cap(0.03, 0.18), hairM, Math.sin(a) * 0.44, -0.05, Math.cos(a) * 0.36 + 0.05, head); l.rotation.set(Math.cos(a) * 0.3, 0, -Math.sin(a) * 0.3); } }
   else if (style === 'short') { hairCap(0.2, 0.2); }
   else if (style === 'flow') { // long hair as one curtain: centre-part bangs plus a single sheet wrapping the sides and back down past the shoulders
-    hairCap(0.28, 0.2);
+    if (!grad) hairCap(0.28, 0.2); /* under a mortarboard the hair only shows below the cap, never over the blue skull cap */
     if (!opt.beanie && !grad) for (const sd of [-1, 1]) { const bg = blob(0.21, 0.085, 0.1, 0.72, hairM, sd * 0.2, 0.27, -0.32, head); /* no bangs poking out under the graduation cap */ bg.rotation.z = sd * -0.42; }
     const cur = P(cgeo('curtain', () => { const c = new THREE.CylinderGeometry(1, 1.12, 1, 28, 1, true, Math.PI + 0.95, Math.PI * 2 - 1.9); c.scale(0.47, 0.92, 0.44); return c; }), hairM, 0, -0.28, 0.06, head);
     cur.material = TM(hairC, { side: THREE.DoubleSide });
