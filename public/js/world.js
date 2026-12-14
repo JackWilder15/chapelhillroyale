@@ -6,6 +6,7 @@ import { buildPostOffice } from './postoffice.js';
 import { buildSouthBuilding } from './southbuilding.js';
 import { canesMural, cornerFront } from './shops.js';
 import { buildSundial } from './sundial.js';
+import { buildTennis, buildDeck } from './cobb.js';
 import { buildOldEast } from './oldeast.js';
 import { buildMemorial } from './memorial.js';
 import { buildPhillips } from './phillips.js';
@@ -501,6 +502,7 @@ function buildBuildings(map, scene) {
   for (const b of map.buildings) {
     if (sutt && b === sutt.b) continue; // custom-built in suttons.js
     if (b.lm === 'battle' || b.lm === 'parkpl') continue; // custom-built in studycenter.js / parkplace.js
+    if (b.n === 'Cobb Parking Deck') continue; // built open, level by level, in cobb.js
     if (b.t === 'roof') { /* a porch roof / canopy: a thin slab on corner posts, open underneath (not a solid block) */
       const sh = new THREE.Shape(b.p.map(([x, z]) => new THREE.Vector2(x, -z)));
       const cg = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false }); cg.rotateX(-Math.PI / 2); cg.translate(0, 3.4, 0);
@@ -1306,6 +1308,7 @@ function buildCars(map, scene) {
     let inLot = 0; const want = Math.random() < 0.5 ? 2 : 3;
     for (const [x, z] of cand) { if (inLot >= want) break; if (spots.some(s => Math.hypot(s[0] - x, s[1] - z) < 5.5)) continue; spots.push([x, z, -ang + (Math.random() < 0.5 ? Math.PI : 0)]); inLot++; }
   }
+  for (const c of W.deckCars || []) spots.push(c); // cars parked on Cobb Deck's levels
   for (const c of map.cars || []) spots.push(c); // hand-placed cars (the pickup in the Park Place driveway)
   // road junctions: no cars near any point where two streets meet
   const seen = new Map(), ends = [];
@@ -1334,7 +1337,7 @@ function buildCars(map, scene) {
       }
     }
   }
-  spots.length = Math.min(spots.length, 280);
+  spots.length = Math.min(spots.length, 380);
   const n = spots.length; W.carCount = n; if (!n) return;
   const parts = [
     [new THREE.BoxGeometry(1.9, 0.75, 4.3), 0, 0.68, 0, 'body'], [new THREE.BoxGeometry(1.7, 0.65, 2.3), 0, 1.36, -0.2, 'cab'],
@@ -1347,10 +1350,10 @@ function buildCars(map, scene) {
   for (const [geo, px_, py, pz, kind] of parts) {
     const mat = kind === 'glass' ? new THREE.MeshStandardMaterial({ color: 0x2c4a63, roughness: 0.15, metalness: 0.2 }) : kind === 'wheel' ? toon(0x222222, { roughness: 0.9 }) : new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 });
     const im = new THREE.InstancedMesh(geo, mat, n);
-    spots.forEach(([x, z, a], i) => { M.compose(v.set(x, 0, z), q.setFromAxisAngle(up, a), one); L_.makeTranslation(px_, py, pz); if (kind === 'wheel') L_.multiply(rz); im.setMatrixAt(i, M.clone().multiply(L_)); if (kind === 'body' || kind === 'cab') im.setColorAt(i, carCol[i]); });
+    spots.forEach(([x, z, a, y = 0], i) => { M.compose(v.set(x, y, z), q.setFromAxisAngle(up, a), one); L_.makeTranslation(px_, py, pz); if (kind === 'wheel') L_.multiply(rz); im.setMatrixAt(i, M.clone().multiply(L_)); if (kind === 'body' || kind === 'cab') im.setColorAt(i, carCol[i]); });
     im.castShadow = true; im.receiveShadow = true; scene.add(im); (W.carMeshes || (W.carMeshes = [])).push(im);
   }
-  for (const [x, z, a] of spots) addPoly(rotRect(x, z, a, 1.9, 4.3), 1.65);
+  for (const [x, z, a, y = 0] of spots) addPoly(rotRect(x, z, a, 1.9, 4.3), y + 1.65, y ? { y0: y } : {});
 }
 
 // "Classic" look: baked ambient occlusion on the ground. Soft dark halos where walls meet the lawn and
@@ -1426,6 +1429,8 @@ export function buildWorld(map, scene, hi) {
   { const sbB = map.buildings.find(b => b.n === 'South Building'); if (sbB) try { buildSouthBuilding(scene, sbB); } catch (e) { console.warn('south building', e); } }
   { const pb = map.buildings.find(b => b.po); if (pb) try { buildPostOffice(scene, pb); } catch (e) { console.warn('post office', e); } }
   try { buildSundial(scene, map); } catch (e) { console.warn('sundial', e); }
+  try { buildTennis(scene, map); } catch (e) { console.warn('tennis', e); }
+  { const cd = map.buildings.find(b => b.n === 'Cobb Parking Deck'); if (cd) try { buildDeck(scene, cd); } catch (e) { console.warn('cobb deck', e); } }
   { const mb = map.buildings.find(b => b.n === 'Morehead Planetarium'); if (mb) try { buildMorehead(scene, mb); } catch (e) { console.warn('morehead', e); } }
   buildTrees(map, scene);
   buildProps(map, scene);
