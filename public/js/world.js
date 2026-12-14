@@ -702,7 +702,7 @@ function buildBuildings(map, scene) {
   console.log('buildings', map.buildings.length, 'hollow', hollow, 'shops', shopsBuilt, 'in', rows.size, 'buildings', 'rooms', W.spots.length);
 }
 
-function shadowy(o) { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; }
+function shadowy(o) { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = !m.userData.noRecv; } }); return o; }
 const WHITE = 0xf7f5ef, BRICK = 0xb5543c;
 
 function bellTower(p) {
@@ -754,13 +754,13 @@ function bellTower(p) {
   // inner core room under the shaft (closed doors)
   // the core room under the shaft is hollow now, with an open doorway on one side and stairs inside up to the belfry
   const brD = toon(BR, { side: THREE.DoubleSide, emissive: 0x3b2018, noCache: true }); // a little self-light so the inside of the shaft isn't pitch dark
-  { const cb = (wd, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), brD); m.position.set(x, y, z); g.add(m); };
+  { const cb = (wd, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), brD); m.position.set(x, y, z); m.userData.noRecv = true; g.add(m); }; /* enclosed: lit by its own glow, no noisy sun shadows */
     const ch = PH - 1.1; cb(5.6, ch, 0.3, 0, ch / 2, -2.75); cb(0.3, ch, 5.6, -2.75, ch / 2, 0); cb(0.3, ch, 5.6, 2.75, ch / 2, 0);
     cb(2.0, ch, 0.3, -1.8, ch / 2, 2.75); cb(2.0, ch, 0.3, 1.8, ch / 2, 2.75); cb(1.6, ch - 3.2, 0.3, 0, 3.2 + (ch - 3.2) / 2, 2.75);
     for (let f = 1; f < 4; f++) { const ry = f * Math.PI / 2; box(1.3, 2.6, 0.06, 0x4e3b30, Math.sin(ry) * 2.96, 1.84, Math.cos(ry) * 2.96, ry); } }
   // the shaft
   const W2 = 2.8, T0 = PH, T1 = 32.5;
-  { const sw = (wd, d, x, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, T1 - T0 + 1.2, d), brD); m.position.set(x, (T0 + T1) / 2 - 0.6, z); g.add(m); };
+  { const sw = (wd, d, x, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, T1 - T0 + 1.2, d), brD); m.position.set(x, (T0 + T1) / 2 - 0.6, z); m.userData.noRecv = true; g.add(m); };
     sw(2 * W2, 0.3, 0, W2 - 0.15); sw(2 * W2, 0.3, 0, -(W2 - 0.15)); sw(0.3, 2 * W2 - 0.6, W2 - 0.15, 0); sw(0.3, 2 * W2 - 0.6, -(W2 - 0.15), 0); } // hollow: nothing inside but the stairs
   for (let f = 0; f < 4; f++) { const ry = f * Math.PI / 2, nx = Math.sin(ry), nz = Math.cos(ry);
     for (const y of [10.5, 16.5, 22.5]) for (const u of [-0.75, 0.75]) {
@@ -821,7 +821,7 @@ function bellTower(p) {
     const ux = (U[0] - O[0]) / SX, uz = (U[1] - O[1]) / SX, vx = (V[0] - O[0]) / SX, vz = (V[1] - O[1]) / SX;
     addStair({ ox: O[0], oz: O[1], ux, uz, vx, vz, len: len * SX, wid: wd * SX, y0: y, y1 });
     const n = 8; for (let s = 0; s < n; s++) { const t0 = s / n, sy = y + (y1 - y) * (s + 1) / n;
-      const st = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), stepM), cu = o[0] + u[0] * len * (t0 + 0.5 / n) + v[0] * wd / 2, cv = o[1] + u[1] * len * (t0 + 0.5 / n) + v[1] * wd / 2;
+      const st = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), stepM); st.userData.noRecv = true; const cu = o[0] + u[0] * len * (t0 + 0.5 / n) + v[0] * wd / 2; const cv = o[1] + u[1] * len * (t0 + 0.5 / n) + v[1] * wd / 2;
       st.scale.set(Math.abs(u[0]) * len / n + Math.abs(v[0]) * wd, 0.18 / SY, Math.abs(u[1]) * len / n + Math.abs(v[1]) * wd); st.position.set(cu, sy / SY - 0.09 / SY, cv); g.add(st); }
     // corner landing at the end of the flight
     const e = [o[0] + u[0] * len, o[1] + u[1] * len], L0 = [e[0], e[1]], L1 = [e[0] + u[0] * wd + v[0] * wd, e[1] + u[1] * wd + v[1] * wd];
@@ -1421,6 +1421,9 @@ export function buildWorld(map, scene, hi) {
   buildCrispGround(map, scene, gm);
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), toon(0x5a9f3a, { roughness: 0.95 })); outer.rotation.x = -Math.PI / 2; outer.position.y = -0.4; outer.renderOrder = -21; scene.add(outer);
   W.mapCanvas = makeGroundCanvas(map, 2048, true);
+  /* double-sided walls cast shadows from both faces, which speckles them with self-shadow (the flicker at tower walls and
+     building corners): cast from the back faces only */
+  queueMicrotask(() => scene.traverse(o => { const ms = o.isMesh ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m && m.side === THREE.DoubleSide && m.shadowSide == null) m.shadowSide = THREE.BackSide; }));
   buildBuildings(map, scene);
   openDoorways(map);
   const byK = Object.fromEntries(map.pois.map(p => [p.k, p]));

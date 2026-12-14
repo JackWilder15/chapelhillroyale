@@ -42,9 +42,9 @@ G.renderer = renderer; G.scene = scene; G.camera = camera;
 scene.add(new THREE.HemisphereLight(0xbfe1ff, 0x5f8a3c, 1.55)); // cool sky fill from above, green bounce from the lawns
 scene.add(new THREE.AmbientLight(0xffffff, 0.32));
 const sun = new THREE.DirectionalLight(0xfff0d6, 3.2); // warm, strong sun
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
 Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 500 });
-sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.15; /* a small normal offset: a big one shifted shadows ~0.6 m and made jagged edges at every corner */
 scene.add(sun, sun.target);
 // the sun's frame: Z points at the sun, X/Y span the shadow map (same axes three.js builds for the shadow camera)
 const SUNZ = new THREE.Vector3(60, 140, 40).normalize(), SUNX = new THREE.Vector3(0, 1, 0).cross(SUNZ).normalize(), SUNY = SUNZ.clone().cross(SUNX);
