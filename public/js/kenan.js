@@ -64,9 +64,10 @@ export function buildKenan(scene, field) {
       quad([a0[0], y0, a0[1]], [a0[0], y, a0[1]], [b0[0], y, b0[1]], [b0[0], y0, b0[1]], riser); } } // riser
   // back wall (brick) and the faces of each tunnel cut
   const brick = new THREE.Color('#8e4a36'), top = N * RISE;
-  for (let i = 0; i < M; i++) { if (inGap(i)) continue; const j = (i + 1) % M, a = ring(1, i), b = ring(1, j);
-    quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], top + 1.2, b[1]], [a[0], top + 1.2, a[1]], brick); quad([b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], top + 1.2, a[1]], [b[0], top + 1.2, b[1]], brick);
-    addSeg(...toW(a[0], a[1]), ...toW(b[0], b[1]), 0, top + 1.2, 0.35);
+  const UL0 = 50; /* the sidelines continue into the upper decks: no back wall there */
+  for (let i = 0; i < M; i++) { if (inGap(i)) continue; const j = (i + 1) % M, a = ring(1, i), b = ring(1, j), side = Math.abs((a[0] + b[0]) / 2) < UL0 - 1;
+    if (!side) quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], top + 1.2, b[1]], [a[0], top + 1.2, a[1]], brick); if (!side) quad([b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], top + 1.2, a[1]], [b[0], top + 1.2, b[1]], brick);
+    if (!side) addSeg(...toW(a[0], a[1]), ...toW(b[0], b[1]), 0, top + 1.2, 0.35);
     // collision: walkable slope from the field edge to the top row along this slice
     const i0 = ring(0, i + 0.5), o0 = ring(1, i + 0.5), du = o0[0] - i0[0], dv = o0[1] - i0[1], len = Math.hypot(du, dv), tu = -dv / len, tv = du / len, wid = Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.4;
     const [ox, oz] = toW(i0[0] - tu * wid / 2, i0[1] - tv * wid / 2), [ax, az] = toW(i0[0] - tu * wid / 2 + du / len, i0[1] - tv * wid / 2 + dv / len), [bx, bz] = toW(i0[0] + tu * wid / 2, i0[1] + tv * wid / 2);
@@ -78,18 +79,48 @@ export function buildKenan(scene, field) {
   const bowl = new THREE.Mesh(geo, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); bowl.castShadow = bowl.receiveShadow = true; g.add(bowl);
   // a low wall round the field in front of the first row
   for (let i = 0; i < M; i++) { if (inGap(i)) continue; const a = ring(0, i), b = ring(0, (i + 1) % M), m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.05, 0.9, 0.25), toon(0xe9ecef)); m.position.set((a[0] + b[0]) / 2, 0.45, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(m); }
-  // press boxes on both sidelines: white, glazed, lettered
+  // ---- upper decks along both sidelines (as in the concept render): a flat concourse off the top of the bowl, then
+  // steeper rows of seats, a white fascia on their front, brick below, and a glazed press level crowning each deck ----
+  const UL = 50, UD0 = B1 + 2.5, URows = 21, URise = 0.55, UDep = 0.85, UY = top + 0.3, white = toon(0xf2f4f6), brickM = toon(0x8e4a36), seatM = [toon(0x8db9e0), toon(0x79a7d3)];
   const sign = (txt) => { const c = document.createElement('canvas'); c.width = 2048; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#f4f6f8'; x.fillRect(0, 0, 2048, 128); x.fillStyle = NAVY; x.font = '700 72px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 1024, 68); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
-  for (const s of [-1, 1]) { const v = s * (B1 + 4.5), len = 110, y0 = top - 1, y1 = top + 11;
-    const pb = new THREE.Mesh(new THREE.BoxGeometry(len, y1, 9), toon(0xf1f3f5)); pb.position.set(0, y1 / 2, v); pb.castShadow = true; g.add(pb);
-    const gl = new THREE.Mesh(new THREE.PlaneGeometry(len - 4, 3.2), new THREE.MeshStandardMaterial({ color: 0x24323d, roughness: 0.15, metalness: 0.4 })); gl.position.set(0, y0 + 5.5, v - s * 4.52); if (s > 0) gl.rotation.y = Math.PI; g.add(gl);
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(len - 6, 2.4), new THREE.MeshBasicMaterial({ map: sign(s < 0 ? 'KENAN STADIUM  ·  CHRIS SMITH FIELD' : 'CHRIS SMITH FIELD  ·  KENAN STADIUM') })); sg.position.set(0, y0 + 9.2, v - s * 4.53); if (s > 0) sg.rotation.y = Math.PI; g.add(sg);
-    addPoly([toW(-len / 2, v - 4.5), toW(len / 2, v - 4.5), toW(len / 2, v + 4.5), toW(-len / 2, v + 4.5)], y1, {}); }
-  // scoreboard over the east end, on two legs, facing the field
-  { const u = A1 + 6, sb = new THREE.Mesh(new THREE.BoxGeometry(2.5, 13, 34), toon(0x2a2d31)); sb.position.set(u, top + 12, 0); g.add(sb);
-    const c = document.createElement('canvas'); c.width = 512; c.height = 196; const x = c.getContext('2d'); x.fillStyle = '#0d3d2a'; x.fillRect(0, 0, 512, 196); x.fillStyle = '#3ddc84'; x.fillRect(12, 12, 488, 130); x.fillStyle = '#fff'; x.font = '900 40px Nunito, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('TAR HEELS', 256, 90); x.fillStyle = '#7bafd4'; x.fillRect(12, 150, 488, 34);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sc = new THREE.Mesh(new THREE.PlaneGeometry(32, 12), new THREE.MeshBasicMaterial({ map: t })); sc.position.set(u - 1.3, top + 12, 0); sc.rotation.y = -Math.PI / 2; g.add(sc);
-    for (const z of [-12, 12]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(1.4, top + 6, 1.4), toon(0x55595e)); leg.position.set(u, (top + 6) / 2, z); g.add(leg); addPoly([toW(u - 0.7, z - 0.7), toW(u + 0.7, z - 0.7), toW(u + 0.7, z + 0.7), toW(u - 0.7, z + 0.7)], top + 18.5, {}); } }
-  (W.clearZones ||= []).push({ x: cx, z: cz, r: Math.max(A1, B1) + 6 });
+  const B = (u0, u1, y0, y1, v0, v1, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(u1 - u0, y1 - y0, Math.abs(v1 - v0)), m); me.position.set((u0 + u1) / 2, (y0 + y1) / 2, (v0 + v1) / 2); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
+  const rect = (u0, u1, v0, v1) => [toW(u0, v0), toW(u1, v0), toW(u1, v1), toW(u0, v1)];
+  for (const s of [-1, 1]) {
+    const V = d => s * d; // distance out from the field centre line on this side
+    B(-UL, UL, 0, UY, V(B1 - 1), V(UD0), toon(0xb8b2a6)); addPoly(rect(-UL, UL, Math.min(V(B1 - 1), V(UD0)), Math.max(V(B1 - 1), V(UD0))), UY, {}); // concourse
+    for (let k = 0; k < URows; k++) { const y = UY + (k + 1) * URise, d0 = UD0 + k * UDep, d1 = d0 + UDep;
+      B(-UL, UL, 0, y, V(d0), V(d1), k === 0 ? white : seatM[k % 2]);
+      for (let a = -UL + 6; a < UL; a += 12) B(a - 0.6, a + 0.6, y, y + 0.02, V(d0), V(d1), toon(0xb9bcbf)); } // aisles
+    const UB = UD0 + URows * UDep, UT = UY + URows * URise;
+    { const [ox, oz] = toW(-UL, V(UD0)), [ax, az] = toW(-UL, V(UD0 + 1)), [bx, bz] = toW(UL, V(UD0)); addStair({ ox, oz, ux: ax - ox, uz: az - oz, vx: (bx - ox) / (2 * UL), vz: (bz - oz) / (2 * UL), len: UB - UD0, wid: 2 * UL, y0: UY, y1: UT }); }
+    B(-UL - 0.6, -UL, 0, UT + 1, V(B1 - 1), V(UB), brickM); B(UL, UL + 0.6, 0, UT + 1, V(B1 - 1), V(UB), brickM); // deck ends
+    for (const u of [-UL, UL]) addSeg(...toW(u, V(B1 - 1)), ...toW(u, V(UB)), 0, UT + 1, 0.6);
+    // press level along the top: white, glazed, lettered; brick below it to the ground
+    const pv0 = UB, pv1 = UB + 8, py0 = UT - 0.5, py1 = UT + 8;
+    B(-UL - 4, UL + 4, 0, py0, V(pv0), V(pv1), brickM); B(-UL - 4, UL + 4, py0, py1, V(pv0), V(pv1), white); B(-UL - 5, UL + 5, py1, py1 + 0.5, V(pv0 - 1), V(pv1 + 0.5), toon(0x9aa0a6));
+    addPoly(rect(-UL - 4, UL + 4, Math.min(V(pv0), V(pv1)), Math.max(V(pv0), V(pv1))), py1 + 0.5, {});
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(2 * UL + 4, 3.4), new THREE.MeshStandardMaterial({ color: 0x24323d, roughness: 0.15, metalness: 0.4 })); gl.position.set(0, py0 + 2.4, V(pv0 - 0.02)); if (s > 0) gl.rotation.y = Math.PI; g.add(gl);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(2 * UL, 2.3), new THREE.MeshBasicMaterial({ map: sign(s < 0 ? 'KENAN STADIUM  ·  CHRIS SMITH FIELD' : 'CHRIS SMITH FIELD  ·  KENAN STADIUM') })); sg.position.set(0, py0 + 5.9, V(pv0 - 0.03)); if (s > 0) sg.rotation.y = Math.PI; g.add(sg);
+  }
+  // ---- the Blue Zone closing the west end: brick, a grey roof, with the tunnel running through underneath ----
+  { const u0 = -(A1 + 18), u1 = -(A1 - 2), h = top + 9;
+    for (const [v0, v1] of [[-46, -GAP - 1], [GAP + 1, 46]]) { B(u0, u1, 0, h, v0, v1, brickM); addPoly(rect(u0, u1, v0, v1), h, {}); }
+    B(u0, u1, 6, h, -GAP - 1, GAP + 1, brickM); addPoly(rect(u0, u1, -GAP - 1, GAP + 1), h, { y0: 6 });
+    B(u0 - 1, u1 + 1, h, h + 0.6, -47, 47, toon(0x8f959b)); B(u1 - 0.02, u1 + 0.02, top - 2, top + 6, -40, 40, new THREE.MeshStandardMaterial({ color: 0x24323d, roughness: 0.15, metalness: 0.4 }));
+    for (const v of [-24, 24]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, h + 2, 24), brickM); t.position.set(u0 + 2, (h + 2) / 2, v); g.add(t); } }
+  // ---- two video boards in Carolina colours, on brick towers in the east corners, angled toward the field ----
+  const boardTex = (() => { const c = document.createElement('canvas'); c.width = 640; c.height = 320; const x = c.getContext('2d');
+    x.fillStyle = NAVY; x.fillRect(0, 0, 640, 320); x.fillStyle = BLUE; x.fillRect(18, 18, 604, 230);
+    x.fillStyle = '#ffffff'; for (let i = 0; i < 9; i++) { x.beginPath(); const dx = 40 + i * 70; x.moveTo(dx, 228); x.lineTo(dx + 14, 238); x.lineTo(dx, 248); x.lineTo(dx - 14, 238); x.closePath(); x.fill(); } // argyle row
+    x.font = '900 92px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = NAVY; x.strokeText('TAR HEELS', 320, 120); x.fillText('TAR HEELS', 320, 120);
+    x.fillStyle = '#ffffff'; x.font = '800 34px Nunito, Arial, sans-serif'; x.fillText('CAROLINA', 170, 284); x.fillText('KENAN STADIUM', 470, 284); x.fillStyle = BLUE; x.fillRect(318, 262, 4, 44);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  for (const s of [-1, 1]) { const tu = A1 - 4, tv = s * (B1 - 2), th = top + 5;
+    B(tu - 7, tu + 7, 0, th, tv - 7, tv + 7, brickM); B(tu - 7.5, tu + 7.5, th, th + 0.5, tv - 7.5, tv + 7.5, toon(0x8f959b)); addPoly(rect(tu - 7, tu + 7, tv - 7, tv + 7), th + 0.5, {});
+    const yaw = Math.atan2(-tu, -tv) /* face the field centre */, bd = new THREE.Group(); bd.position.set(tu, th + 7.5, tv); bd.rotation.y = yaw + Math.PI; g.add(bd);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(24, 13, 1.6), toon(0x13294b)); bd.add(frame);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(22.6, 11.3), new THREE.MeshBasicMaterial({ map: boardTex })); scr.position.z = -0.81; scr.rotation.y = Math.PI; bd.add(scr);
+    for (const x of [-7, 7]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), toon(0x55595e)); leg.position.set(x, -7.4, 0); bd.add(leg); } }
+  (W.clearZones ||= []).push({ x: cx, z: cz, r: Math.max(A1 + 20, B1 + 32) });
   W.kenan = { x: cx, z: cz };
 }
