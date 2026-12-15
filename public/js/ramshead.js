@@ -33,13 +33,13 @@ export function buildChase(scene, b) {
     K.bx(c - 4, c + 4, H - 2.6, H - 1.4, 1.2, 1.3, TAN); // stone panel high in the gable wall
     // the great arch: tan jambs, a dark recess, glass, doors under a stone band
     const aw = 6.4, ah = 9.6; K.bx(c - aw / 2 - 0.5, c - aw / 2, 0, ah, 1.2, 1.35, TAN); K.bx(c + aw / 2, c + aw / 2 + 0.5, 0, ah, 1.2, 1.35, TAN);
-    K.bx(c - aw / 2, c + aw / 2, 0.02, ah, 1.18, 1.22, 0x1e252b);
+    K.bx(c - aw / 2, c + aw / 2, 3.2, ah, 1.18, 1.22, 0x1e252b); K.bx(c - aw / 2, c - 1.45, 0.02, 3.2, 1.18, 1.22, 0x1e252b); K.bx(c + 1.45, c + aw / 2, 0.02, 3.2, 1.18, 1.22, 0x1e252b); // the middle stays open: it's the way in
     { const arc = new THREE.Mesh(new THREE.TorusGeometry(aw / 2 + 0.25, 0.32, 8, 24, Math.PI), toon(BR)); arc.position.set(c, ah, K.O(1.32)); arc.rotation.y = K.zs < 0 ? Math.PI : 0; K.g.add(arc);
       const fill = new THREE.Mesh(new THREE.CircleGeometry(aw / 2, 24, 0, Math.PI), toon(0x1e252b)); fill.position.set(c, ah, K.O(1.25)); fill.rotation.y = K.zs < 0 ? Math.PI : 0; K.g.add(fill); }
     K.face(new THREE.MeshStandardMaterial({ map: paneTex(3, 2), roughness: 0.2 }), c, 6.8, 1.26, aw - 0.6, 3.4);
     K.bx(c - aw / 2, c + aw / 2, 4.2, 5.2, 1.22, 1.4, TAN); { const nc = document.createElement('canvas'); nc.width = 512; nc.height = 64; const x = nc.getContext('2d'); x.fillStyle = '#d9c7a2'; x.fillRect(0, 0, 512, 64); nameText(x, 'Chase Hall', 512, 64); const t = new THREE.CanvasTexture(nc); t.colorSpace = THREE.SRGBColorSpace; K.face(new THREE.MeshBasicMaterial({ map: t }), c, 4.7, 1.41, 3.0, 0.4); }
-    for (const sd of [-1, 1]) { K.bx(c + sd * 2.1 - 0.85, c + sd * 2.1 + 0.85, 0, 3.0, 1.24, 1.3, 0xece9e2); K.face(new THREE.MeshStandardMaterial({ map: paneTex(2, 1), roughness: 0.2 }), c + sd * 2.1, 1.6, 1.31, 1.4, 2.4); }
-    K.face(new THREE.MeshStandardMaterial({ map: paneTex(3, 2), roughness: 0.2 }), c, 1.8, 1.25, 1.8, 2.6);
+    for (const sd of [-1, 1]) { K.bx(c + sd * 2.2 - 0.75, c + sd * 2.2 + 0.75, 0, 3.0, 1.24, 1.3, 0xece9e2); K.face(new THREE.MeshStandardMaterial({ map: paneTex(2, 1), roughness: 0.2 }), c + sd * 2.2, 1.6, 1.31, 1.2, 2.4); K.bx(c + sd * 1.45 - 0.08, c + sd * 1.45 + 0.08, 0, 3.2, 1.2, 1.35, 0xece9e2); }
+    K.bx(c - 1.45, c + 1.45, 3.05, 3.25, 1.2, 1.35, 0xece9e2); // white frame round the open doorway
     K.solid(c - w / 2, c - aw / 2, 0, 1.4, H); K.solid(c + aw / 2, c + w / 2, 0, 1.4, H); K.solid(c - aw / 2, c + aw / 2, 0, 1.4, H, ah);
     K.bx(c - 4, c + 4, 0.02, 0.06, 1.3, 9, 0xa65640); }
   // ---- the glass dining pavilion on the courtyard side, under a cantilevered glass canopy on grey fins
@@ -71,7 +71,10 @@ export function buildRamsHead(scene, b) {
     K.bx(c - w / 2, c + w / 2, 0, Hb, 0, d, BR); K.gable(c - w / 2 - 0.3, c + w / 2 + 0.3, Hb, 3.4, -0.5, d + 0.4, BR); K.bx(c - w / 2 - 0.35, c + w / 2 + 0.35, Hb - 0.15, Hb, -0.5, d + 0.45, 0xd8d2c4);
     K.bx(c - 2.9, c + 2.9, 0, Hb - 1.6, d, d + 0.08, TAN);
     for (const sd of [-1, 1]) { K.face(new THREE.MeshStandardMaterial({ map: paneTex(3, 3), roughness: 0.2 }), c + sd * 1.35, 7.4, d + 0.09, 2.3, 3.2);
-      K.bx(c + sd * 1.35 - 1.2, c + sd * 1.35 + 1.2, 0, 2.9, d + 0.06, d + 0.1, 0xeceae4); K.face(new THREE.MeshStandardMaterial({ map: paneTex(2, 1), roughness: 0.2 }), c + sd * 1.35, 1.75, d + 0.11, 1.8, 2.0); }
+      const dg = new THREE.Group(); dg.position.set(c + sd * 1.4, 0, K.O(d + 0.05)); dg.rotation.y = sd * K.zs * 1.3; K.g.add(dg); // a pair of white doors standing open
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.7, 0.06), toon(0xeceae4)); leaf.position.set(-sd * 0.65, 1.35, 0); dg.add(leaf); const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.3), new THREE.MeshStandardMaterial({ map: paneTex(1, 1), roughness: 0.2, side: THREE.DoubleSide })); gl.position.set(-sd * 0.65, 1.7, 0.04); dg.add(gl);
+      K.bx(c + sd * 1.45 - 0.08, c + sd * 1.45 + 0.08, 0, 3.0, d - 0.05, d + 0.12, 0xeceae4); }
+    K.bx(c - 1.45, c + 1.45, 2.85, 3.05, d - 0.05, d + 0.12, 0xeceae4);
     K.solid(c - w / 2, c - 2.9, 0, d, Hb); K.solid(c + 2.9, c + w / 2, 0, d, Hb); K.solid(c - 2.9, c + 2.9, 0, d, Hb, 3.0);
     // the brick walk to the doors, lawns either side
     K.bx(c - 2.8, c + 2.8, 0.02, 0.06, d, d + 18, 0xa65640); }
@@ -86,20 +89,28 @@ export function buildRamsHead(scene, b) {
     const roof = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: seam, roughness: 0.55, metalness: 0.4, side: THREE.DoubleSide })); roof.castShadow = true; K.g.add(roof); attachToRoof(b, [roof]); }
 }
 
-// the courtyard between Chase and Ram's Head: diagonal brick walks over the lawn, low stone-capped walls, lamps and young trees
+// the courtyard between Chase and Ram's Head, laid out from the user's aerial: a brick walk down the west side, a long diagonal
+// from the north-west corner through a round plaza and on between the two buildings, a branch from the plaza to the Chase wing,
+// a walk along Chase's west front, lawns between, lamps along the walks and the small square building in the north lawn
 export function buildRamsCourtyard(scene, map) {
   const g = new THREE.Group(); scene.add(g);
-  const brick = toon(0xa65640, { polygonOffset: true, polygonOffsetFactor: -2 }), stone = toon(0xb9ad98), cap = toon(0xd8d0bf), lampM = toon(0x1d2024);
-  const walk = (A, B, w) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]), m = new THREE.Mesh(new THREE.PlaneGeometry(L, w), brick); m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.atan2(B[1] - A[1], B[0] - A[0]); m.position.set((A[0] + B[0]) / 2, 0.04, (A[1] + B[1]) / 2); m.receiveShadow = true; g.add(m); };
+  const PX = (px, py) => { const a = px - 838, c = py - 85; return [488.3 + 0.08 * (a * 0.904 - c * 0.429), 636.8 + 0.08 * (a * 0.429 + c * 0.904)]; }; // aerial pixels -> world
+  const brick = toon(0xa65640, { polygonOffset: true, polygonOffsetFactor: -2 }), lampM = toon(0x1d2024);
+  const walk = (A, B, w) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]) + w * 0.5, m = new THREE.Mesh(new THREE.PlaneGeometry(L, w), brick); m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.atan2(B[1] - A[1], B[0] - A[0]); m.position.set((A[0] + B[0]) / 2, 0.04, (A[1] + B[1]) / 2); m.receiveShadow = true; g.add(m); };
+  const line = (pts, w, lampEvery = 0) => { const W2 = pts.map(p => PX(...p)); for (let i = 0; i + 1 < W2.length; i++) walk(W2[i], W2[i + 1], w);
+    if (lampEvery) { let acc = 0; for (let i = 0; i + 1 < W2.length; i++) { const A = W2[i], B = W2[i + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / L, dz = (B[1] - A[1]) / L;
+      for (let s = (lampEvery - acc) % lampEvery; s < L; s += lampEvery) lamp(A[0] + dx * s + dz * (w / 2 + 0.6), A[1] + dz * s - dx * (w / 2 + 0.6)); acc = (acc + L) % lampEvery; } } };
   const lamp = (x, z) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 3.6, 8), lampM); p.position.set(x, 1.8, z); g.add(p); const h = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.14, 0.5, 6), lampM); h.position.set(x, 3.75, z); g.add(h); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.38, 6), new THREE.MeshBasicMaterial({ color: 0xfff1c9 })); l.position.set(x, 3.75, z); g.add(l); addPoly([[x - 0.12, z - 0.12], [x + 0.12, z - 0.12], [x + 0.12, z + 0.12], [x - 0.12, z + 0.12]], 3.6, {}); };
-  const wall = (A, B) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]), ry = -Math.atan2(B[1] - A[1], B[0] - A[0]); const w = new THREE.Mesh(new THREE.BoxGeometry(L, 0.7, 0.45), stone); w.position.set((A[0] + B[0]) / 2, 0.35, (A[1] + B[1]) / 2); w.rotation.y = ry; w.castShadow = true; g.add(w);
-    const c = new THREE.Mesh(new THREE.BoxGeometry(L + 0.05, 0.1, 0.55), cap); c.position.set(w.position.x, 0.75, w.position.z); c.rotation.y = ry; g.add(c); addSeg(A[0], A[1], B[0], B[1], 0, 0.8, 0.45); };
-  // main diagonal across the old lot towards the Chase arch, a cross walk to Ram's Head, the walk between the two buildings
-  const arch = [462.0, 671.0], rh = [434.5, 670.0];
-  walk([400, 640], arch, 3.6); walk([440, 625], [452, 700], 3.2); walk(rh, [452, 700], 3.0); walk([452, 700], [446, 740], 3.6);
-  for (const [x, z] of [[412, 648], [424, 655], [436, 662], [448, 668], [444, 640], [447, 660], [449, 680], [430, 690], [440, 695]]) lamp(x + 2.2, z);
-  wall([393, 628], [432, 610]); wall([393, 628], [388, 660]); wall([432, 610], [470, 628]);
-  // a small brick pavilion in the lawn (the square in the aerial)
-  { const x = 425, z = 637, m = new THREE.Mesh(new THREE.BoxGeometry(6, 3.6, 6), toon(0x9b4a34)); m.position.set(x, 1.8, z); m.castShadow = true; g.add(m); const r = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.3, 6.6), toon(0xe9e4d8)); r.position.set(x, 3.75, z); g.add(r); addPoly([[x - 3, z - 3], [x + 3, z - 3], [x + 3, z + 3], [x - 3, z + 3]], 3.9, {}); }
-  (W.clearZones ||= []).push({ x: 436, z: 668, r: 6 });
+  line([[100, 130], [100, 880]], 3.4, 12);                                                     // west side walk
+  line([[40, 40], [150, 190]], 3.6);                                                            // north-west entry
+  line([[150, 190], [330, 430], [420, 520], [560, 640], [700, 760], [790, 870], [805, 1000], [840, 1400]], 4.0, 14); // the long diagonal and on between the buildings
+  line([[470, 480], [600, 455], [720, 480]], 3.2, 12);                                          // plaza to the Chase wing
+  line([[760, 470], [770, 620], [790, 870]], 3.6);                                              // along the Chase west front, past the arch
+  line([[100, 880], [330, 900], [790, 870]], 3.0);                                              // along the Rec's north side
+  { const [x, z] = PX(415, 515), m = new THREE.Mesh(new THREE.CircleGeometry(7.4, 28), brick); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.045, z); g.add(m); } // round plaza
+  // the small square building in the north lawn
+  { const [x, z] = PX(390, 275), ry = -Math.atan2(0.429, 0.904), m = new THREE.Mesh(new THREE.BoxGeometry(9.4, 3.6, 7.8), toon(0x9b4a34)); m.position.set(x, 1.8, z); m.rotation.y = ry; m.castShadow = true; g.add(m);
+    const r = new THREE.Mesh(new THREE.BoxGeometry(10, 0.3, 8.4), toon(0xe9e4d8)); r.position.set(x, 3.75, z); r.rotation.y = ry; g.add(r);
+    const c = Math.cos(ry), s = Math.sin(ry), cr = (u, v) => [x + u * c + v * s, z - u * s + v * c]; addPoly([cr(-4.7, -3.9), cr(4.7, -3.9), cr(4.7, 3.9), cr(-4.7, 3.9)], 3.9, {}); }
+  W.ramsCourt = { center: PX(415, 515) };
 }
