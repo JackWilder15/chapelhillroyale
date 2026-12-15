@@ -92,3 +92,68 @@ export function buildSigmaNu(scene, b, F, windows) {
   g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = true; } });
   scene.add(g);
 }
+
+/* the other court houses from the user's photos, one builder with a style each:
+   SAE — Georgian red brick, a one-bay white portico (two columns, lettered ΣΑΕ) under a railed balcony, black shutters,
+         a side porch with a balcony, a dentil cornice, one dormer and a chimney, wood benches on the front deck, stone wall
+   AEPi — a full-width one-storey porch of white columns lettered ΑΕΠ, a light-blue door, three dormers, wide grey steps
+   Pike — a slate hip roof with three dormers and two chimneys, a small two-column porch, arched ground-floor windows, stone wall */
+export const FRAT_STYLES = {
+  'Sigma Alpha Epsilon': { letters: 'ΣΑΕ', portico: { w: 4.2, cols: 2, d: 2.6, balcony: true }, sidePorch: true, dormers: 1, chimneys: 1, shutters: true, door: 0x2d2a28, benches: true, wall: true },
+  'Alpha Epsilon Pi': { letters: 'ΑΕΠ', fullPorch: true, dormers: 3, chimneys: 0, shutters: false, door: 0x8fc0e0, benches: true, steps: true, wall: true },
+  'Sigma Chi': { letters: 'ΣΧ', tallPortico: true, dormers: 0, chimneys: 2, shutters: false, door: 0xf6f4ee, benches: true, lowRoof: true },
+  'Pi Kappa Alpha': { letters: 'ΠΚΑ', portico: { w: 3.6, cols: 2, d: 2.2, balcony: false }, dormers: 3, chimneys: 2, shutters: true, arches: true, door: 0x1d2623, benches: true, wall: true },
+};
+export function buildFratHouse(scene, b, F, windows, st, { addRealWindow, hipRoofPoly }) {
+  const g = new THREE.Group(), H = b.h, L = F.L, ang = Math.atan2(F.nx, F.nz);
+  g.position.set(F.mx + F.nx * 0.2, 0, F.mz + F.nz * 0.2); g.rotation.y = ang;
+  const WHITE = 0xf6f4ee, SHUT = 0x1d2623, BRICK = 0x8a3f2c, WOOD = 0x6b4a33, STONE = 0xa59a86;
+  const box = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), toon(c)); m.position.set(x, y, z); g.add(m); return m; };
+  const toW = (lx, lz) => [g.position.x + lx * F.nz + lz * F.nx, g.position.z - lx * F.nx + lz * F.nz];
+  const col = (x, z, h) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, h - 0.4, 16), toon(WHITE)); c.position.set(x, 0.2 + (h - 0.4) / 2 + 0.25, z); g.add(c); box(0.6, 0.2, 0.6, WHITE, x, 0.35, z); box(0.55, 0.2, 0.55, WHITE, x, h + 0.15, z); const [wx, wz] = toW(x, z); addCircle(wx, wz, 0.26, h + 0.3); };
+  const rail = (x0, x1, z0, z1, y) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(len / 0.3)); for (let k = 0; k <= n; k++) box(0.06, 0.9, 0.06, WHITE, x0 + (x1 - x0) * k / n, y + 0.45, z0 + (z1 - z0) * k / n); const r = box(len + 0.1, 0.09, 0.12, WHITE, (x0 + x1) / 2, y + 0.92, (z0 + z1) / 2); r.rotation.y = -Math.atan2(z1 - z0, x1 - x0); };
+  const letters = (txt, y, z, w = 1.8) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.6), new THREE.MeshBasicMaterial({ map: textTexture(txt, { font: '700 80px Georgia, "Times New Roman", serif', w: 256, h: 96, color: '#1f2733', stroke: null }), transparent: true })); s.position.set(0, y, z); g.add(s); };
+  const slab = (x0, x1, z0, z1, y) => addSlab([toW(x0, z0), toW(x1, z0), toW(x1, z1), toW(x0, z1)], [], y);
+  const PH = 3.6; // porch / first-floor height
+  if (st.portico) { const { w, cols, d, balcony } = st.portico;
+    for (const x of cols === 2 ? [-w / 2 + 0.3, w / 2 - 0.3] : [-w / 2 + 0.3, -w / 6, w / 6, w / 2 - 0.3]) col(x, d, PH);
+    box(w + 0.5, 0.7, d + 0.5, WHITE, 0, PH + 0.6, d / 2); box(w + 0.8, 0.2, d + 1, 0xb5b0a6, 0, 0.1, d / 2 + 0.2); letters(st.letters, PH + 0.6, d + 0.27);
+    if (balcony) { rail(-w / 2 - 0.1, w / 2 + 0.1, d + 0.2, d + 0.2, PH + 0.95); rail(-w / 2 - 0.1, -w / 2 - 0.1, 0.2, d + 0.2, PH + 0.95); rail(w / 2 + 0.1, w / 2 + 0.1, 0.2, d + 0.2, PH + 0.95); slab(-w / 2 - 0.2, w / 2 + 0.2, 0, d + 0.3, PH + 0.95); }
+    else { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.01, (w + 0.8) / 1.4, 0.9, 4, 1), toon(0x4c5560)); r.rotation.y = Math.PI / 4; r.scale.set(1, 1, (d + 0.8) / (w + 0.8)); r.position.set(0, PH + 1.4, d / 2); g.add(r); } }
+  if (st.fullPorch) { const w = Math.min(L - 1, 18), d = 3.0;
+    for (const x of [-w / 2 + 0.3, -2.2, 2.2, w / 2 - 0.3]) col(x, d, PH);
+    box(w + 0.4, 0.75, d + 0.5, WHITE, 0, PH + 0.6, d / 2); box(w, 0.15, d, 0xdcd7cc, 0, PH + 0.18, d / 2); letters(st.letters, PH + 0.6, d + 0.27, 2.2);
+    box(w + 0.6, 0.35, d + 0.4, 0xcfcbc2, 0, 0.17, d / 2); slab(-w / 2 - 0.2, w / 2 + 0.2, 0, d + 0.25, PH + 0.98); }
+  if (st.tallPortico) { const w = Math.min(L * 0.42, 11), d = 3.2, CH = H - 0.6; // two-storey portico: four tall columns to the cornice
+    for (const x of [-w / 2 + 0.3, -w / 6, w / 6, w / 2 - 0.3]) col(x, d, CH); for (const x of [-w / 2 + 0.3, w / 2 - 0.3]) box(0.5, CH, 0.3, WHITE, x, CH / 2, 0.2); // pilasters
+    box(w + 0.6, 0.9, d + 0.6, WHITE, 0, CH + 0.55, d / 2); box(w + 1, 0.3, d + 1.2, 0xb5b0a6, 0, 0.15, d / 2 + 0.3);
+    letters(st.letters, 4.0, 0.14, 1.4); slab(-w / 2 - 0.3, w / 2 + 0.3, 0, d + 0.3, CH + 1.0);
+    for (let k = 0; k < 3; k++) box(3.2, 0.18, 0.45, 0xa8a49b, 0, 0.09 + k * 0.18, d + 1.1 + (2 - k) * 0.45); }
+  if (st.sidePorch) { const x0 = -L / 2 - 3.2, d = 3.0; for (const z of [0.4, d]) col(x0 + 0.3, z, PH); box(3.4, 0.5, d + 0.6, WHITE, -L / 2 - 1.5, PH + 0.5, d / 2); rail(x0, -L / 2, d + 0.25, d + 0.25, PH + 0.75); rail(x0, x0, 0, d + 0.25, PH + 0.75); slab(x0 - 0.1, -L / 2, -0.2, d + 0.35, PH + 0.75); }
+  // door with a white surround and fanlight
+  box(2.0, 2.8, 0.12, WHITE, 0, 1.6, 0.05); box(1.2, 2.3, 0.08, st.door, 0, 1.45, 0.12);
+  { const fan = new THREE.Mesh(new THREE.CircleGeometry(0.75, 20, 0, Math.PI), toon(0xfdf6dc)); fan.position.set(0, 2.85, 0.13); g.add(fan); }
+  // shutters / arched heads on the real windows of this front
+  const ex = F.nz, ez = -F.nx;
+  for (const wd of windows) { const mx = (wd.ax + wd.bx) / 2, mz = (wd.az + wd.bz) / 2, dx = mx - F.mx, dz = mz - F.mz;
+    if (Math.abs(dx * F.nx + dz * F.nz) > 0.6 || Math.abs(dx * ex + dz * ez) > L / 2) continue;
+    const lx = dx * ex + dz * ez, w = Math.hypot(wd.bx - wd.ax, wd.bz - wd.az), h = wd.y1 - wd.y0, cy = (wd.y0 + wd.y1) / 2;
+    if (st.shutters) for (const s of [-1, 1]) box(Math.min(0.55, w * 0.4), h + 0.1, 0.08, SHUT, lx + s * (w / 2 + Math.min(0.55, w * 0.4) / 2 + 0.06), cy, 0.08);
+    box(w + 0.3, 0.14, 0.14, WHITE, lx, wd.y0 - 0.08, 0.1); // white sill
+    if (st.arches && wd.y0 < 3) { const r = w / 2 + 0.15, a = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.12, 20, 1, false, -Math.PI / 2, Math.PI), toon(WHITE)); a.rotation.set(-Math.PI / 2, 0, 0); a.position.set(lx, wd.y1 + 0.02, 0.1); g.add(a); } }
+  // white dentil cornice
+  box(L + 0.5, 0.45, 0.55, WHITE, 0, H - 0.15, 0.1); for (let x = -L / 2; x <= L / 2; x += 0.45) box(0.18, 0.18, 0.12, WHITE, x, H - 0.48, 0.38);
+  // roof: slate hip over the whole house, dormers on the front slope, brick chimneys
+  try { hipRoofPoly(scene, b, st.lowRoof ? { over: 0.9, inset: 3, rise: 1.2, color: 0x6b7278, brackets: false } : { over: 0.5, inset: 4.2, rise: 3.4, color: 0x4f5862, brackets: false }); } catch (e) { /* flat roof stays */ }
+  const nD = st.dormers || 0;
+  for (let k = 0; k < nD; k++) { const x = nD === 1 ? -L * 0.18 : (k - (nD - 1) / 2) * Math.min(5, L / nD), z = -1.4;
+    box(1.7, 2.0, 2.2, WHITE, x, H + 1.1, z); const r = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 1.35, 0.9, 4, 1), toon(0x4f5862)); r.rotation.y = Math.PI / 4; r.scale.set(1, 1, 1.5); r.position.set(x, H + 2.55, z); g.add(r);
+    const [ax, az] = toW(x - 0.5, z + 1.12), [bx, bz] = toW(x + 0.5, z + 1.12); addRealWindow(scene, ax, az, bx, bz, H + 0.55, H + 1.75, { backing: true, nx: F.nx, nz: F.nz }); }
+  for (let k = 0; k < (st.chimneys || 0); k++) { const x = st.chimneys === 1 ? -L * 0.35 : (k ? 1 : -1) * (L / 2 - 1.4); box(1.3, 3.2, 1.1, BRICK, x, H + 1.9, -3.4); box(1.5, 0.25, 1.3, 0x6e3324, x, H + 3.55, -3.4); }
+  // front deck benches either side of the steps, and a low stone retaining wall at the front of the yard
+  if (st.benches) for (const s of [-1, 1]) { const bx = s * (st.fullPorch ? L * 0.32 : 4.2), bz = st.fullPorch ? 4.2 : 1.6; box(3.2, 0.12, 0.9, WOOD, bx, 0.75, bz); box(3.2, 0.7, 0.1, WOOD, bx, 1.15, bz - 0.45); for (const e of [-1.4, 1.4]) box(0.12, 0.75, 0.8, WOOD, bx + e, 0.37, bz); }
+  if (st.steps) for (let k = 0; k < 3; k++) box(5 - k * 0.2, 0.18, 0.5, 0xb9b5ad, 0, 0.09 + k * 0.18, 3.45 + (2 - k) * 0.5);
+  if (st.wall) { const wz = st.fullPorch ? 8 : 7; for (const s of [-1, 1]) { const x0 = s * 1.8, x1 = s * (L / 2 + 1); box(Math.abs(x1 - x0), 0.8, 0.6, STONE, (x0 + x1) / 2, 0.4, wz); const [ax, az] = toW(x0, wz), [bx, bz] = toW(x1, wz); addCircle((ax + bx) / 2, (az + bz) / 2, 0.01, 0); } }
+  g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = true; } });
+  scene.add(g);
+}

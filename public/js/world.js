@@ -15,7 +15,7 @@ import { buildCemetery } from './cemetery.js';
 import { buildCarmichael } from './carmichael.js';
 import { buildROTC } from './rotc.js';
 import { buildChase, buildRamsHead, buildRamsCourtyard } from './ramshead.js';
-import { buildSASB, buildKouryPergola, buildManningRidge } from './southcampus.js';
+import { buildSASB, buildKouryPergola, buildManningRidge, hipRoofPoly } from './southcampus.js';
 import { buildBoshamer, buildKarenShelton, buildPracticeFields, buildVolleyball } from './fields2.js';
 import { buildDorrance, buildHooker } from './fields.js';
 import { buildOldEast } from './oldeast.js';
@@ -32,7 +32,7 @@ import { buildParkPlace } from './parkplace.js';
 import { buildCrispGround, macroCanvas } from './ground.js';
 import { buildWilson, wilsonFacade } from './wilson.js';
 import { buildStores, storesFacade, buildLenoir } from './stores.js';
-import { prepFrats, buildSigmaNu } from './frats.js';
+import { prepFrats, buildSigmaNu, buildFratHouse, FRAT_STYLES } from './frats.js';
 import { PAINTINGS, POSTERS, paintingTexture, posterTexture, disposeArt } from './art.js';
 
 const CELL = 10;
@@ -700,6 +700,7 @@ function buildBuildings(map, scene) {
   { const sb = map.buildings.find(q => q.n === 'UNC Student Stores'), pit = map.pois.find(q => q.k === 'pit');
     if (sb && pit) { const SF = storesFacade(sb, [pit.x, pit.z]); if (SF) buildStores(scene, sb, SF); } }
   if (frats && frats['Sigma Nu']) buildSigmaNu(scene, frats['Sigma Nu'].b, frats['Sigma Nu'].F, bufs.windows);
+  if (frats) for (const [n, st] of Object.entries(FRAT_STYLES)) if (frats[n]) try { const F = frats[n].F; (W.fratFronts ||= {})[n] = [F.mx, F.mz, F.nx, F.nz]; buildFratHouse(scene, frats[n].b, frats[n].F, bufs.windows, st, { addRealWindow, hipRoofPoly }); } catch (e) { console.warn('frat', n, e); }
   { const lb = map.buildings.find(q => q.n === 'Lenoir Hall'), pit = map.pois.find(q => q.k === 'pit');
     if (lb && pit) { const LF = storesFacade(lb, [pit.x, pit.z]); if (LF) buildLenoir(scene, lb, LF); } }
   // big brass chandeliers in Wilson's reading hall
