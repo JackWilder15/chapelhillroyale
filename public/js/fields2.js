@@ -117,3 +117,20 @@ export function buildPracticeFields(scene, polys) {
     for (const e of [-1, 1]) { const gold = toon(0xf2cf2f); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3, 8), gold); p.position.set(e * (FL / 2 + 0.5), 1.5, 0); g.add(p); const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.6, 8), gold); cb.rotation.x = Math.PI / 2; cb.position.set(e * (FL / 2 + 0.5), 3, 0); g.add(cb); for (const z of [-2.8, 2.8]) { const u = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 6, 8), gold); u.position.set(e * (FL / 2 + 0.5), 6, z); g.add(u); } }
     (W.clearZones ||= []).push({ x: cx, z: cz, r: 60 }); }
 }
+
+// sand volleyball courts (the only sand on the map): a sand bed with rope boundary lines, posts and a net across the middle
+export function buildVolleyball(scene, polys) {
+  const sand = canvasPlane(10, 10, 16, (x, c) => { x.fillStyle = '#e2cd9a'; x.fillRect(0, 0, c.width, c.height); let s = 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 2500; i++) { x.fillStyle = ['#d6bf88', '#ead9ab', '#cfb67c'][i % 3]; x.fillRect(r() * c.width, r() * c.height, 2, 2); } });
+  sand.wrapS = sand.wrapT = THREE.RepeatWrapping;
+  for (const P of polys) { let cx = 0, cz = 0; for (const q of P) { cx += q[0]; cz += q[1]; } cx /= P.length; cz /= P.length;
+    let L = 0, ux = 1, uz = 0; for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (l > L) { L = l; ux = (B[0] - A[0]) / l; uz = (B[1] - A[1]) / l; } }
+    let W2 = 0; for (const q of P) W2 = Math.max(W2, Math.abs((q[0] - cx) * -uz + (q[1] - cz) * ux)); const Lh = L / 2, Wh = Math.max(4, W2);
+    const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = -Math.atan2(uz, ux); scene.add(g);
+    const t = sand.clone(); t.repeat.set(L / 10, Wh * 2 / 10); t.needsUpdate = true;
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(L + 2, Wh * 2 + 2), new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3 })); bed.rotation.x = -Math.PI / 2; bed.position.y = 0.06; g.add(bed);
+    const rope = toon(0x2f6fb0); for (const [w, d, x, z] of [[16, 0.06, 0, -4], [16, 0.06, 0, 4], [0.06, 8, -8, 0], [0.06, 8, 8, 0]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w, L), 0.03, d), rope); m.position.set(Math.max(-Lh + 0.5, Math.min(Lh - 0.5, x)), 0.08, z); g.add(m); }
+    for (const z of [-4.6, 4.6]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8), toon(0xdcdcd8)); p.position.set(0, 1.3, z); g.add(p); const [wx, wz] = [cx + -uz * z, cz + ux * z]; addPoly([[wx - 0.1, wz - 0.1], [wx + 0.1, wz - 0.1], [wx + 0.1, wz + 0.1], [wx - 0.1, wz + 0.1]], 2.6, {}); }
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 1.0), new THREE.MeshStandardMaterial({ color: 0x1d1f22, transparent: true, opacity: 0.55, side: THREE.DoubleSide })); net.rotation.y = Math.PI / 2; net.position.set(0, 2.0, 0); g.add(net);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, 9.2), toon(0xffffff)); band.position.set(0, 2.47, 0); g.add(band); }
+}

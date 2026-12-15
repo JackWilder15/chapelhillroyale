@@ -15,7 +15,7 @@ import { buildCarmichael } from './carmichael.js';
 import { buildROTC } from './rotc.js';
 import { buildChase, buildRamsHead, buildRamsCourtyard } from './ramshead.js';
 import { buildSASB, buildKouryPergola, buildManningRidge } from './southcampus.js';
-import { buildBoshamer, buildKarenShelton, buildPracticeFields } from './fields2.js';
+import { buildBoshamer, buildKarenShelton, buildPracticeFields, buildVolleyball } from './fields2.js';
 import { buildDorrance, buildHooker } from './fields.js';
 import { buildOldEast } from './oldeast.js';
 import { buildMemorial } from './memorial.js';
@@ -230,7 +230,7 @@ export function rayWorld(o, d, maxT) {
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 export function breakGlass(ob) {
   if (!ob || ob.glass === undefined || ob.broken) return false;
-  ob.broken = true; ob.y0 = -20; ob.y1 = -10; // no longer blocks movement or bullets
+  ob.broken = true; if (ob.gy0 - ob.y0 > 0.15) ob.y1 = ob.gy0; else { ob.y0 = -20; ob.y1 = -10; } // the opening is clear, but the wall under the sill still blocks
   if (W.glassMesh) { W.glassMesh.setMatrixAt(ob.glass, ZERO_M); W.glassMesh.instanceMatrix.needsUpdate = true; }
   if (W.frameMesh && ob.frameGone) { W.frameMesh.setMatrixAt(ob.glass, ZERO_M); W.frameMesh.instanceMatrix.needsUpdate = true; }
   const pos = new THREE.Vector3((ob.ax + ob.bx) / 2, (ob.gy0 + ob.gy1) / 2, (ob.az + ob.bz) / 2);
@@ -529,7 +529,7 @@ function buildBuildings(map, scene) {
     [/^(Woollen Gymnasium|Fetzer Gymnasium|Carmichael Auditorium|McCaskill Soccer Center|Stalling Evans Sports Medicine Centre)$/, 'gym'],
     [/^(Ackland Art Museum|Morehead Planetarium)$/, 'museum'],
     [/^(Graham Student Union|Campus Y|Love House and Hutchins Forum)$/, 'lounge'],
-    [/^(Lenoir Hall)$/, 'dining'],
+    [/^(Lenoir Hall|Chase Dining Hall)$/, 'dining'],
     [/^(South Building|Jackson Hall|Bynum Hall|Steele Building|Battle Hall|Vance Hall|Pettigrew Hall|Abernathy Hall|Hickerson House|Henry Owl Building|Evergreen Hall|Whitehead Hall|Hyde Institute for Humanities|Coates Building|ROTC|Kuralt Building|Porthole Building|Sorrel Building|Chapel Hill Courthouse|Franklin Street Post Office)$/, 'office'],
     // classroom halls: Bingham, Caldwell, Carolina, Carroll, Dey, Gardner, Graham Memorial, Greenlaw, Hamilton, Howell, Manning, Murphey,
     // New East, New West, Peabody, Phillips, Sitterson, Brooks, Swain, Hanes, Davie, Alumni, Hill, Kenan Music, Hanes Art, Mary Ann Smith, Curtis…
@@ -1505,6 +1505,7 @@ export function buildWorld(map, scene, hi) {
   { const cen = a => [a.p.reduce((s, q) => s + q[0], 0) / a.p.length, a.p.reduce((s, q) => s + q[1], 0) / a.p.length], pit = map.areas.filter(a => a.k === 'pitch'), near = (a, x, z, r) => { const [cx, cz] = cen(a); return Math.hypot(cx - x, cz - z) < r; };
     const bb = pit.find(a => near(a, 697, 702, 6)); if (bb) try { buildBoshamer(scene, bb.p); } catch (e) { console.warn('boshamer', e); }
     const ks = pit.filter(a => near(a, 603, 755, 14)); if (ks.length) try { buildKarenShelton(scene, ks.map(a => a.p)); } catch (e) { console.warn('karen shelton', e); }
+    const vb = pit.filter(a => [[389, -67], [422, 137], [235, -1], [669, 907], [493, 1047]].some(([x, z]) => near(a, x, z, 4))); if (vb.length) try { buildVolleyball(scene, vb.map(a => a.p)); } catch (e) { console.warn('volleyball', e); }
     const pf = pit.filter(a => a.p.length <= 5 && (near(a, 707, 506, 6) || near(a, 729, 555, 6))); if (pf.length) try { buildPracticeFields(scene, pf.map(a => a.p)); } catch (e) { console.warn('practice fields', e); } }
   try { buildSASB(scene, map); } catch (e) { console.warn('sasb', e); }
   { const kp = map.buildings.find(b => b.lm === 'pergola'); if (kp) try { buildKouryPergola(scene, kp); } catch (e) { console.warn('pergola', e); } }

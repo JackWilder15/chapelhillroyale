@@ -307,7 +307,7 @@ export function buildHollow(b, bufs, indoor) {
         }
       }
       // window openings exactly where the wall texture paints its windows (one bay every 3.6 m, 23%-82% of the storey)
-      if (bufs.windows && !indoor) {
+      if (bufs.windows) { /* mapped-plan buildings (the Union) get real windows too */
         const sill = H * 0.234, head = H * 0.82;
         for (let k = Math.floor((uo - 3.6) / 3.6); k < (uo + Ls) / 3.6 + 1; k++) {
           const s0 = 3.6 * k + 1.07 - uo, s1 = 3.6 * k + 2.53 - uo;
@@ -566,6 +566,27 @@ function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
       for (let k = 0; k < 3; k++) for (const sd of [-1, 1]) B(u + 0.1, u + 2.9, sd < 0 ? v - 0.45 : v + 0.2, sd < 0 ? v - 0.2 : v + 0.45, 0.15 + k * 0.42, 0.45 + k * 0.42, pick(['#4b9cd3', '#13294b', '#ffffff', '#9aa3ad', '#f2c230'])); // folded shirts & hoodies
     }
     if (ok(u1 - 1.0, u1 - 0.2, v0 + 0.5, v0 + 3)) B(u1 - 1.0, u1 - 0.2, v0 + 0.5, v0 + 3, 0, 1.0, '#7a5236');
+    return;
+  }
+  if (use === 'dining') { // a dining hall: food stations round the walls, rows of long tables with chairs in the middle
+    const steel = '#b7bec5', top = '#8a9199', foods = ['#c9452f', '#e2b23a', '#6b9e3a', '#8a5a32', '#f0e6c8', '#d9773a'];
+    const station = (a0, a1, b0, b1, alongU) => { if (!ok(a0, a1, b0, b1, 0.1) || nearDoor(a0, a1, b0, b1, 1.2)) return false;
+      B(a0, a1, b0, b1, 0, 0.92, steel); B(a0 - 0.03, a1 + 0.03, b0 - 0.03, b1 + 0.03, 0.92, 0.97, top);
+      const n = Math.max(2, Math.floor((alongU ? a1 - a0 : b1 - b0) / 0.7));
+      for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, c = foods[(k + Math.floor(a0 * 3 + b0 * 7)) % foods.length];
+        if (alongU) { const x = a0 + (a1 - a0) * f; B(x - 0.28, x + 0.28, b0 + 0.12, b1 - 0.12, 0.97, 1.07, c); } else { const z = b0 + (b1 - b0) * f; B(a0 + 0.12, a1 - 0.12, z - 0.28, z + 0.28, 0.97, 1.07, c); } }
+      if (alongU) B(a0, a1, (b0 + b1) / 2 - 0.02, (b0 + b1) / 2 + 0.02, 1.3, 1.6, '#cfe8f2'); else B((a0 + a1) / 2 - 0.02, (a0 + a1) / 2 + 0.02, b0, b1, 1.3, 1.6, '#cfe8f2'); // sneeze guard
+      solid(a0, a1, b0, b1, 1.07); return true; };
+    // stations along the two end walls (u0 and u1), in 3.6 m runs with gaps to walk between
+    for (const [ua, ub] of [[u0 + 0.3, u0 + 1.3], [u1 - 1.3, u1 - 0.3]]) for (let v = v0 + 0.8; v + 3.6 < v1 - 0.6; v += 4.6) station(ua, ub, v, v + 3.6, false);
+    // drink and dessert machines along one long wall
+    for (let u = u0 + 3; u + 1.2 < u1 - 3; u += 5.5) if (ok(u, u + 1.2, v0 + 0.2, v0 + 1.0, 0.1) && !nearDoor(u, u + 1.2, v0, v0 + 1.2, 1.2)) { B(u, u + 1.2, v0 + 0.2, v0 + 1.0, 0, 2.0, '#2a3038'); B(u + 0.1, u + 1.1, v0 + 1.0, v0 + 1.02, 0.5, 1.8, pick(['#c9452f', '#2f6fb0', '#e2b23a'])); solid(u, u + 1.2, v0 + 0.2, v0 + 1.0, 2.0); }
+    // long tables (2.4 x 0.9) with three chairs a side, in rows across the middle
+    for (let u = u0 + 3.4; u + 2.4 < u1 - 3.0; u += 3.6) for (let v = v0 + 2.6; v + 0.9 < v1 - 1.4; v += 2.8) {
+      if (!ok(u - 0.6, u + 3.0, v - 0.7, v + 1.6, 0.2) || nearDoor(u - 0.6, u + 3.0, v - 0.7, v + 1.6, 1.4)) continue;
+      B(u, u + 2.4, v, v + 0.9, 0.72, 0.78, '#9c7a54'); for (const a of [u + 0.15, u + 2.15]) B(a, a + 0.1, v + 0.4, v + 0.5, 0, 0.72, '#4a4f55');
+      for (const a of [u + 0.4, u + 1.2, u + 2.0]) { chair(a, v - 0.35, 1, '#2f5d8a'); chair(a, v + 1.25, -1, '#2f5d8a'); }
+      if (Math.random() < 0.5) { B(u + 0.6, u + 0.95, v + 0.25, v + 0.6, 0.78, 0.82, '#e9e4d8'); B(u + 0.65, u + 0.9, v + 0.3, v + 0.55, 0.82, 0.86, pick(foods)); } } // a tray left on a table
     return;
   }
   if (use === 'lounge' || use === 'dining') { // couches and coffee tables / round tables with chairs, a counter

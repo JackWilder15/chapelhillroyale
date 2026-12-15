@@ -40,9 +40,10 @@ export function buildUnion(scene, b, pit) {
   for (let i = 0; i < bays; i++) { const s0 = i * bw + 0.3, s1 = (i + 1) * bw - 0.3, sm = (s0 + s1) / 2; if (Math.abs(sm - mid) < 3.6) continue;
     bx(s0 + 0.15, s1 - 0.15, Y1 + 0.6, Y2 - 0.2, 0.08, 0.12, gl);
     if (i % 2 === 0 && li < letters.length) { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); const green = li === letters.length - 1;
-      x.fillStyle = green ? '#3fae49' : li % 2 ? '#2a62b8' : '#5aa2dd'; x.fillRect(0, 0, 128, 256); x.fillStyle = '#fff'; x.font = '900 92px Georgia, serif'; x.textAlign = 'center'; x.fillText(letters[li], 64, 226);
-      x.font = '700 15px Georgia, serif'; for (const [k, t] of ['CAROLINA', 'UNION'].entries()) x.fillText(t, 64, 40 + k * 20);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(2.2, s1 - s0 - 0.3), Y2 - Y1 - 1.0), new THREE.MeshBasicMaterial({ map: t })); m.position.set(X(sm), (Y1 + Y2) / 2 + 0.2, 0.2); f.add(m); li++; } }
+      x.fillStyle = green ? '#3fae49' : li % 2 ? '#2a62b8' : '#5aa2dd'; x.fillRect(0, 0, 128, 256); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '700 15px Georgia, serif'; for (const [k, t] of ['CAROLINA', 'UNION'].entries()) x.fillText(t, 64, 40 + k * 20);
+      x.fillRect(20, 62, 88, 3); x.fillRect(20, 236, 88, 3); // no big letter: just the name and two white rules
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(2.2, s1 - s0 - 0.3), Y2 - Y1 - 1.0), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); m.position.set(X(sm), (Y1 + Y2) / 2 + 0.2, 1.0); f.add(m); /* hung out in front of the pilasters, clear of everything */
+      for (const yy of [Y2 - 0.35, Y1 + 0.75]) bx(sm - 0.05, sm + 0.05, yy - 0.04, yy + 0.04, 0.75, 1.0, 0x9aa0a6); li++; } }
   // entrance: glass bay above, a deep canopy with the name on its edge, two cable stays; the doorway stays open
   bx(mid - 3.4, mid + 3.4, Y1 + 0.5, Y2, 0.2, 1.6, gl); for (const s of [mid - 1.7, mid, mid + 1.7]) bx(s - 0.05, s + 0.05, Y1 + 0.5, Y2, 1.55, 1.68, 0xd9dcde); bx(mid - 3.4, mid + 3.4, (Y1 + Y2) / 2, (Y1 + Y2) / 2 + 0.08, 1.55, 1.68, 0xd9dcde);
   bx(mid - 4.2, mid + 4.2, 3.6, 4.2, 0, 4.2, WHITE); addPoly([toW(mid - 4.2, 0), toW(mid + 4.2, 0), toW(mid + 4.2, 4.2), toW(mid - 4.2, 4.2)], 4.2, { y0: 3.6 });

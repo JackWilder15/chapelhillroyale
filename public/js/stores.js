@@ -84,7 +84,7 @@ export function buildLenoir(scene, b, F) {
     win(1.5, 4.6, X, 3.0, 0.13, 3, 6); box(1.9, 0.18, 0.3, STONE, X, 0.62, 0.12); box(1.9, 0.3, 0.2, STONE, X, 5.45, 0.1); }
   box(L + 0.3, 0.7, 0.3, STONE, 0, H - 1.25, 0.1);
   for (let x = -L / 2 + 1.5; x < L / 2 - 1; x += 3.4) if (Math.abs(x) > PW / 2 + 0.6) box(1.2, 0.45, 0.06, 0xd8cfbb, x, H - 1.25, 0.27);
-  box(L + 0.5, 0.35, 0.55, STONE, 0, H - 0.75, 0.15); box(L + 0.2, 0.9, 0.3, BRICK, 0, H - 0.1, 0.05); box(L + 0.4, 0.14, 0.42, STONE, 0, H + 0.4, 0.05);
+  box(L + 0.5, 0.35, 0.55, STONE, 0, H - 0.75, 0.15); box(L + 0.2, 0.9, 0.3, BRICK, 0, H - 0.1, 0.25); /* pushed proud of the roof trim so the two faces don't fight (the brown/white flashing) */ box(L + 0.4, 0.14, 0.42, STONE, 0, H + 0.4, 0.05);
   // centre bay, projecting 1.3 m: brick lower storey with stone-based piers and big windows, white doors and the name plate
   const D = 1.3, mid = 4.1;
   // the bay is cut through where the real doorway is, so the way in is open and you can see straight inside
@@ -97,7 +97,7 @@ export function buildLenoir(scene, b, F) {
   for (const x of [-PW / 2 + 0.5, -PW / 6, PW / 6, PW / 2 - 0.5]) if (!hasDoor || Math.abs(x - DX) > OW + 0.5) { box(0.95, 0.9, D + 0.15, STONE, x, 0.45, D / 2 + 0.12); box(0.85, 0.25, D + 0.12, STONE, x, mid - 0.15, D / 2 + 0.12); }
   for (const x of [-PW / 3, PW / 3]) win(PW / 3 - 1.3, 2.4, x, 2.25, D + 0.12, 3, 4);
   if (hasDoor) { for (const sd of [-1, 1]) box(0.14, OH, 0.2, WHITE, DX + sd * (OW - 0.07), OH / 2, D + 0.12); box(2 * OW, 0.16, 0.2, WHITE, DX, OH, D + 0.12); } // open doorway, white frame
-  else for (const x of [-0.6, 0.6]) { box(1.05, 2.6, 0.08, WHITE, x, 1.35, D + 0.12); win(0.5, 0.6, x, 2.05, D + 0.17, 1, 1); }
+  else win(2.2, 2.1, 0, 1.75, D + 0.12, 3, 3); // no doorway in the bay: a window where the doors were
   box(2.9, 0.42, 0.12, 0xe9e4d6, 0, 3.05, D + 0.14);
   { const c = document.createElement('canvas'); c.width = 512; c.height = 72; const x = c.getContext('2d'); x.fillStyle = '#e9e4d6'; x.fillRect(0, 0, 512, 72); x.fillStyle = '#4b4b48'; x.font = 'bold 40px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LENOIR  HALL', 256, 38, 480);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.38), new THREE.MeshBasicMaterial({ map: t })); m.position.set(0, 3.05, D + 0.21); g.add(m); }
