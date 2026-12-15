@@ -15,6 +15,7 @@ import { buildCarmichael } from './carmichael.js';
 import { buildROTC } from './rotc.js';
 import { buildChase, buildRamsHead, buildRamsCourtyard } from './ramshead.js';
 import { buildSASB, buildKouryPergola, buildManningRidge } from './southcampus.js';
+import { buildBoshamer, buildKarenShelton, buildPracticeFields } from './fields2.js';
 import { buildDorrance, buildHooker } from './fields.js';
 import { buildOldEast } from './oldeast.js';
 import { buildMemorial } from './memorial.js';
@@ -543,6 +544,7 @@ function buildBuildings(map, scene) {
     if (b.lm === 'battle' || b.lm === 'parkpl') continue; // custom-built in studycenter.js / parkplace.js
     if (b.t === 'grandstand' && (b.n === 'Grandstands & Pressbox' || b.p.some(q => q[0] > 540 && q[0] < 655 && q[1] > 395 && q[1] < 440))) continue; // Dorrance's stands are built in fields.js
     if (b.n === 'Cobb Parking Deck') continue; // built open, level by level, in cobb.js
+    if (b.n === 'Boshamer Stadium' || (b.t === 'stadium' && b.p.some(q => Math.hypot(q[0] - 760, q[1] - 684) < 30)) || (b.t === 'grandstand' && b.p.some(q => Math.hypot(q[0] - 615, q[1] - 735) < 35))) continue; // built in fields2.js
     if (b.lm === 'pergola') continue; // built as a brick-and-timber pergola in southcampus.js
     if (b.t === 'roof') { /* a porch roof / canopy: a thin slab on corner posts, open underneath (not a solid block) */
       const sh = new THREE.Shape(b.p.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -1500,6 +1502,10 @@ export function buildWorld(map, scene, hi) {
   { const cb = map.buildings.find(b => b.n === 'Chase Dining Hall'); if (cb) try { buildChase(scene, cb); } catch (e) { console.warn('chase', e); } }
   { const rb = map.buildings.find(b => b.n === "Ram's Head Recreation Center"); if (rb) try { buildRamsHead(scene, rb); } catch (e) { console.warn('rams head', e); } }
   try { buildRamsCourtyard(scene, map); } catch (e) { console.warn('rams courtyard', e); }
+  { const cen = a => [a.p.reduce((s, q) => s + q[0], 0) / a.p.length, a.p.reduce((s, q) => s + q[1], 0) / a.p.length], pit = map.areas.filter(a => a.k === 'pitch'), near = (a, x, z, r) => { const [cx, cz] = cen(a); return Math.hypot(cx - x, cz - z) < r; };
+    const bb = pit.find(a => near(a, 697, 702, 6)); if (bb) try { buildBoshamer(scene, bb.p); } catch (e) { console.warn('boshamer', e); }
+    const ks = pit.filter(a => near(a, 603, 755, 14)); if (ks.length) try { buildKarenShelton(scene, ks.map(a => a.p)); } catch (e) { console.warn('karen shelton', e); }
+    const pf = pit.filter(a => a.p.length <= 5 && (near(a, 707, 506, 6) || near(a, 729, 555, 6))); if (pf.length) try { buildPracticeFields(scene, pf.map(a => a.p)); } catch (e) { console.warn('practice fields', e); } }
   try { buildSASB(scene, map); } catch (e) { console.warn('sasb', e); }
   { const kp = map.buildings.find(b => b.lm === 'pergola'); if (kp) try { buildKouryPergola(scene, kp); } catch (e) { console.warn('pergola', e); } }
   try { buildManningRidge(scene, map); } catch (e) { console.warn('manning ridge', e); }
