@@ -95,7 +95,4 @@ export function buildDeck(scene, b) {
   W.deckCars = cars;
   // tree-free and loot-friendly: keep trees off it
   for (let x = x0; x <= x1; x += 18) (W.clearZones ||= []).push({ x, z: (z0 + z1) / 2, r: (z1 - z0) / 2 + 4 });
-  // a big sign at the entrance
-  { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#1f3b63'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#fff'; x.font = '900 56px Nunito, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('COBB DECK', 256, 66);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshBasicMaterial({ map: t })); s.position.set((x0 + x1) / 2, LV + 0.6, z0 - 0.02); s.rotation.y = Math.PI; g.add(s); }
 }

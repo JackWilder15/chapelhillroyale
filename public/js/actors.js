@@ -868,23 +868,41 @@ function dropAll(a) {
   list.forEach((it, i) => scatter(a, it, i, list.length));
   a.slots = [{ id: 'pickaxe', r: 0 }, null, null, null, null, null];
 }
+// chests: crisp toon boxes with painted planks, gold banding and corner caps, a dark outline shell like the characters,
+// and a soft glow on the ground under them (no see-through sphere round the chest, which flickered and blurred it)
+const chestTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#9a5f2c'; x.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 4; i++) { const y = i * 32; x.fillStyle = ['#a8682f', '#93592a', '#a06330', '#8c5527'][i]; x.fillRect(0, y + 2, 256, 28);
+    x.fillStyle = 'rgba(255,220,170,.18)'; x.fillRect(0, y + 3, 256, 3); x.fillStyle = 'rgba(40,20,5,.55)'; x.fillRect(0, y + 29, 256, 3);
+    for (let k = 0; k < 6; k++) { x.strokeStyle = 'rgba(70,35,10,.35)'; x.lineWidth = 1.5; x.beginPath(); const gx = (k * 47 + i * 29) % 256; x.moveTo(gx, y + 9); x.bezierCurveTo(gx + 20, y + 6, gx + 30, y + 18, gx + 55, y + 15); x.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
+const chestMats = { wood: new THREE.MeshStandardMaterial({ map: chestTex, roughness: 0.8 }), gold: new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.35, metalness: 0.55 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x3a2412, roughness: 0.9 }),
+  glow: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(255,224,130,.9)'); gr.addColorStop(.45, 'rgba(255,205,90,.35)'); gr.addColorStop(1, 'rgba(255,200,80,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 }); })(),
+  spark: new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }) };
 function chestMesh() {
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 0.7), toon(0x8d5a2b)); base.position.y = 0.3; g.add(base);
-  const lid = new THREE.Group(); lid.position.set(0, 0.6, 0.35); g.add(lid);
-  const lm = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.28, 0.72), toon(0x9c6633)); lm.position.set(0, 0.14, -0.36); lid.add(lm);
-  for (const x of [-0.45, 0.45]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.92, 0.74), toon(0xf2c94c)); t.position.set(x, 0.45, 0); g.add(t); }
-  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.05), toon(0xf2c94c)); lock.position.set(0, 0.55, -0.38); g.add(lock);
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe082, transparent: true, opacity: 0.18, depthWrite: false })); glow.position.y = 0.5; g.add(glow);
-  g.userData = { lid, glow }; g.traverse(m => { if (m.isMesh && m !== glow) m.castShadow = true; });
+  const g = new THREE.Group(), box = (w, h, d, m, x, y, z, parent = g, line = true) => { const me = new THREE.Mesh(cgeo(`cb${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)), m); me.position.set(x, y, z); me.castShadow = true; parent.add(me);
+    if (line) { const o = new THREE.Mesh(me.geometry, OUTLINE); o.scale.set(1 + 0.05 / w, 1 + 0.05 / h, 1 + 0.05 / d); me.add(o); } return me; };
+  box(1.1, 0.58, 0.7, chestMats.wood, 0, 0.29, 0);
+  box(1.0, 0.04, 0.6, chestMats.dark, 0, 0.585, 0, g, false); // the dark inside, seen when the lid lifts
+  const lid = new THREE.Group(); lid.position.set(0, 0.58, 0.35); g.add(lid);
+  box(1.12, 0.26, 0.72, chestMats.wood, 0, 0.13, -0.36, lid);
+  for (const x of [-0.42, 0.42]) { box(0.1, 0.6, 0.74, chestMats.gold, x, 0.29, 0, g, false); box(0.1, 0.28, 0.76, chestMats.gold, x, 0.13, -0.36, lid, false); } // gold bands, body and lid
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.14, 0.14, 0.14, chestMats.gold, sx * 0.52, 0.07, sz * 0.32, g, false); // corner caps
+  box(0.18, 0.22, 0.06, chestMats.gold, 0, -0.02, -0.73, lid, false); // the latch hangs from the lid
+  const glow = new THREE.Mesh(cgeo('chestGlow', () => new THREE.PlaneGeometry(2.4, 2.4).rotateX(-Math.PI / 2)), chestMats.glow); glow.position.y = 0.03; glow.renderOrder = 2; g.add(glow);
+  const sparks = []; for (let i = 0; i < 5; i++) { const sp = new THREE.Mesh(cgeo('chestSpark', () => new THREE.OctahedronGeometry(0.045)), chestMats.spark); sp.userData.ph = i * 1.3; g.add(sp); sparks.push(sp); }
+  g.userData = { lid, glow, sparks };
   return g;
 }
 export function openChest(c, by) {
-  if (c.open) return; c.open = true; c.mesh.userData.glow.visible = false;
+  if (c.open) return; c.open = true; c.openT = 0;
   const it = [randomWeapon(1), ...(Math.random() < 0.4 ? [randomUse()] : []), { kind: 'wood', n: 30 }]; // a heal/shield only sometimes
   if (by) for (const s of by.slots) if (s && WEAPONS[s.id] && !WEAPONS[s.id].melee) by.ammo[s.id] = (by.ammo[s.id] || 0) + 30; // ammo goes straight into your guns
-  const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-  it.forEach((q, i) => dropItem(q, c.pos.x + fx * 1.3 + (i - 1.5) * 0.9 * fz, c.pos.y, c.pos.z + fz * 1.3 - (i - 1.5) * 0.9 * fx));
+  const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), n = it.length;
+  it.forEach((q, i) => { const off = (i - (n - 1) / 2) * 1.0, e = dropItem(q, c.pos.x + fx * 1.5 + off * fz, c.pos.y, c.pos.z + fz * 1.5 - off * fx);
+    e.fly = { fx: c.pos.x, fy: c.pos.y + 0.55, fz: c.pos.z, tx: e.pos.x, ty: e.pos.y, tz: e.pos.z, t: -0.12 - i * 0.09 }; e.pos.set(c.pos.x, c.pos.y + 0.55, c.pos.z); e.mesh.scale.setScalar(0.01); }); // they burst out of the chest one after another
   sfx('chest', 0.5, c.pos);
 }
 export function spawnLoot(map) {
@@ -981,17 +999,26 @@ export function takeItem(a, e) {
   removeItem(e); return true;
 }
 export function updateLoot(dt) {
-  for (let i = loot.chests.length - 1; i >= 0; i--) { const c = loot.chests[i]; if (c.open && c.openT > 1.6) { lootGroup.remove(c.mesh); loot.chests.splice(i, 1); } }
-  for (const e of loot.items) { e.spin += dt; e.mesh.children[0].rotation.y = e.spin; e.mesh.children[0].position.y = 0.5 + Math.sin(e.spin * 2) * 0.08;
+  for (let i = loot.chests.length - 1; i >= 0; i--) { const c = loot.chests[i]; if (c.open && c.openT > 6.5) { lootGroup.remove(c.mesh); loot.chests.splice(i, 1); } }
+  for (const e of loot.items) { if (e.fly) { const f = e.fly; f.t += dt; const k = Math.max(0, Math.min(1, f.t / 0.55)), ke = 1 - (1 - k) ** 3; // arc out, land with a little squash
+      e.pos.set(f.fx + (f.tx - f.fx) * ke, f.fy + (f.ty - f.fy) * ke + Math.sin(k * Math.PI) * 1.3, f.fz + (f.tz - f.fz) * ke);
+      const sc = f.t < 0 ? 0.01 : k < 1 ? 0.35 + 0.65 * Math.min(1, k * 1.6) : Math.max(1, 1.18 - (f.t - 0.55) * 1.2); e.mesh.scale.setScalar(sc); if (f.t > 0.75) { e.mesh.scale.setScalar(1); e.fly = null; } }
+    e.spin += dt; e.mesh.children[0].rotation.y = e.spin; e.mesh.children[0].position.y = 0.5 + Math.sin(e.spin * 2) * 0.08;
     const pu = e.mesh.userData.pulse; if (pu) { const k = 0.75 + Math.sin(G.time * 5) * 0.25; pu[0].material.opacity = 0.45 + k * 0.25; pu[1].scale.setScalar(0.85 + k * 0.4); } }
   for (const c of loot.chests) {
-    if (c.open) { const l = c.mesh.userData.lid; l.rotation.x = Math.max(l.rotation.x - dt * 6, -1.9);
-      c.openT = (c.openT || 0) + dt; if (c.openT > 1.2) c.mesh.scale.setScalar(Math.max(0.01, 1 - (c.openT - 1.2) * 2.5)); } // opened chests shrink away
-    else c.mesh.userData.glow.scale.setScalar(1 + Math.sin(G.time * 4) * 0.08);
+    const ud = c.mesh.userData;
+    if (c.open) { c.openT += dt; const k = Math.min(1, c.openT / 0.4), back = 1 + 0.12 * Math.sin(Math.min(1, c.openT / 0.6) * Math.PI); // lid swings up with a little overshoot, then settles
+      ud.lid.rotation.x = 1.75 * (1 - (1 - k) ** 3) * (c.openT < 0.6 ? back : 1);
+      ud.glow.material = ud.glow.material; const gl = Math.max(0, 1 - c.openT / 0.9); ud.glow.scale.setScalar(1 + (1 - gl) * 0.8); ud.glow.visible = gl > 0.01; if (ud.glow.visible) { if (!ud.glowOwn) { ud.glow.material = ud.glow.material.clone(); ud.glowOwn = true; } ud.glow.material.opacity = gl; }
+      ud.sparks.forEach((sp, i) => { const q = c.openT * 2.2 + i * 0.15; sp.visible = q < 1.6; sp.position.set(Math.sin(i * 2.4) * 0.3 * q, 0.6 + q * 1.1, Math.cos(i * 2.4) * 0.3 * q); sp.scale.setScalar(Math.max(0.01, 1.6 - q)); });
+      if (c.openT > 6) c.mesh.scale.setScalar(Math.max(0.01, 1 - (c.openT - 6) * 2)); } // opened chests stay open a while, then shrink away
+    else { const p = 1 + Math.sin(G.time * 3 + c.pos.x) * 0.06; ud.glow.scale.setScalar(p);
+      ud.sparks.forEach(sp => { const q = (G.time * 0.6 + sp.userData.ph) % 1.6; sp.position.set(Math.sin(sp.userData.ph * 3) * 0.45, 0.65 + q * 0.7, Math.cos(sp.userData.ph * 3) * 0.3); sp.scale.setScalar(Math.max(0.01, Math.sin(q / 1.6 * Math.PI))); sp.rotation.y = G.time * 2; }); }
   }
   // only draw loot near the camera
   const cp = G.camera.position;
   for (const e of loot.items) e.mesh.visible = Math.abs(e.pos.x - cp.x) < 140 && Math.abs(e.pos.z - cp.z) < 140;
+  for (const c of loot.chests) c.mesh.visible = Math.abs(c.pos.x - cp.x) < 150 && Math.abs(c.pos.z - cp.z) < 150;
 }
 
 // ---------------- grenades ----------------

@@ -931,7 +931,6 @@ function frame(now) {
     sun.target.position.set(cx, cy, cz); sun.position.set(cx + SUNZ.x * 170, cy + SUNZ.y * 170, cz + SUNZ.z * 170); }
   // furniture tiles: only the ones near the camera are drawn (from far off you can't see inside through the windows anyway)
   if ((G.frameN = (G.frameN || 0) + 1) % 6 === 0) { const cp = camera.position;
-    for (const c of lootGroup.children) { const v = (c.position.x - cp.x) ** 2 + (c.position.z - cp.z) ** 2 < 150 * 150; if (c.visible !== v) c.visible = v; } // chests and floor loot: drawn within 150 m
     for (const c of (W.furnChunks || [])) { const s = c.geometry.boundingSphere, v = (s.center.x - cp.x) ** 2 + (s.center.z - cp.z) ** 2 < (110 + s.radius) ** 2; if (c.visible !== v) c.visible = v; } }
   renderer.render(scene, camera);
 }
