@@ -8,6 +8,7 @@ import { canesMural, cornerFront } from './shops.js';
 import { buildSundial } from './sundial.js';
 import { buildTennis, buildDeck } from './cobb.js';
 import { buildKenan } from './kenan.js';
+import { buildLabs } from './labs.js';
 import { buildUnion, buildUnionSouth, buildPaulGreen } from './union_pg.js';
 import { buildSRC } from './src.js';
 import { buildCemetery } from './cemetery.js';
@@ -1627,6 +1628,7 @@ export function buildWorld(map, scene, hi) {
   { const kp = map.buildings.find(b => b.lm === 'pergola'); if (kp) try { buildKouryPergola(scene, kp); } catch (e) { console.warn('pergola', e); } }
   try { buildManningRidge(scene, map); } catch (e) { console.warn('manning ridge', e); }
   try { buildCemetery(scene, map); } catch (e) { console.warn('cemetery', e); }
+  try { buildLabs(scene, map); } catch (e) { console.warn('labs', e); }
   try { W.windowsMade = realizeFakeWindows(scene, scene.children.slice(lmStart)); } catch (e) { console.warn('windows', e); }
   finishRealPanes(scene);
   try { W.mergedSaved = mergeStatic(scene, scene.children.slice(lmStart)); } catch (e) { console.warn('merge', e); }
