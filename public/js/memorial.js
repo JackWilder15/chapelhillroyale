@@ -3,7 +3,7 @@
 // columns, three dark double doors, a wide flight of steps with black rails, and a brown standing-seam hip roof.
 // Inside: the auditorium — a stage with a blue curtain inside a cream proscenium, three blocks of blue seats, a balcony
 // over the entrance reached by stairs along both side walls, gold chandeliers and rows of ceiling lights.
-import { THREE, toon } from './core.js';
+import { THREE, toon, nameText } from './core.js';
 import { addPoly, addStair, addSeg, attachToRoof } from './world.js';
 
 const LIME = 0xdcd6c9, LIME_D = 0xc9c2b3, ROOF = 0x6a4a3a, DOOR = 0x2a1f1b, IRON = 0x1c1d20, SEAT = 0x2b49a6, SEAT_D = 0x223b87;
@@ -52,7 +52,7 @@ export function buildMemorial(scene, b) {
   // three dark double doors with glass transoms in the brick wall behind the columns, MEMORIAL HALL over the middle one
   for (const u of [-4.9, -0.4, 4.1]) { box(u - 1.05, u + 1.05, DECK, DECK + 3.3, FW - 0.08, FW - 0.02, LIME); if (Math.abs(u + 0.4) > 0.5) box(u - 0.9, u + 0.9, DECK, DECK + 2.5, FW - 0.1, FW - 0.06, DOOR); /* the middle doorway is the way in: left open */
     box(u - 0.9, u + 0.9, DECK + 2.6, DECK + 3.15, FW - 0.1, FW - 0.06, 0x1f2a33); box(u - 1.25, u + 1.25, DECK + 3.3, DECK + 3.55, FW - 0.3, FW, LIME_D); }
-  { const c = document.createElement('canvas'); c.width = 512; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#dcd6c9'; x.fillRect(0, 0, 512, 64); x.fillStyle = '#5e574b'; x.font = '600 38px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('M E M O R I A L   H A L L', 256, 34);
+  { const c = document.createElement('canvas'); c.width = 512; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#dcd6c9'; x.fillRect(0, 0, 512, 64); nameText(x, 'Memorial Hall', 512, 64);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.3), new THREE.MeshBasicMaterial({ map: t })); m.position.set(-0.4, DECK + 3.35, FW - 0.32); m.rotation.y = Math.PI; g.add(m); }
   // brown standing-seam hip roof over the hall
   { const a0 = -15.8, a1 = 15.4, b0 = -15.6, b1 = 33, rh = 4.0, ins = (a1 - a0) / 2;

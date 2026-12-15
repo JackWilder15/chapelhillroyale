@@ -2,7 +2,7 @@
 // brick parapet with stone caps runs round the whole roofline; a grey stone base; and on the Cameron Avenue front a
 // projecting limestone entrance bay — Tudor-arched doorway, a big mullioned bay window above it, a stepped stone gable
 // with a finial rising over the battlements — reached by curved steps.
-import { THREE, toon } from './core.js';
+import { THREE, toon, nameText } from './core.js';
 import { addPoly, pointInPoly } from './world.js';
 
 const BRICK = 0x8e3b2f, LIME = 0xd8d1c2, LIME_D = 0xc4bcab, BASE = 0x8d8c88, GLASS = 0x23303a, DOOR = 0x2a1d18;
@@ -54,7 +54,7 @@ export function buildPhillips(scene, b) {
     const sur = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.55, bevelEnabled: false }), toon(LIME)); sur.position.set(0, 0, -0.05); sur.castShadow = true; f.add(sur);
     bx(4.4, 0.22, 0.65, 0, 4.2, 0.3, LIME_D);
     for (const sd of [-1, 1]) bx(0.6, 0.6, 0.06, sd * 1.75, 3.75, 0.51, LIME_D); // carved spandrels
-    const nm = document.createElement('canvas'); nm.width = 512; nm.height = 64; const x = nm.getContext('2d'); x.fillStyle = '#d8d1c2'; x.fillRect(0, 0, 512, 64); x.fillStyle = '#6b6457'; x.font = '600 34px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('P H I L L I P S   H A L L', 256, 34);
+    const nm = document.createElement('canvas'); nm.width = 512; nm.height = 64; const x = nm.getContext('2d'); x.fillStyle = '#d8d1c2'; x.fillRect(0, 0, 512, 64); nameText(x, 'Phillips Hall', 512, 64);
     const t = new THREE.CanvasTexture(nm); t.colorSpace = THREE.SRGBColorSpace; const p = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.35), new THREE.MeshBasicMaterial({ map: t })); p.position.set(0, 4.55, 0.46); f.add(p);
     for (const sd of [-1, 1]) bx(0.5, HH - 0.6, 0.06, sd * (W2 - 0.25), (HH - 0.6) / 2, 0.02, DOOR); } // door leaves folded back
   // mullioned bay window over the door, projecting a little, on a carved stone sill

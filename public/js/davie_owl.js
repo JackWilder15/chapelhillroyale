@@ -3,7 +3,7 @@
 // windows, a deep concrete floor band and roof fascia, and a dark brick ground floor.
 // Henry Owl: buff brick Victorian — a steep slate roof with gables at both ends, a bracketed cornice, a carved stone
 // frieze band, and a deep stone-arched entrance with its name over it on the street front.
-import { THREE, toon } from './core.js';
+import { THREE, toon, nameText } from './core.js';
 import { pointInPoly, attachToRoof } from './world.js';
 
 const CONC = 0xd9d2c3, CONC_D = 0xc4bcab, TANB = 0xb59a74, DARKB = 0x6e5a48;
@@ -70,7 +70,7 @@ export function buildHenryOwl(scene, b) {
     for (const [r, d, c] of [[2.4, 0.7, STONE], [2.0, 0.85, 0xb1a897], [1.65, 1.0, STONE]]) { const s = new THREE.Shape(); s.moveTo(-r, 0); s.lineTo(r, 0); s.lineTo(r, 2.6); s.absarc(0, 2.6, r, 0, Math.PI, false); s.lineTo(-r, 0);
       const h = new THREE.Path(); h.moveTo(-1.3, 0.01); h.lineTo(1.3, 0.01); h.lineTo(1.3, 2.6); h.absarc(0, 2.6, 1.3, 0, Math.PI, false); h.lineTo(-1.3, 0.01); s.holes.push(h);
       const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }), toon(c)); m.position.set(0, 0, v + 0.18 - d); m.castShadow = true; g.add(m); }
-    const nm = document.createElement('canvas'); nm.width = 512; nm.height = 64; const x = nm.getContext('2d'); x.fillStyle = '#d3cbbb'; x.fillRect(0, 0, 512, 64); x.fillStyle = '#7a7262'; x.font = '600 30px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('H E N R Y   O W L   B U I L D I N G', 256, 34);
+    const nm = document.createElement('canvas'); nm.width = 512; nm.height = 64; const x = nm.getContext('2d'); x.fillStyle = '#d3cbbb'; x.fillRect(0, 0, 512, 64); nameText(x, 'Henry Owl Building', 512, 64);
     const t = new THREE.CanvasTexture(nm); t.colorSpace = THREE.SRGBColorSpace; const p = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.6), new THREE.MeshBasicMaterial({ map: t })); p.position.set(0, 5.6, v - 0.06); p.rotation.y = Math.PI; g.add(p);
     box(-2.6, 2.6, 5.25, 5.95, v - 0.05, v + 0.05, 0xd3cbbb); }
 }

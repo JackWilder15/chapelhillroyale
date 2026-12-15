@@ -1,7 +1,7 @@
 // Morehead Planetarium's landmark pieces, added onto the mapped brick building: the big low copper dome with its ring
 // of windows over the star theatre, the smaller tall copper dome on the east pavilion, the stone name band over the
 // recessed centre of the north front, and the white colonnade along the ground floor below it.
-import { THREE } from './core.js';
+import { THREE, nameText } from './core.js';
 import { addPoly, addCircle, attachToRoof } from './world.js';
 
 export function buildMorehead(scene, b) {
@@ -37,8 +37,7 @@ export function buildMorehead(scene, b) {
   // name band: a long stone panel on the recessed centre of the north front, engraved MOREHEAD PLANETARIUM
   { const c = document.createElement('canvas'); c.width = 2048; c.height = 160; const x = c.getContext('2d');
     x.fillStyle = '#ece5d4'; x.fillRect(0, 0, 2048, 160); x.strokeStyle = '#cfc6b2'; x.lineWidth = 8; x.strokeRect(10, 10, 2028, 140);
-    x.font = '600 92px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.letterSpacing = '14px';
-    x.fillStyle = '#9c927e'; x.fillText('MOREHEAD PLANETARIUM', 1026, 86); x.fillStyle = '#6e6656'; x.fillText('MOREHEAD PLANETARIUM', 1024, 83);
+    nameText(x, 'Morehead Planetarium', 2048, 160);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     put(new THREE.BoxGeometry(14.4, 1.3, 0.25), stone, -5.3, H - 4.3, -11.15);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.1), new THREE.MeshBasicMaterial({ map: t })); p.position.set(-5.3, H - 4.3, -11.29); p.rotation.y = Math.PI; g.add(p); }

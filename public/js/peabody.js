@@ -2,7 +2,7 @@
 // columns on a curved two-step platform, a curved entablature and a domed-flat cornice cap — limestone pediments
 // with round windows crowning the two end wings, and a limestone water table along the front.
 import { THREE, toon } from './core.js';
-import { addPoly } from './world.js';
+import { addPoly, addStair, attachToRoof } from './world.js';
 
 const LIME = 0xe2dccd, LIME_D = 0xcfc7b4, BRICK = 0x9a4634, GLASS = 0x26323c;
 
@@ -41,7 +41,17 @@ export function buildPeabody(scene, b) {
     const gl = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), toon(GLASS)); gl.position.set((u0 + u1) / 2, H + 1.0, v - 0.06); gl.rotation.y = Math.PI; g.add(gl);
     // a hip of roof behind each pediment so it isn't a flat cut-out from the side
     const back = new THREE.Shape(); back.moveTo(-w / 2, 0); back.lineTo(w / 2, 0); back.lineTo(0, ph); back.lineTo(-w / 2, 0);
-    const rb = new THREE.Mesh(new THREE.ExtrudeGeometry(back, { depth: 6, bevelEnabled: false }), toon(0x5b5550)); rb.position.set((u0 + u1) / 2, H - 0.02, v + 0.35); g.add(rb);
+    // the wing's real top: a brick-gabled roof running from the pediment right to the back of the wing (the building's walls stop at H)
+    let vb = v + 6; for (const q of b.p) { const lu = (q[0] - cx) * UX + (q[1] - cz) * UZ, lv = (q[0] - cx) * VX + (q[1] - cz) * VZ; if (lu > u0 - 1 && lu < u1 + 1) vb = Math.max(vb, lv); }
+    const depth = vb - v - 0.35;
+    const rb = new THREE.Mesh(new THREE.ExtrudeGeometry(back, { depth, bevelEnabled: false }), toon(BRICK)); rb.position.set((u0 + u1) / 2, H - 0.02, v + 0.35); rb.castShadow = true; g.add(rb);
+    const slopeL = Math.hypot(w / 2 + 0.4, ph + 0.15);
+    for (const sd of [-1, 1]) { const sl = box(-slopeL / 2, slopeL / 2, -0.09, 0.09, v + 0.3, vb + 0.35, 0x575c63); sl.position.x = (u0 + u1) / 2 + sd * (w / 4 + 0.1); sl.position.y = H + ph / 2 + 0.05; sl.rotation.z = -sd * Math.atan2(ph, w / 2);
+      attachToRoof(b, [sl]); 
+      const e0 = sd < 0 ? u0 - 0.2 : u1 + 0.2, [ox, oz] = Wp(e0, v + 0.3), [ax, az] = Wp(e0 - sd, v + 0.3), [bx2, bz2] = Wp(e0, vb + 0.35);
+      const st = addStair({ ox, oz, ux: ax - ox, uz: az - oz, vx: (bx2 - ox) / (vb + 0.05 - v), vz: (bz2 - oz) / (vb + 0.05 - v), len: w / 2 + 0.2, wid: vb + 0.05 - v, y0: H, y1: H + ph });
+      attachToRoof(b, [], [st]); }
+    attachToRoof(b, [rb, t]);
   }
   // ---- limestone water table and stone base along the front ----
   for (const [u0, u1, v] of [[-30.4, -19.6, -16.5], [-19.6, DU - 2.3, -15.7], [DU + 2.3, 9.8, -15.7], [9.8, 20.8, -16.8]]) { box(u0, u1, 0, 1.0, v - 0.28, v - 0.05, LIME_D); box(u0 - 0.05, u1 + 0.05, 1.0, 1.15, v - 0.36, v - 0.05, LIME); }

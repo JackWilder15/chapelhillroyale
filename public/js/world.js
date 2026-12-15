@@ -1,5 +1,5 @@
 // Map: ground, buildings, landmarks, trees, collision and ray tests
-import { THREE, G, toon, textTexture, CAROLINA, NAVY, rand, pick, sfx } from './core.js';
+import { nameText, THREE, G, toon, textTexture, CAROLINA, NAVY, rand, pick, sfx } from './core.js';
 import { GeoBuf, ChunkBuf, buildHollow, indoorPlan } from './interiors.js';
 import { buildSuttons } from './suttons.js';
 import { buildPostOffice } from './postoffice.js';
@@ -472,11 +472,7 @@ function pickSuttons(map) {
 function engraved(text) {
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 768; c.height = 140;
   x.fillStyle = '#e9e1d0'; x.fillRect(0, 0, c.width, c.height);
-  let fs = 92; x.font = `600 ${fs}px Georgia, "Times New Roman", serif`;
-  while (x.measureText(text).width > c.width * 0.9 && fs > 30) { fs -= 4; x.font = `600 ${fs}px Georgia, "Times New Roman", serif`; }
-  x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillStyle = '#ffffff'; x.fillText(text, c.width / 2 + 2, c.height / 2 + 4);
-  x.fillStyle = '#4a443b'; x.fillText(text, c.width / 2, c.height / 2 + 1);
+  nameText(x, text, c.width, c.height);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 // semicircular sunburst window: radiating muntins and a small inner arc
@@ -491,13 +487,11 @@ function fanlightTex() {
 }
 function plaque(name) {
   const txt = name.toUpperCase(), c = document.createElement('canvas'), x = c.getContext('2d');
-  x.font = '600 64px Georgia, serif'; const tw = Math.max(x.measureText(txt).width, 320);
+  x.font = '700 64px Georgia, serif'; x.letterSpacing = '20px'; const tw = Math.max(x.measureText(txt).width, 320); x.letterSpacing = '0px';
   c.width = Math.min(2048, Math.ceil(tw + 90)); c.height = 100;
   x.fillStyle = '#e9e2d2'; x.fillRect(0, 0, c.width, c.height);
   x.strokeStyle = '#b9ae96'; x.lineWidth = 6; x.strokeRect(6, 6, c.width - 12, c.height - 12);
-  x.font = '600 64px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  const sc = Math.min(1, (c.width - 60) / tw); x.save(); x.translate(c.width / 2, 54); x.scale(sc, 1);
-  x.fillStyle = '#ffffff'; x.fillText(txt, 1, 2); x.fillStyle = '#3a3530'; x.fillText(txt, 0, 0); x.restore();
+  nameText(x, txt, c.width, c.height);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return { tex: t, aspect: c.width / c.height };
 }

@@ -612,7 +612,7 @@ export function animate(a, dt) {
   const holding = a.item && a.item.id !== 'pickaxe' && WEAPONS[a.item.id];
   a.swing = Math.max(0, a.swing - dt * 4);
   const aw = sw * (0.85 + run * 0.35); // arms swing opposite their legs
-  ud.armR.rotation.x = holding ? 1.45 + a.pitch * 0.8 + Math.cos(2 * ph) * 0.03 * gt : aw + (a.item?.id === 'pickaxe' ? 0.6 + Math.sin(a.swing * Math.PI) * 1.6 : 0);
+  ud.armR.rotation.x = holding ? 1.45 + a.pitch * 0.8 + Math.cos(2 * ph) * 0.03 * gt : a.item?.id === 'pickaxe' ? Math.max(0.4, 0.6 + aw * 0.3) + Math.sin(a.swing * Math.PI) * 1.6 : aw; /* the pickaxe arm barely swings, and never back far enough to put the head through your own */
   ud.armL.rotation.x = riding ? 1.1 : holding ? 1.3 + a.pitch * 0.8 + Math.cos(2 * ph) * 0.03 * gt : -aw;
   if (!holding && !riding) { ud.armL.rotation.z = -0.07 - 0.08 * gt - 0.03 * Math.sin(G.time * 2.2) * (1 - gt); ud.armR.rotation.z = 0.07 + 0.08 * gt + 0.03 * Math.sin(G.time * 2.2) * (1 - gt); } // relaxed, a little out from the body
   if (riding) ud.armR.rotation.x = 1.1; // both hands on the handlebar

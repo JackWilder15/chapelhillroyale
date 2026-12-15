@@ -2,7 +2,7 @@
 // white arched dormers, tall brick chimneys, and a two-storey white colonnade on the side facing their shared quad,
 // topped by a white balustraded balcony. Swain Hall (the user's photo from Cameron Avenue) — buff brick under a red
 // clay-tile hip roof, a centre bay with a stepped stone-coped gable, and a three-arched stone loggia with the name over it.
-import { THREE, toon } from './core.js';
+import { THREE, toon, nameText } from './core.js';
 import { addPoly, attachToRoof } from './world.js';
 
 // an oriented frame from the footprint's longest edge: u along it, v across; extents of the footprint in that frame
@@ -81,7 +81,7 @@ export function buildSwain(scene, b) {
     for (const sd of [-1, 1]) box(u + sd * LW / 2 - 0.25, u + sd * LW / 2 + 0.25, 0.6, 0.6 + LH, Math.min(v0, v1), Math.max(v0, v1), STONE);
     box(u - LW / 2 - 0.2, u + LW / 2 + 0.2, 0.6 + LH, 0.6 + LH + 0.35, Math.min(v0, v1) - 0.1, Math.max(v0, v1) + 0.1, STONE);
     box(u - LW / 2, u + LW / 2, 0.6 + LH + 0.35, 0.6 + LH + 1.25, v1 - out * 0.3, v1, STONE);
-    const nm = document.createElement('canvas'); nm.width = 512; nm.height = 64; const x = nm.getContext('2d'); x.fillStyle = '#d9d0bd'; x.fillRect(0, 0, 512, 64); x.fillStyle = '#7a705f'; x.font = '600 36px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('S W A I N   H A L L', 256, 34);
+    const nm = document.createElement('canvas'); nm.width = 512; nm.height = 64; const x = nm.getContext('2d'); x.fillStyle = '#d9d0bd'; x.fillRect(0, 0, 512, 64); nameText(x, 'Swain Hall', 512, 64);
     const t = new THREE.CanvasTexture(nm); t.colorSpace = THREE.SRGBColorSpace; const p = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.45), new THREE.MeshBasicMaterial({ map: t })); p.position.set(u, 0.6 + LH + 0.8, v1 + out * 0.02); p.rotation.y = out < 0 ? Math.PI : 0; F.g.add(p);
     box(u - LW / 2, u + LW / 2, 0, 0.6, Math.min(FV, v1), Math.max(FV, v1), 0xb8b0a0); addPoly([F.toW(u - LW / 2, FV), F.toW(u + LW / 2, FV), F.toW(u + LW / 2, v1), F.toW(u - LW / 2, v1)], 0.6, {});
     for (let k = 0; k < 3; k++) { const vs = v1 + out * (k + 1) * 0.45; box(u - LW / 2 - 0.5, u + LW / 2 + 0.5, 0, 0.4 - k * 0.2, Math.min(vs - out * 0.45, vs), Math.max(vs - out * 0.45, vs), 0xc9c1b0);

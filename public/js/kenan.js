@@ -2,7 +2,7 @@
 // round the field, tunnels through both ends onto the field, a brick outer wall, white press boxes on both sidelines
 // lettered KENAN STADIUM / CHRIS SMITH FIELD, a scoreboard over one end, and the field itself — striped turf, yard
 // lines and numbers, light-blue end zones lettered CAROLINA and TAR HEELS inside an argyle border, yellow goalposts.
-import { THREE, toon } from './core.js';
+import { THREE, toon, nameText } from './core.js';
 import { W, addSeg, addStair, addPoly } from './world.js';
 
 const YD = 0.9144, FL = 120 * YD, FW = 160 / 3 * YD; // full field incl. end zones, and width
@@ -82,7 +82,7 @@ export function buildKenan(scene, field) {
   // ---- upper decks along both sidelines (as in the concept render): a flat concourse off the top of the bowl, then
   // steeper rows of seats, a white fascia on their front, brick below, and a glazed press level crowning each deck ----
   const UL = 50, UD0 = B1 + 2.5, URows = 21, URise = 0.55, UDep = 0.85, UY = top + 0.3, white = toon(0xf2f4f6), brickM = toon(0x8e4a36), seatM = [toon(0x8db9e0), toon(0x79a7d3)];
-  const sign = (txt) => { const c = document.createElement('canvas'); c.width = 2048; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#f4f6f8'; x.fillRect(0, 0, 2048, 128); x.fillStyle = NAVY; x.font = '700 72px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 1024, 68); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const sign = (txt) => { const c = document.createElement('canvas'); c.width = 2048; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#f4f6f8'; x.fillRect(0, 0, 2048, 128); nameText(x, txt, 2048, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const B = (u0, u1, y0, y1, v0, v1, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(u1 - u0, y1 - y0, Math.abs(v1 - v0)), m); me.position.set((u0 + u1) / 2, (y0 + y1) / 2, (v0 + v1) / 2); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
   const rect = (u0, u1, v0, v1) => [toW(u0, v0), toW(u1, v0), toW(u1, v1), toW(u0, v1)];
   for (const s of [-1, 1]) {

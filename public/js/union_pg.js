@@ -1,6 +1,6 @@
 // The Frank Porter Graham Student Union (the Pit side) and the Paul Green Theatre (Country Club Road side), from the
 // user's photos.
-import { THREE, toon } from './core.js';
+import { THREE, toon, nameText } from './core.js';
 import { addPoly, addSeg, pointInPoly } from './world.js';
 
 const WHITE = 0xece8df, COPPER = 0x6fa596, COPPER_D = 0x4f8577, GLASS = 0x2b3e4c;
@@ -46,7 +46,7 @@ export function buildUnion(scene, b, pit) {
   // entrance: glass bay above, a deep canopy with the name on its edge, two cable stays; the doorway stays open
   bx(mid - 3.4, mid + 3.4, Y1 + 0.5, Y2, 0.2, 1.6, gl); for (const s of [mid - 1.7, mid, mid + 1.7]) bx(s - 0.05, s + 0.05, Y1 + 0.5, Y2, 1.55, 1.68, 0xd9dcde); bx(mid - 3.4, mid + 3.4, (Y1 + Y2) / 2, (Y1 + Y2) / 2 + 0.08, 1.55, 1.68, 0xd9dcde);
   bx(mid - 4.2, mid + 4.2, 3.6, 4.2, 0, 4.2, WHITE); addPoly([toW(mid - 4.2, 0), toW(mid + 4.2, 0), toW(mid + 4.2, 4.2), toW(mid - 4.2, 4.2)], 4.2, { y0: 3.6 });
-  { const c = document.createElement('canvas'); c.width = 1024; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#ece8df'; x.fillRect(0, 0, 1024, 64); x.fillStyle = '#9a968c'; x.font = '600 40px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('FRANK PORTER GRAHAM STUDENT UNION', 512, 34);
+  { const c = document.createElement('canvas'); c.width = 1024; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#ece8df'; x.fillRect(0, 0, 1024, 64); nameText(x, 'Frank Porter Graham Student Union', 1024, 64);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 0.5), new THREE.MeshBasicMaterial({ map: t })); m.position.set(X(mid), 3.9, 4.22); f.add(m); }
   for (const s of [mid - 3.6, mid + 3.6]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, Math.hypot(Y2 - 4.2, 3.6), 6), toon(0xd0d0d0)); c.position.set(X(s), (4.2 + Y2) / 2, 2.0); c.rotation.x = Math.atan2(3.6, Y2 - 4.2); f.add(c); }
 }
@@ -107,7 +107,7 @@ export function buildUnionSouth(scene, b) {
   { const s = L * 0.4, w = 7;
     for (const sd of [-1, 1]) bx(s + sd * w / 2 - 0.6, s + sd * w / 2 + 0.6, 0, 4.4, 0, 0.6, 0x9b4a37);
     bx(s - w / 2 - 0.6, s + w / 2 + 0.6, 4.4, 5.0, 0, 2.2, FR);
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#f1eee6'; x.fillRect(0, 0, 1024, 64); x.fillStyle = '#5c5a55'; x.font = '600 38px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('F R A N K   P O R T E R   G R A H A M   S T U D E N T   U N I O N', 512, 34);
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#f1eee6'; x.fillRect(0, 0, 1024, 64); nameText(x, 'Frank Porter Graham Student Union', 1024, 64);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w + 1.0, 0.5), new THREE.MeshBasicMaterial({ map: t })); m.position.set(X(s), 4.7, 2.22); f.add(m);
     for (const sd of [-1, 1]) { const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 4.6, 6), toon(0xd0d0d0)); cb.position.set(X(s + sd * 2.5), 6.8, 1.2); cb.rotation.x = Math.atan2(2.2, 4.0); f.add(cb); } }
   // big ground-floor windows along the rest of the front

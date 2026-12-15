@@ -110,3 +110,14 @@ export function sfx(kind, vol = 1, pos = null) {
   o.type = tones[0]; o.frequency.setValueAtTime(tones[1], t); o.frequency.exponentialRampToValueAtTime(tones[2], t + tones[3]);
   env(tones[4], tones[3] + 0.04); o.start(t); o.stop(t + tones[3] + 0.08);
 }
+
+// building names, one style everywhere (as on Swain Hall): widely letter-spaced serif capitals, dark slate, carved into a
+// pale stone band. Fills a canvas region w x h on context x, shrinking the type to fit.
+export function nameText(x, txt, w, h, fg = '#4a4b4f', y = h * 0.53) {
+  const t = txt.toUpperCase(); let fs = Math.round(h * 0.56), sp = fs * 0.32;
+  const set = () => { x.font = `700 ${fs}px Georgia, "Times New Roman", serif`; x.letterSpacing = sp + 'px'; };
+  set(); while (x.measureText(t).width > w * 0.9 && fs > 8) { fs -= 1; sp = fs * 0.32; set(); }
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = 'rgba(255,255,255,.35)'; x.fillText(t, w / 2 + sp / 2 + 1, y + 1.5); // a lit lower edge, as if cut into the stone
+  x.fillStyle = fg; x.fillText(t, w / 2 + sp / 2, y); x.letterSpacing = '0px';
+}
