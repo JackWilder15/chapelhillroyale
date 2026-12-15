@@ -2,6 +2,7 @@
 import { THREE, G, CAROLINA, NAVY, PLAYER_H, rand, pick, clamp, lerp, angleDiff, audioInit, setVolume, sfx, toon, textTexture } from './core.js';
 import { loadWorld, buildWorld, W, rayWorld, worldToMap, ceilingAt, updateFlag, inPlay, nearestPlay } from './world.js';
 import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBuilds, BUILD_COST, setGridAngle } from './builds.js';
+import { STORM_FRAG } from './stormfx.js';
 import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, throwGrenade, updateGrenades, clearGrenades, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
 import { makeBots, updateBot, RMP, deptOf } from './bots.js';
 import { makeNPCs, placeNPCs, updateNPC, talkTo, onNPCKilled, quadCenter } from './npcs.js';
@@ -59,21 +60,11 @@ const PHASES = [
 ];
 const stormMat = new THREE.ShaderMaterial({
   transparent: true, side: THREE.DoubleSide, depthWrite: false,
-  uniforms: { t: { value: 0 }, surge: { value: 0 } },
+  uniforms: { t: { value: 0 }, surge: { value: 0 }, R: { value: 300 } },
   vertexShader: 'varying vec2 vu; varying float vd; void main(){ vu=uv; vec4 mv=modelViewMatrix*vec4(position,1.); vd=-mv.z; gl_Position=projectionMatrix*mv; }',
   // a swirling purple wall you can see from across the map; while the circle is closing, bright bands surge up it
   // and the wave at its foot glows, so you can tell it is coming
-  fragmentShader: `uniform float t; uniform float surge; varying vec2 vu; varying float vd;
-    void main(){
-      float n1 = sin(vu.x*700. + t*1.6 + vu.y*34.)*.5+.5, n2 = sin(vu.x*260. - t*2.4 + vu.y*95.)*.5+.5, n3 = sin(vu.x*1900. + t*3.1 - vu.y*20.)*.5+.5;
-      float swirl = n1*.55 + n2*.3 + n3*.15;
-      float rise = smoothstep(.55, 1., sin(vu.y*70. - t*(3. + surge*6.) + n2*2.)*.5+.5) * (.25 + surge*.75);
-      float foot = 1. - smoothstep(.115, .2, vu.y);                     // the ground sits at about vu.y = .12: a glowing wave along the foot
-      float crest = foot * (.6 + .4*sin(vu.x*1200. - t*(4. + surge*8.)));
-      float band = smoothstep(.10, .125, vu.y) * (1. - smoothstep(.85, 1., vu.y));
-      vec3 c = mix(vec3(.30,.09,.58), vec3(.70,.45,1.), clamp(swirl*.55 + rise*.6 + crest*.5, 0., 1.));
-      float a = (.42 + swirl*.16 + rise*.28 + crest*(.3 + surge*.25)) * band;
-      gl_FragColor = vec4(c, a * clamp(1.35 - vd/950., .5, 1.)); }`,
+  fragmentShader: STORM_FRAG, // speckled, ever-shifting energy field (stormfx.js)
 });
 const stormWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 420, 128, 1, true), stormMat);
 stormWall.position.y = 160; stormWall.renderOrder = 5; stormWall.visible = false; scene.add(stormWall);
@@ -103,7 +94,7 @@ function updateStorm(dt) {
     const k = 1 - clamp(s.timer / s.dur, 0, 1);
     s.cur.x = lerp(s.from.x, s.next.x, k); s.cur.z = lerp(s.from.z, s.next.z, k); s.cur.r = lerp(s.from.r, s.next.r, k);
   }
-  stormWall.position.x = s.cur.x; stormWall.position.z = s.cur.z; stormWall.scale.set(Math.max(s.cur.r, 0.5), 1, Math.max(s.cur.r, 0.5));
+  stormWall.position.x = s.cur.x; stormWall.position.z = s.cur.z; stormWall.scale.set(Math.max(s.cur.r, 0.5), 1, Math.max(s.cur.r, 0.5)); stormMat.uniforms.R.value = Math.max(s.cur.r, 0.5);
   stormMat.uniforms.t.value = G.time; stormMat.uniforms.surge.value = lerp(stormMat.uniforms.surge.value, s.shrinking ? 1 : 0, Math.min(1, dt * 1.5));
   s.tick = (s.tick || 0) + dt;
   if (s.tick >= 1) {
@@ -912,7 +903,7 @@ function tick(dt) {
   for (const a of G.actors) tickRegen(a, dt);
   for (const a of G.actors) if (a.tag) a.tag.visible = a.alive && a.state !== 'bus' && a.pos.distanceTo(G.player.pos) < 70; // name tags only nearby
   for (const a of G.actors) if (a.alive && a.state !== 'bus') animate(a, dt);
-  if (G.phase !== 'bus') updateStorm(dt); else { stormWall.position.set(G.storm.cur.x, 160, G.storm.cur.z); stormWall.scale.set(G.storm.cur.r, 1, G.storm.cur.r); }
+  if (G.phase !== 'bus') updateStorm(dt); else { stormWall.position.set(G.storm.cur.x, 160, G.storm.cur.z); stormWall.scale.set(G.storm.cur.r, 1, G.storm.cur.r); stormMat.uniforms.R.value = G.storm.cur.r; }
   updateBuilds(dt); updateLoot(dt); updateGrenades(dt); updateFx(dt);
   updateCamera(dt); updateNums(dt); updateHud(dt);
 }
