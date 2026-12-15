@@ -98,6 +98,16 @@ export function makeCharacter(shirt, pants = 0x2f3b52, opt = {}) {
       blob(0.1, 0.06, 0.09, 0.6, TM(0xf8f9fa), 0, -0.5, -0.17, L, false);
       if (hoop) P(cyl(0.112, 0.112, 0.03), TM(CAROLINA), 0, -0.36, -0.02, L, false);
     }
+    // a knee: everything below it (shin, sock, shoe) hangs from a joint 0.28 under the hip, so the legs can bend when walking
+    const K = new THREE.Group(), KY = -0.28; K.position.y = KY; L.add(K); L.userData.knee = K;
+    for (const c of [...L.children]) { if (c === K || !c.isMesh) continue;
+      const pr = c.geometry.parameters, h = c.geometry.type === 'CylinderGeometry' ? pr.height : 0, y0 = c.position.y + h / 2, y1 = c.position.y - h / 2;
+      if (h && y0 > KY + 0.02 && y1 < KY - 0.02) { // a cylinder across the knee: split it into thigh and shin
+        const r = y => pr.radiusTop + (pr.radiusBottom - pr.radiusTop) * (y0 - y) / h, rk = r(KY), mat = c.material;
+        L.remove(c); P(cyl(pr.radiusTop, rk, +(y0 - KY).toFixed(3)), mat, c.position.x, (y0 + KY) / 2, c.position.z, L);
+        P(cyl(rk, pr.radiusBottom, +(KY - y1).toFixed(3)), mat, c.position.x, (y1 - KY) / 2, c.position.z, K);
+        P(cgeo('kneeJ' + rk, () => new THREE.SphereGeometry(rk, 12, 8)), mat, c.position.x, 0, c.position.z, K, false);
+      } else if (c.position.y < KY - 0.02) { L.remove(c); c.position.y -= KY; K.add(c); } }
   });
   // ---------------- body ----------------
   blob(0.2, 0.1, 0.14, 0.55, bottom, 0, 0.64, 0); // hips
@@ -562,7 +572,7 @@ export function animate(a, dt) {
   const riding = a.item && a.item.id === 'scooter' && a.state === 'ground'; if (riding) m.position.y += 0.22;
   // Air Jordans: worn on the feet whenever they're in your inventory
   const hasJ = a.slots.some(s => s && s.id === 'jordans');
-  if (hasJ && !ud.kicks) ud.kicks = [ud.legL, ud.legR].map(l => { const k = sneakerMesh(1.15); k.position.set(0, -0.56, -0.02); l.add(k); return k; });
+  if (hasJ && !ud.kicks) ud.kicks = [ud.legL, ud.legR].map(l => { const k = sneakerMesh(1.15), kn = l.userData.knee; k.position.set(0, kn ? -0.56 - kn.position.y : -0.56, -0.02); (kn || l).add(k); return k; });
   if (ud.kicks) ud.kicks.forEach(k => k.visible = hasJ);
   a.refreshGun();
   const sp = Math.hypot(a.vel.x, a.vel.z);
@@ -572,19 +582,36 @@ export function animate(a, dt) {
     const th = -2.05 + Math.sin(G.time * 3) * 0.04; m.rotation.x = th;
     m.position.y += 1.0 - Math.cos(th); m.position.x += Math.sin(a.yaw) * -Math.sin(th); m.position.z += Math.cos(a.yaw) * -Math.sin(th); // pivot about the middle of the body, not the feet
     ud.armL.rotation.set(-0.25, 0, -0.35); ud.armR.rotation.set(-0.25, 0, 0.35);
-    ud.legL.rotation.x = 0.12; ud.legR.rotation.x = 0.18; ud.head.rotation.x = -0.85; // chin up so the face looks ahead
+    ud.legL.rotation.x = 0.12; ud.legR.rotation.x = 0.18; ud.head.rotation.x = -0.85; m.rotation.z = 0; for (const l of [ud.legL, ud.legR]) if (l.userData.knee) l.userData.knee.rotation.x = -0.35; // chin up so the face looks ahead
     return;
   }
-  m.rotation.x = a.state === 'glide' ? -0.15 : 0; ud.armL.rotation.y = 0; ud.armR.rotation.y = 0;
+  m.rotation.x = a.state === 'glide' ? -0.15 : 0; m.rotation.z = 0; ud.head.rotation.z = 0; ud.armL.rotation.y = 0; ud.armR.rotation.y = 0;
   ud.armL.rotation.z = a.state === 'glide' ? -2.6 : 0; ud.armR.rotation.z = a.state === 'glide' ? 2.6 : 0;
-  a.anim += dt * sp * 1.6;
-  const sw = riding ? 0 : a.onGround ? Math.sin(a.anim) * Math.min(1, sp / 5) * 0.8 : 0.4; // no limb swing while scooting
-  ud.legL.rotation.x = riding ? 0.15 : sw; ud.legR.rotation.x = riding ? -0.25 : -sw;
+  // gait: a smoothed walk/run blend drives stride length, knee bend, body bounce, forward lean and a little side-to-side sway
+  const kL = ud.legL.userData.knee, kR = ud.legR.userData.knee, onG = a.onGround && a.state === 'ground' && !riding;
+  a.gait = (a.gait || 0) + ((onG ? Math.min(1, sp / 4.5) : 0) - (a.gait || 0)) * Math.min(1, dt * 10);
+  const run = onG ? Math.max(0, Math.min(1, (sp - 5.2) / 2.5)) : 0, gt = a.gait;
+  a.anim += dt * (sp * (1.25 - run * 0.2) + gt * 1.5);
+  const ph = a.anim, s1 = Math.sin(ph), c1 = Math.cos(ph), amp = (0.62 + run * 0.38) * gt;
+  let sw = 0;
+  if (riding) { ud.legL.rotation.x = 0.15; ud.legR.rotation.x = -0.25; if (kL) { kL.rotation.x = -0.3; kR.rotation.x = -0.15; } }
+  else if (a.state === 'ground' && !a.onGround) { // jumping / dropping off a ledge: one knee tucked up, the other trailing
+    ud.legL.rotation.x = 0.55; ud.legR.rotation.x = -0.25; if (kL) { kL.rotation.x = -1.0; kR.rotation.x = -0.45; } }
+  else if (a.state === 'glide') { ud.legL.rotation.x = 0.35; ud.legR.rotation.x = -0.1; if (kL) { kL.rotation.x = -0.6; kR.rotation.x = -0.35; } }
+  else {
+    sw = s1 * amp; ud.legL.rotation.x = sw + gt * 0.08; ud.legR.rotation.x = -sw + gt * 0.08; // hips swing, carried a touch forward
+    if (kL) { const kb = (0.55 + run * 0.65) * gt; // the knee folds while that leg swings through, and stays soft on landing
+      kL.rotation.x = -(kb * Math.max(0, c1) + 0.12 * gt); kR.rotation.x = -(kb * Math.max(0, -c1) + 0.12 * gt); }
+    m.position.y += (Math.cos(2 * ph) * (0.035 + run * 0.035) - 0.03 - run * 0.03) * gt + (1 - gt) * Math.sin(G.time * 2.2) * 0.008; // bounce (idle: breathing)
+    m.rotation.x = -(0.06 + run * 0.14) * gt; m.rotation.z = s1 * 0.04 * gt; // lean into the stride, sway over the planted foot
+    ud.head.rotation.z = -s1 * 0.035 * gt; }
   if (a.state === 'glide') return;
   const holding = a.item && a.item.id !== 'pickaxe' && WEAPONS[a.item.id];
   a.swing = Math.max(0, a.swing - dt * 4);
-  ud.armR.rotation.x = holding ? 1.45 + a.pitch * 0.8 : -sw * 0.8 + (a.item?.id === 'pickaxe' ? 0.6 + Math.sin(a.swing * Math.PI) * 1.6 : 0);
-  ud.armL.rotation.x = riding ? 1.1 : holding ? 1.3 + a.pitch * 0.8 : sw * 0.8;
+  const aw = sw * (0.85 + run * 0.35); // arms swing opposite their legs
+  ud.armR.rotation.x = holding ? 1.45 + a.pitch * 0.8 + Math.cos(2 * ph) * 0.03 * gt : aw + (a.item?.id === 'pickaxe' ? 0.6 + Math.sin(a.swing * Math.PI) * 1.6 : 0);
+  ud.armL.rotation.x = riding ? 1.1 : holding ? 1.3 + a.pitch * 0.8 + Math.cos(2 * ph) * 0.03 * gt : -aw;
+  if (!holding && !riding) { ud.armL.rotation.z = -0.07 - 0.08 * gt - 0.03 * Math.sin(G.time * 2.2) * (1 - gt); ud.armR.rotation.z = 0.07 + 0.08 * gt + 0.03 * Math.sin(G.time * 2.2) * (1 - gt); } // relaxed, a little out from the body
   if (riding) ud.armR.rotation.x = 1.1; // both hands on the handlebar
   if (a.shakeT > 0) { a.shakeT -= dt; ud.armR.rotation.x = 1.25 + Math.sin(G.time * 18) * 0.12; } // handshake
   ud.armL.rotation.y = holding ? 0.5 : 0;
