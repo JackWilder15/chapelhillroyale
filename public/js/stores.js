@@ -1,7 +1,7 @@
 // UNC Student Stores, Pit-side façade from the photo: a big two-storey glass curtain wall on the left, grey fluted
 // precast panels on the right, a glass storefront along the ground with a white canopy carrying "UNC STUDENT STORES".
 import { THREE, toon, textTexture } from './core.js';
-import { pointInPoly, W } from './world.js';
+import { pointInPoly, W, addRealWindow, addSeg } from './world.js';
 
 export function storesFacade(b, toward) {
   let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
@@ -81,7 +81,7 @@ export function buildLenoir(scene, b, F) {
   box(L + 0.1, 0.55, 0.2, 0xcfc6b4, 0, 0.27, 0.03);
   const PW = Math.min(13, L * 0.38);
   for (const sd of [-1, 1]) for (let x = PW / 2 + 2.0; x < L / 2 - 1.2; x += 3.4) { const X = sd * x;
-    win(1.5, 4.6, X, 3.0, 0.13, 3, 6); box(1.9, 0.18, 0.3, STONE, X, 0.62, 0.12); box(1.9, 0.3, 0.2, STONE, X, 5.45, 0.1); }
+    /* the wings show the building's own (real, breakable) windows: nothing painted over them */ }
   box(L + 0.3, 0.7, 0.3, STONE, 0, H - 1.25, 0.1);
   for (let x = -L / 2 + 1.5; x < L / 2 - 1; x += 3.4) if (Math.abs(x) > PW / 2 + 0.6) box(1.2, 0.45, 0.06, 0xd8cfbb, x, H - 1.25, 0.27);
   box(L + 0.5, 0.35, 0.55, STONE, 0, H - 0.75, 0.15); box(L + 0.2, 0.9, 0.3, BRICK, 0, H - 0.1, 0.25); /* pushed proud of the roof trim so the two faces don't fight (the brown/white flashing) */ box(L + 0.4, 0.14, 0.42, STONE, 0, H + 0.4, 0.05);
@@ -93,19 +93,33 @@ export function buildLenoir(scene, b, F) {
   const hasDoor = dX !== undefined, DX = hasDoor ? dX : 0, OW = 1.35, OH = 2.85;
   if (hasDoor) { box(DX - OW + PW / 2, mid, D, BRICK, (-PW / 2 + DX - OW) / 2, mid / 2, D / 2 + 0.1); box(PW / 2 - DX - OW, mid, D, BRICK, (PW / 2 + DX + OW) / 2, mid / 2, D / 2 + 0.1);
     box(2 * OW, mid - OH, D, BRICK, DX, (mid + OH) / 2, D / 2 + 0.1); box(2 * OW, 0.06, D + 0.3, 0xcfc6b4, DX, 0.03, D / 2 + 0.2); }
-  else box(PW, mid, D, BRICK, 0, mid / 2, D / 2 + 0.1);
+  else { // hollow: side walls, brick piers between real windows, sill and head pieces
+    const gw = (x, z) => [g.position.x + x * Math.cos(g.rotation.y) + z * Math.sin(g.rotation.y), g.position.z - x * Math.sin(g.rotation.y) + z * Math.cos(g.rotation.y)];
+    const zF = D + 0.1, open = [[-PW / 3, PW / 3 - 1.3, 1.05, 3.45], [0, 2.2, 0.75, 2.7], [PW / 3, PW / 3 - 1.3, 1.05, 3.45]];
+    for (const sd of [-1, 1]) { box(0.25, mid, D, BRICK, sd * (PW / 2 - 0.125), mid / 2, D / 2 + 0.1); addSeg(...gw(sd * (PW / 2 - 0.125), 0.1), ...gw(sd * (PW / 2 - 0.125), zF), 0, mid, 0.25); }
+    let xa = -PW / 2; for (const [cx, w, ys, ye] of open) { const a = cx - w / 2, c = cx + w / 2;
+      box(a - xa, mid, 0.22, BRICK, (xa + a) / 2, mid / 2, zF - 0.01); addSeg(...gw(xa, zF), ...gw(a, zF), 0, mid, 0.22);
+      box(w, ys, 0.22, BRICK, cx, ys / 2, zF - 0.01); box(w, mid - ye, 0.22, BRICK, cx, (mid + ye) / 2, zF - 0.01);
+      addRealWindow(scene, ...gw(a, zF + 0.04), ...gw(c, zF + 0.04), ys, ye, { sillFrom: 0 }); xa = c; }
+    box(PW / 2 - xa, mid, 0.22, BRICK, (xa + PW / 2) / 2, mid / 2, zF - 0.01); addSeg(...gw(xa, zF), ...gw(PW / 2, zF), 0, mid, 0.22);
+    box(PW - 0.5, mid, 0.05, 0xe9e2d4, 0, mid / 2, 0.12); /* plaster inside the bay */ }
   for (const x of [-PW / 2 + 0.5, -PW / 6, PW / 6, PW / 2 - 0.5]) if (!hasDoor || Math.abs(x - DX) > OW + 0.5) { box(0.95, 0.9, D + 0.15, STONE, x, 0.45, D / 2 + 0.12); box(0.85, 0.25, D + 0.12, STONE, x, mid - 0.15, D / 2 + 0.12); }
-  for (const x of [-PW / 3, PW / 3]) win(PW / 3 - 1.3, 2.4, x, 2.25, D + 0.12, 3, 4);
+  if (hasDoor) for (const x of [-PW / 3, PW / 3]) win(PW / 3 - 1.3, 2.4, x, 2.25, D + 0.12, 3, 4);
   if (hasDoor) { for (const sd of [-1, 1]) box(0.14, OH, 0.2, WHITE, DX + sd * (OW - 0.07), OH / 2, D + 0.12); box(2 * OW, 0.16, 0.2, WHITE, DX, OH, D + 0.12); } // open doorway, white frame
-  else win(2.2, 2.1, 0, 1.75, D + 0.12, 3, 3); // no doorway in the bay: a window where the doors were
+
   box(2.9, 0.42, 0.12, 0xe9e4d6, 0, 3.05, D + 0.14);
   { const c = document.createElement('canvas'); c.width = 512; c.height = 72; const x = c.getContext('2d'); x.fillStyle = '#e9e4d6'; x.fillRect(0, 0, 512, 72); x.fillStyle = '#4b4b48'; x.font = 'bold 40px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LENOIR  HALL', 256, 38, 480);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.38), new THREE.MeshBasicMaterial({ map: t })); m.position.set(0, 3.05, D + 0.21); g.add(m); }
   box(PW + 0.3, 0.35, D + 0.4, STONE, 0, mid + 0.17, D / 2 + 0.1);
   // upper storey of the bay: white, with a row of big windows between white pilasters, a stone cornice and a low hipped cap
   const up = H - mid - 0.5;
-  box(PW, up, D, WHITE, 0, mid + 0.35 + up / 2, D / 2 + 0.1);
-  const nW = 4, bw = PW / nW; for (let k = 0; k < nW; k++) win(bw - 0.7, up - 0.8, -PW / 2 + bw * (k + 0.5), mid + 0.35 + up / 2, D + 0.12, 3, 3);
+  const nW = 4, bw = PW / nW, yb = mid + 0.35, yt = yb + up;
+  { const gw = (x, z) => [g.position.x + x * Math.cos(g.rotation.y) + z * Math.sin(g.rotation.y), g.position.z - x * Math.sin(g.rotation.y) + z * Math.cos(g.rotation.y)], zF = D + 0.1;
+    for (const sd of [-1, 1]) box(0.25, up, D, WHITE, sd * (PW / 2 - 0.125), yb + up / 2, D / 2 + 0.1);
+    for (let k = 0; k < nW; k++) { const cx = -PW / 2 + bw * (k + 0.5), w = bw - 0.7, ys = yb + 0.4, ye = yt - 0.4;
+      box(w, 0.4, 0.22, WHITE, cx, yb + 0.2, zF - 0.01); box(w, 0.4, 0.22, WHITE, cx, yt - 0.2, zF - 0.01);
+      addRealWindow(scene, ...gw(cx - w / 2, zF + 0.02), ...gw(cx + w / 2, zF + 0.02), ys, ye); }
+    box(PW - 0.5, up, 0.05, 0xe9e2d4, 0, yb + up / 2, 0.12); box(PW, 0.2, D, WHITE, 0, yb + 0.1, D / 2 + 0.1); }
   for (let k = 0; k <= nW; k++) box(0.42, up, 0.25, 0xffffff, -PW / 2 + bw * k, mid + 0.35 + up / 2, D + 0.15);
   box(PW + 0.6, 0.45, D + 0.7, STONE, 0, H + 0.1, D / 2 + 0.1);
   { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 1, 1, 4, 1), toon(0x8d8f8c)); cap.rotation.y = Math.PI / 4; cap.scale.set(PW * 0.72, 1.2, (D + 3) * 0.72); cap.position.set(0, H + 0.9, D / 2 - 1); g.add(cap); }

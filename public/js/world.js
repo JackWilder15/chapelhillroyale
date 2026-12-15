@@ -226,12 +226,24 @@ export function rayWorld(o, d, maxT) {
   W.rayHit = best < maxT ? hitOb : null;
   return best;
 }
+
+/* a real window for hand-built facades: the same paned, see-through glass as every other window, a white frame, and a pane
+   that blocks you and breaks when shot (the wall under the sill stays solid) — no painted-on windows anywhere */
+export function addRealWindow(scene, ax, az, bx, bz, y0, y1, { frame = 0xf4f1ea, sillFrom = null } = {}) {
+  const L = Math.hypot(bx - ax, bz - az); if (L < 0.2) return null; const dx = (bx - ax) / L, dz = (bz - az) / L, mx = (ax + bx) / 2, mz = (az + bz) / 2, ry = Math.atan2(-dz, dx);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(L, y1 - y0), W.paneMat || new THREE.MeshStandardMaterial({ color: 0x3f5f78, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+  m.position.set(mx, (y0 + y1) / 2, mz); m.rotation.y = ry; m.renderOrder = 3; scene.add(m);
+  const fm = toon(frame), bar = (w, h, ox, oy) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.16), fm); b.position.set(mx + dx * ox, oy, mz + dz * ox); b.rotation.y = ry; scene.add(b); };
+  bar(L + 0.24, 0.12, 0, y1 + 0.06); bar(L + 0.3, 0.14, 0, y0 - 0.07); bar(0.12, y1 - y0, -L / 2 - 0.06, (y0 + y1) / 2); bar(0.12, y1 - y0, L / 2 + 0.06, (y0 + y1) / 2);
+  const ob = addSeg(ax, az, bx, bz, sillFrom ?? y0, y1, 0.06); ob.glass = -1; ob.gy0 = y0; ob.gy1 = y1; ob.mesh = m; (W.glassList ||= []).push(ob);
+  return m;
+}
 // ---------------- breakable windows ----------------
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 export function breakGlass(ob) {
   if (!ob || ob.glass === undefined || ob.broken) return false;
   ob.broken = true; if (ob.gy0 - ob.y0 > 0.15) ob.y1 = ob.gy0; else { ob.y0 = -20; ob.y1 = -10; } // the opening is clear, but the wall under the sill still blocks
-  if (W.glassMesh) { W.glassMesh.setMatrixAt(ob.glass, ZERO_M); W.glassMesh.instanceMatrix.needsUpdate = true; }
+  if (ob.mesh) ob.mesh.visible = false; else if (W.glassMesh) { W.glassMesh.setMatrixAt(ob.glass, ZERO_M); W.glassMesh.instanceMatrix.needsUpdate = true; }
   if (W.frameMesh && ob.frameGone) { W.frameMesh.setMatrixAt(ob.glass, ZERO_M); W.frameMesh.instanceMatrix.needsUpdate = true; }
   const pos = new THREE.Vector3((ob.ax + ob.bx) / 2, (ob.gy0 + ob.gy1) / 2, (ob.az + ob.bz) / 2);
   G.fx.push({ kind: 'shards', pos, t: 0 }); sfx('glass', 0.5, pos);
@@ -634,7 +646,7 @@ function buildBuildings(map, scene) {
       gm.setMatrixAt(i, M);
       const ob = addSeg(wd.ax, wd.az, wd.bx, wd.bz, wd.cy0 ?? wd.y0, wd.y1, 0.06); ob.glass = i; ob.gy0 = wd.y0; ob.gy1 = wd.y1; W.glassList.push(ob);
     });
-    gm.renderOrder = 3; gm.frustumCulled = false; scene.add(gm); W.glassMesh = gm;
+    gm.renderOrder = 3; gm.frustumCulled = false; scene.add(gm); W.glassMesh = gm; W.paneMat = gm.material;
     // white window frames: a lining around each opening (through the wall's thickness) plus a sill
     const fb = new GeoBuf(), F = new THREE.Color('#f4f1ea');
     const bar = (x0, x1, y0, y1, z0, z1) => fb.block([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, F);
