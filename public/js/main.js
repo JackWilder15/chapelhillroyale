@@ -567,11 +567,9 @@ function drawMinimap() {
 }
 function drawBigMap() {
   /* crop to the playable rectangle and centre it (the ground image is a square round the old origin) */
-  const B = W.bounds, side = Math.max(B[2] - B[0], B[3] - B[1]) + 20, ox = (B[0] + B[2]) / 2 - side / 2, oz = (B[1] + B[3]) / 2 - side / 2;
-  const S = 900, k = S / side, tf = (x, z) => [(x - ox) * k, (z - oz) * k], ik = W.mapCanvas.width / W.size;
-  big.fillStyle = '#7fb069'; big.fillRect(0, 0, S, S);
-  big.drawImage(W.mapCanvas, (ox + W.size / 2) * ik, (oz + W.size / 2) * ik, side * ik, side * ik, 0, 0, S, S);
-  if (W.play) { big.strokeStyle = 'rgba(255,255,255,.8)'; big.lineWidth = 2; big.setLineDash([8, 6]); const path = p => p.forEach((q, i) => { const [a, c] = tf(q[0], q[1]); i ? big.lineTo(a, c) : big.moveTo(a, c); }); /* outline of the union: each edge drawn only where it isn't inside another play polygon */ for (const p of W.play) { big.save(); for (const o of W.play) if (o !== p) { big.beginPath(); big.rect(0, 0, S, S); path(o); big.closePath(); big.clip('evenodd'); } big.beginPath(); path(p); big.closePath(); big.stroke(); big.restore(); } big.setLineDash([]); }
+  const B = W.bounds, side = Math.max(B[2] - B[0], B[3] - B[1]) + 150, ox = (B[0] + B[2]) / 2 - side / 2, oz = (B[1] + B[3]) / 2 - side / 2;
+  const S = 900, k = S / side, tf = (x, z) => [(x - ox) * k, (z - oz) * k];
+  big.drawImage(styledMapBase(S, side, ox, oz, tf), 0, 0);
   const s = G.storm;
   if (s) {
     const [x, y] = tf(s.cur.x, s.cur.z);
@@ -584,8 +582,7 @@ function drawBigMap() {
   { const sc = scooterOnGround(); if (sc) { const [x, y] = tf(sc.x, sc.z); scooterIcon(big, x, y, 1.2); } }
   { const sc = jordansOnGround(); if (sc) { const [x, y] = tf(sc.x, sc.z); shoeIcon(big, x, y, 1.2); } }
   for (const a of G.actors) if (a.npc && a.alive) { const [x, y] = tf(a.pos.x, a.pos.z); npcIcon(big, x, y, 1.1, a); }
-  for (const q of G.map.pois) { const [x, y] = tf(q.x, q.z); big.fillStyle = '#f5c542'; big.beginPath(); big.arc(x, y, 7, 0, 7); big.fill(); big.strokeStyle = '#13294b'; big.lineWidth = 3; big.stroke(); } // gold markers
-  drawAreaNames(big, tf, 15);
+  drawAreaNames(big, tf, 17, true);
   big.font = '800 13px Nunito, sans-serif';
   const p = G.player, [px, py] = tf(p.pos.x, p.pos.z);
   big.save(); big.translate(px, py); big.rotate(-p.yaw); big.fillStyle = '#fff'; big.strokeStyle = '#13294b'; big.lineWidth = 3;
@@ -696,12 +693,50 @@ function areaNames() {
   { let x = 0, z = 0; ARBORETUM.forEach(p => { x += p[0]; z += p[1]; }); out.push(['The Arboretum', x / ARBORETUM.length, z / ARBORETUM.length]); }
   { const su = poi('suttons'), fr = G.map.roads.filter(r => r.n === 'East Franklin Street').flatMap(r => r.p).filter(p => p[0] > -445 && p[0] < (su ? su.x + 35 : -200));
     if (fr.length) { let x = 0, z = 0; fr.forEach(p => { x += p[0]; z += p[1]; }); out.push(['Franklin Street', x / fr.length, z / fr.length]); } }
+  for (const n of ['Kenan Stadium', 'Hinton James', 'Ehringhaus', 'Craige', 'Boshamer Stadium']) { const pl = (G.map.places || []).find(p => p.n === n); if (pl) out.push([n, pl.x, pl.z]); }
+  if (W.dorrance) out.push(['Dorrance Field', W.dorrance.x, W.dorrance.z]); if (W.hooker) out.push(['Hooker Fields', W.hooker.x, W.hooker.z]);
+  { const sr = G.map.buildings.find(b => b.n === 'Student Recreation Center'); if (sr) out.push(['The Rec', sr.p.reduce((s, q) => s + q[0], 0) / sr.p.length, sr.p.reduce((s, q) => s + q[1], 0) / sr.p.length]); }
   return areaPts = out;
 }
-function drawAreaNames(ctx, tf, size) {
-  ctx.save(); ctx.font = `400 ${size}px "Luckiest Guy", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.lineJoin = 'round';
-  for (const [n, x, z] of areaNames()) { const [sx, sy] = tf(x, z); ctx.lineWidth = Math.max(3, size / 4); ctx.strokeStyle = '#13294b'; ctx.strokeText(n, sx, sy - 8); ctx.fillStyle = '#fff'; ctx.fillText(n, sx, sy - 8); }
+function drawAreaNames(ctx, tf, size, island) {
+  ctx.save(); ctx.font = `400 ${size}px "Luckiest Guy", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = island ? 'middle' : 'bottom'; ctx.lineJoin = 'round';
+  for (const [n0, x, z] of areaNames()) { const n = island ? n0.toUpperCase() : n0, [sx, sy0] = tf(x, z), sy = island ? sy0 : sy0 - 8;
+    if (island) { ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2; ctx.lineWidth = 4; ctx.strokeStyle = '#1b1f2a'; ctx.strokeText(n, sx, sy); ctx.shadowColor = 'transparent'; }
+    else { ctx.lineWidth = Math.max(3, size / 4); ctx.strokeStyle = '#13294b'; ctx.strokeText(n, sx, sy); }
+    ctx.fillStyle = '#fff'; ctx.fillText(n, sx, sy); }
   ctx.restore();
+}
+/* the big map, drawn once like a game-island map: deep ocean with a lighter shallows halo, the campus as an island (the play
+   area) with a pale shoreline and a drop shadow, painted with soft patches of light and shade so it reads as terrain */
+let _styled = null;
+function styledMapBase(S, side, ox, oz, tf) {
+  const key = [S, side, ox, oz].join(); if (_styled && _styled.key === key) return _styled.c;
+  const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), ik = W.mapCanvas.width / W.size;
+  const trace = p => p.forEach((q, i) => { const [a, b] = tf(q[0], q[1]); i ? x.lineTo(a, b) : x.moveTo(a, b); });
+  const land = () => { x.beginPath(); for (const p of (W.play || [])) { trace(p); x.closePath(); } };
+  const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  // ocean: deep blue, a touch lighter in the middle, with faint swirls
+  const og = x.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.75); og.addColorStop(0, '#2b7fc4'); og.addColorStop(1, '#14497e'); x.fillStyle = og; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 140; i++) { const r = 20 + rnd() * 90; x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,.025)' : 'rgba(0,20,60,.05)'; x.beginPath(); x.ellipse(rnd() * S, rnd() * S, r, r * (0.4 + rnd() * 0.5), rnd() * 3, 0, 7); x.fill(); }
+  // shallows halo round the island, then the island's drop shadow
+  x.save(); x.lineJoin = 'round'; for (const [w, col] of [[70, 'rgba(90,185,235,.22)'], [42, 'rgba(110,200,240,.35)'], [20, 'rgba(150,220,245,.55)']]) { land(); x.strokeStyle = col; x.lineWidth = w; x.stroke(); }
+  land(); x.shadowColor = 'rgba(5,25,55,.6)'; x.shadowBlur = 14; x.shadowOffsetY = 6; x.fillStyle = '#e8dcb0'; x.fill(); x.restore();
+  // the campus, clipped to the island, painted over with soft patches of light and shade and a little extra colour
+  x.save(); land(); x.clip();
+  x.drawImage(W.mapCanvas, (ox + W.size / 2) * ik, (oz + W.size / 2) * ik, side * ik, side * ik, 0, 0, S, S);
+  x.globalCompositeOperation = 'soft-light';
+  for (let i = 0; i < 260; i++) { const r = 15 + rnd() * 70, px = rnd() * S, py = rnd() * S, g = x.createRadialGradient(px, py, 0, px, py, r), l = rnd() < 0.5;
+    g.addColorStop(0, l ? 'rgba(255,255,210,.55)' : 'rgba(0,40,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); }
+  x.globalCompositeOperation = 'saturation'; x.fillStyle = 'rgba(80,200,60,.25)'; x.fillRect(0, 0, S, S);
+  x.globalCompositeOperation = 'source-over';
+  const vg = x.createRadialGradient(S / 2, S / 2, S * 0.2, S / 2, S / 2, S * 0.7); vg.addColorStop(0, 'rgba(255,255,220,.06)'); vg.addColorStop(1, 'rgba(0,30,0,.12)'); x.fillStyle = vg; x.fillRect(0, 0, S, S);
+  x.restore();
+  // pale shoreline on the island's outer edge only (where play polygons overlap, the inner edges are skipped)
+  x.save(); x.lineJoin = 'round'; x.strokeStyle = '#f4ecc8'; x.lineWidth = 4;
+  for (const p of (W.play || [])) { x.save(); for (const o of W.play) if (o !== p) { x.beginPath(); x.rect(0, 0, S, S); trace(o); x.closePath(); x.clip('evenodd'); }
+    x.beginPath(); trace(p); x.closePath(); x.stroke(); x.restore(); }
+  x.restore();
+  _styled = { key, c }; return c;
 }
 // ---------------- POI labels seen from the sky (no longer used) ----------------
 const labels = [];
