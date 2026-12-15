@@ -12,6 +12,7 @@ import { buildUnion, buildUnionSouth, buildPaulGreen } from './union_pg.js';
 import { buildSRC } from './src.js';
 import { buildCemetery } from './cemetery.js';
 import { buildCarmichael } from './carmichael.js';
+import { buildROTC } from './rotc.js';
 import { buildDorrance, buildHooker } from './fields.js';
 import { buildOldEast } from './oldeast.js';
 import { buildMemorial } from './memorial.js';
@@ -1482,6 +1483,7 @@ export function buildWorld(map, scene, hi) {
   { const cd = map.buildings.find(b => b.n === 'Cobb Parking Deck'); if (cd) try { buildDeck(scene, cd); } catch (e) { console.warn('cobb deck', e); } }
   { const mb = map.buildings.find(b => b.n === 'Morehead Planetarium'); if (mb) try { buildMorehead(scene, mb); } catch (e) { console.warn('morehead', e); } }
   { const cm = map.buildings.find(b => b.n === 'Carmichael Auditorium'); if (cm) try { buildCarmichael(scene, cm, [543.1, 234.6], [558.9, 301.6]); } catch (e) { console.warn('carmichael', e); } }
+  { const rb = map.buildings.find(b => b.n === 'ROTC'); if (rb) try { buildROTC(scene, rb, [-179.8, 319.8], [-163.1, 355.7]); } catch (e) { console.warn('rotc', e); } }
   try { buildCemetery(scene, map); } catch (e) { console.warn('cemetery', e); }
   try { W.mergedSaved = mergeStatic(scene, scene.children.slice(lmStart)); } catch (e) { console.warn('merge', e); }
   buildTrees(map, scene);

@@ -958,7 +958,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!G.map) return;
-  updateFlag(G.time);
+  updateFlag(G.time); for (const f of (W.flags || [])) f(G.time);
   { const show = G.phase !== 'menu'; for (const c of (W.carMeshes || [])) if (c.visible !== show) c.visible = show; } // no cars on the home-screen streets
   if (G.phase === 'menu') { G.time += dt; menuCamera(); labels.forEach(l => l.visible = false); } // no floating names on the home screen
   else if (!G.paused) {
