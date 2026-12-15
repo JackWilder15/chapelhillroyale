@@ -876,7 +876,7 @@ const chestTex = (() => { const c = document.createElement('canvas'); c.width = 
     x.fillStyle = 'rgba(255,220,170,.18)'; x.fillRect(0, y + 3, 256, 3); x.fillStyle = 'rgba(40,20,5,.55)'; x.fillRect(0, y + 29, 256, 3);
     for (let k = 0; k < 6; k++) { x.strokeStyle = 'rgba(70,35,10,.35)'; x.lineWidth = 1.5; x.beginPath(); const gx = (k * 47 + i * 29) % 256; x.moveTo(gx, y + 9); x.bezierCurveTo(gx + 20, y + 6, gx + 30, y + 18, gx + 55, y + 15); x.stroke(); } }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
-const chestMats = { wood: new THREE.MeshStandardMaterial({ map: chestTex, roughness: 0.8 }), gold: new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.35, metalness: 0.55 }),
+const chestMats = { wood: new THREE.MeshStandardMaterial({ color: 0x8d5a2b, roughness: 0.8 }), /* plain brown, no plank texture */ gold: new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.35, metalness: 0.55 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x3a2412, roughness: 0.9 }),
   glow: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(255,224,130,.9)'); gr.addColorStop(.45, 'rgba(255,205,90,.35)'); gr.addColorStop(1, 'rgba(255,200,80,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 }); })(),
