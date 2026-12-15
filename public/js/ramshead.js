@@ -21,6 +21,13 @@ export function faceKit(scene, b, A, B) {
     const me = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: Math.abs(o1 - o0), bevelEnabled: false }), typeof m === 'number' ? toon(m) : m); me.position.set((u0 + u1) / 2, y, O(zs > 0 ? Math.min(o0, o1) : Math.max(o0, o1))); me.castShadow = true; g.add(me); return me; };
   return { L, g, toW, O, zs, bx, face, poly, solid, gable };
 }
+
+// real brick paving: running-bond red bricks with pale mortar, repeated per metre so every walk reads as brick close up
+const BRICK_TEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#c9b39e'; x.fillRect(0, 0, 256, 256);
+  let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; const bh = 32, bw = 64;
+  for (let row = 0; row < 8; row++) for (let k = -1; k < 5; k++) { const v = r(); x.fillStyle = v < .3 ? '#a85a40' : v < .6 ? '#b4644a' : v < .85 ? '#9c5038' : '#bd6e52'; x.fillRect(k * bw + (row % 2) * bw / 2 + 2, row * bh + 2, bw - 4, bh - 4); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; })();
+export function brickMat(lenM, widM) { const t = BRICK_TEX.clone(); t.repeat.set(lenM / 2, widM / 2); t.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }); }
 const GLASS = () => new THREE.MeshStandardMaterial({ color: 0x2b3b47, roughness: 0.1, metalness: 0.45 });
 const paneTex = (cols, rows, bg = '#34444f', bar = '#efeadf') => { const c = document.createElement('canvas'); c.width = 128; c.height = 160; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, 128, 160); x.fillStyle = 'rgba(160,190,210,.25)'; x.fillRect(0, 0, 128, 60);
   x.fillStyle = bar; for (let i = 0; i <= cols; i++) x.fillRect(i * 128 / cols - 2, 0, 4, 160); for (let j = 0; j <= rows; j++) x.fillRect(0, j * 160 / rows - 2, 128, 4); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -41,7 +48,7 @@ export function buildChase(scene, b) {
     for (const sd of [-1, 1]) { K.bx(c + sd * 2.2 - 0.75, c + sd * 2.2 + 0.75, 0, 3.0, 1.24, 1.3, 0xece9e2); K.face(new THREE.MeshStandardMaterial({ map: paneTex(2, 1), roughness: 0.2 }), c + sd * 2.2, 1.6, 1.31, 1.2, 2.4); K.bx(c + sd * 1.45 - 0.08, c + sd * 1.45 + 0.08, 0, 3.2, 1.2, 1.35, 0xece9e2); }
     K.bx(c - 1.45, c + 1.45, 3.05, 3.25, 1.2, 1.35, 0xece9e2); // white frame round the open doorway
     K.solid(c - w / 2, c - aw / 2, 0, 1.4, H); K.solid(c + aw / 2, c + w / 2, 0, 1.4, H); K.solid(c - aw / 2, c + aw / 2, 0, 1.4, H, ah);
-    K.bx(c - 4, c + 4, 0.02, 0.06, 1.3, 9, 0xa65640); }
+    K.bx(c - 4, c + 4, 0.02, 0.06, 1.3, 9, brickMat(8, 7.7)); }
   // ---- the glass dining pavilion on the courtyard side, under a cantilevered glass canopy on grey fins
   { const K = faceKit(scene, b, [457.7, 708.4], [466.3, 689.7]), u0 = 1.5, u1 = K.L - 1.5, D = 6.5, GH = 5.0, glass = GLASS(), grey = 0x8c979c;
     K.bx(u0, u1, 0, 0.15, 0, D, 0xc7c3bb); K.solid(u0, u1, 0, D, 0.15);
@@ -77,7 +84,7 @@ export function buildRamsHead(scene, b) {
     K.bx(c - 1.45, c + 1.45, 2.85, 3.05, d - 0.05, d + 0.12, 0xeceae4);
     K.solid(c - w / 2, c - 2.9, 0, d, Hb); K.solid(c + 2.9, c + w / 2, 0, d, Hb); K.solid(c - 2.9, c + 2.9, 0, d, Hb, 3.0);
     // the brick walk to the doors, lawns either side
-    K.bx(c - 2.8, c + 2.8, 0.02, 0.06, d, d + 18, 0xa65640); }
+    K.bx(c - 2.8, c + 2.8, 0.02, 0.06, d, d + 18, brickMat(5.6, 18)); }
   // dark standing-seam roof: a long hip over the footprint's bounding box in this frame, breakable with the roof
   { let o0 = 0, u0 = 1e9, u1 = -1e9; for (const q of b.p) { const [ax, az] = K.toW(0, 0), [ux, uz] = K.toW(1, 0), [ox, oz] = K.toW(0, 1); const du = (q[0] - ax) * (ux - ax) + (q[1] - az) * (uz - az), dov = (q[0] - ax) * (ox - ax) + (q[1] - az) * (oz - az); u0 = Math.min(u0, du); u1 = Math.max(u1, du); o0 = Math.min(o0, dov); }
     const y = H, rh = 5, oa = o0 - 0.6, ob = 0.6, ho = (ob - oa) / 2, co = (oa + ob) / 2, ua = u0 - 0.6, ub = u1 + 0.6, r = ho;
@@ -96,7 +103,7 @@ export function buildRamsCourtyard(scene, map) {
   const g = new THREE.Group(); scene.add(g);
   const PX = (px, py) => { const a = px - 838, c = py - 85; return [488.3 + 0.08 * (a * 0.904 - c * 0.429), 636.8 + 0.08 * (a * 0.429 + c * 0.904)]; }; // aerial pixels -> world
   const brick = toon(0xa65640, { polygonOffset: true, polygonOffsetFactor: -2 }), lampM = toon(0x1d2024);
-  const walk = (A, B, w) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]) + w * 0.5, m = new THREE.Mesh(new THREE.PlaneGeometry(L, w), brick); m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.atan2(B[1] - A[1], B[0] - A[0]); m.position.set((A[0] + B[0]) / 2, 0.04, (A[1] + B[1]) / 2); m.receiveShadow = true; g.add(m); };
+  const walk = (A, B, w) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]) + w * 0.5, m = new THREE.Mesh(new THREE.PlaneGeometry(L, w), brickMat(L, w)); m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.atan2(B[1] - A[1], B[0] - A[0]); m.position.set((A[0] + B[0]) / 2, 0.04, (A[1] + B[1]) / 2); m.receiveShadow = true; g.add(m); };
   const line = (pts, w, lampEvery = 0) => { const W2 = pts.map(p => PX(...p)); for (let i = 0; i + 1 < W2.length; i++) walk(W2[i], W2[i + 1], w);
     if (lampEvery) { let acc = 0; for (let i = 0; i + 1 < W2.length; i++) { const A = W2[i], B = W2[i + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / L, dz = (B[1] - A[1]) / L;
       for (let s = (lampEvery - acc) % lampEvery; s < L; s += lampEvery) lamp(A[0] + dx * s + dz * (w / 2 + 0.6), A[1] + dz * s - dx * (w / 2 + 0.6)); acc = (acc + L) % lampEvery; } } };
@@ -107,7 +114,7 @@ export function buildRamsCourtyard(scene, map) {
   line([[470, 480], [600, 455], [720, 480]], 3.2, 12);                                          // plaza to the Chase wing
   line([[760, 470], [770, 620], [790, 870]], 3.6);                                              // along the Chase west front, past the arch
   line([[100, 880], [330, 900], [790, 870]], 3.0);                                              // along the Rec's north side
-  { const [x, z] = PX(415, 515), m = new THREE.Mesh(new THREE.CircleGeometry(7.4, 28), brick); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.045, z); g.add(m); } // round plaza
+  { const [x, z] = PX(415, 515), m = new THREE.Mesh(new THREE.CircleGeometry(7.4, 28), brickMat(15, 15)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.045, z); g.add(m); } // round plaza
   // the small square building in the north lawn
   { const [x, z] = PX(390, 275), ry = -Math.atan2(0.429, 0.904), m = new THREE.Mesh(new THREE.BoxGeometry(9.4, 3.6, 7.8), toon(0x9b4a34)); m.position.set(x, 1.8, z); m.rotation.y = ry; m.castShadow = true; g.add(m);
     const r = new THREE.Mesh(new THREE.BoxGeometry(10, 0.3, 8.4), toon(0xe9e4d8)); r.position.set(x, 3.75, z); r.rotation.y = ry; g.add(r);
