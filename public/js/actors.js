@@ -876,7 +876,8 @@ const chestTex = (() => { const c = document.createElement('canvas'); c.width = 
     x.fillStyle = 'rgba(255,220,170,.18)'; x.fillRect(0, y + 3, 256, 3); x.fillStyle = 'rgba(40,20,5,.55)'; x.fillRect(0, y + 29, 256, 3);
     for (let k = 0; k < 6; k++) { x.strokeStyle = 'rgba(70,35,10,.35)'; x.lineWidth = 1.5; x.beginPath(); const gx = (k * 47 + i * 29) % 256; x.moveTo(gx, y + 9); x.bezierCurveTo(gx + 20, y + 6, gx + 30, y + 18, gx + 55, y + 15); x.stroke(); } }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
-const chestMats = { wood: new THREE.MeshStandardMaterial({ color: 0x8d5a2b, roughness: 0.8 }), /* plain brown, no plank texture */ gold: new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.35, metalness: 0.55 }),
+const chestMats = { wood: new THREE.MeshStandardMaterial({ color: 0x8d5a2b, roughness: 0.8, emissive: 0x6b4a12, emissiveIntensity: 0.5 }), /* plain brown with a soft golden glow */ gold: new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.35, metalness: 0.55, emissive: 0x8a6418, emissiveIntensity: 0.6 }),
+  halo: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 6, 64, 64, 64); gr.addColorStop(0, 'rgba(255,215,120,.55)'); gr.addColorStop(.5, 'rgba(255,200,90,.18)'); gr.addColorStop(1, 'rgba(255,190,80,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); })(),
   dark: new THREE.MeshStandardMaterial({ color: 0x3a2412, roughness: 0.9 }),
   glow: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(255,224,130,.9)'); gr.addColorStop(.45, 'rgba(255,205,90,.35)'); gr.addColorStop(1, 'rgba(255,200,80,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 }); })(),
@@ -893,7 +894,8 @@ function chestMesh() {
   box(0.18, 0.22, 0.06, chestMats.gold, 0, -0.02, -0.73, lid, false); // the latch hangs from the lid
   const glow = new THREE.Mesh(cgeo('chestGlow', () => new THREE.PlaneGeometry(2.4, 2.4).rotateX(-Math.PI / 2)), chestMats.glow); glow.position.y = 0.03; glow.renderOrder = 2; g.add(glow);
   const sparks = []; for (let i = 0; i < 5; i++) { const sp = new THREE.Mesh(cgeo('chestSpark', () => new THREE.OctahedronGeometry(0.045)), chestMats.spark); sp.userData.ph = i * 1.3; g.add(sp); sparks.push(sp); }
-  g.userData = { lid, glow, sparks };
+  const halo = new THREE.Sprite(chestMats.halo); halo.scale.set(2.6, 2.0, 1); halo.position.y = 0.55; g.add(halo);
+  g.userData = { lid, glow, sparks, halo };
   return g;
 }
 export function openChest(c, by) {
@@ -999,6 +1001,7 @@ export function takeItem(a, e) {
   removeItem(e); return true;
 }
 export function updateLoot(dt) {
+  { const k = 0.5 + Math.sin(G.time * 2.4) * 0.18; chestMats.wood.emissiveIntensity = k; chestMats.gold.emissiveIntensity = k + 0.15; } // a slow golden breathing glow
   for (let i = loot.chests.length - 1; i >= 0; i--) { const c = loot.chests[i]; if (c.open && c.openT > 6.5) { lootGroup.remove(c.mesh); loot.chests.splice(i, 1); } }
   for (const e of loot.items) { if (e.fly) { const f = e.fly; f.t += dt; const k = Math.max(0, Math.min(1, f.t / 0.55)), ke = 1 - (1 - k) ** 3; // arc out, land with a little squash
       e.pos.set(f.fx + (f.tx - f.fx) * ke, f.fy + (f.ty - f.fy) * ke + Math.sin(k * Math.PI) * 1.3, f.fz + (f.tz - f.fz) * ke);
@@ -1010,7 +1013,7 @@ export function updateLoot(dt) {
     if (c.open) { c.openT += dt; const k = Math.min(1, c.openT / 0.4), back = 1 + 0.12 * Math.sin(Math.min(1, c.openT / 0.6) * Math.PI); // lid swings up with a little overshoot, then settles
       ud.lid.rotation.x = 1.75 * (1 - (1 - k) ** 3) * (c.openT < 0.6 ? back : 1);
       ud.glow.material = ud.glow.material; const gl = Math.max(0, 1 - c.openT / 0.9); ud.glow.scale.setScalar(1 + (1 - gl) * 0.8); ud.glow.visible = gl > 0.01; if (ud.glow.visible) { if (!ud.glowOwn) { ud.glow.material = ud.glow.material.clone(); ud.glowOwn = true; } ud.glow.material.opacity = gl; }
-      ud.sparks.forEach((sp, i) => { const q = c.openT * 2.2 + i * 0.15; sp.visible = q < 1.6; sp.position.set(Math.sin(i * 2.4) * 0.3 * q, 0.6 + q * 1.1, Math.cos(i * 2.4) * 0.3 * q); sp.scale.setScalar(Math.max(0.01, 1.6 - q)); });
+      ud.halo.visible = c.openT < 0.5; ud.sparks.forEach((sp, i) => { const q = c.openT * 2.2 + i * 0.15; sp.visible = q < 1.6; sp.position.set(Math.sin(i * 2.4) * 0.3 * q, 0.6 + q * 1.1, Math.cos(i * 2.4) * 0.3 * q); sp.scale.setScalar(Math.max(0.01, 1.6 - q)); });
       if (c.openT > 6) c.mesh.scale.setScalar(Math.max(0.01, 1 - (c.openT - 6) * 2)); } // opened chests stay open a while, then shrink away
     else { const p = 1 + Math.sin(G.time * 3 + c.pos.x) * 0.06; ud.glow.scale.setScalar(p);
       ud.sparks.forEach(sp => { const q = (G.time * 0.6 + sp.userData.ph) % 1.6; sp.position.set(Math.sin(sp.userData.ph * 3) * 0.45, 0.65 + q * 0.7, Math.cos(sp.userData.ph * 3) * 0.3); sp.scale.setScalar(Math.max(0.01, Math.sin(q / 1.6 * Math.PI))); sp.rotation.y = G.time * 2; }); }
