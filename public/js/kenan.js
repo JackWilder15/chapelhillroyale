@@ -3,7 +3,7 @@
 // lettered KENAN STADIUM / CHRIS SMITH FIELD, a scoreboard over one end, and the field itself — striped turf, yard
 // lines and numbers, light-blue end zones lettered CAROLINA and TAR HEELS inside an argyle border, yellow goalposts.
 import { THREE, toon, nameText } from './core.js';
-import { W, addSeg, addStair, addPoly } from './world.js';
+import { W, addSeg, addStair, addPoly, insideBuilding } from './world.js';
 
 const YD = 0.9144, FL = 120 * YD, FW = 160 / 3 * YD; // full field incl. end zones, and width
 const BLUE = '#7bafd4', NAVY = '#13294b';
@@ -67,7 +67,7 @@ export function buildKenan(scene, field) {
       quad([a0[0], y, a0[1]], [a1[0], y, a1[1]], [b1[0], y, b1[1]], [b0[0], y, b0[1]], cl);       // tread (seats)
       quad([a0[0], y0, a0[1]], [a0[0], y, a0[1]], [b0[0], y, b0[1]], [b0[0], y0, b0[1]], riser); } } // riser
   // back wall (brick) and the faces of each tunnel cut
-  const brick = new THREE.Color('#8e4a36'), top = N * RISE;
+  const brick = new THREE.Color('#cdcac2'), top = N * RISE;
   const UL0 = 50; /* the sidelines continue into the upper decks: no back wall there */
   for (let i = 0; i < M; i++) { if (inGap(i)) continue; const j = (i + 1) % M, a = ring(1, i), b = ring(1, j), side = Math.abs((a[0] + b[0]) / 2) < UL0 - 1;
     const wy0 = inPortal(i) ? KT * RISE + 0.6 : 0; // over a portal the back wall becomes a lintel
@@ -91,9 +91,9 @@ export function buildKenan(scene, field) {
     const sb = (x0, x1, y0, y1, z0, z1, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), typeof m === 'number' ? toon(m) : m); me.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); me.castShadow = me.receiveShadow = true; sg.add(me); return me; };
     const solid = (x0, x1, z0, z1, h, y0 = 0) => addPoly([L(x0, z0), L(x1, z0), L(x1, z1), L(x0, z1)], h, { y0 });
     const hw = w / 2, PH2 = KT * RISE + 0.6;
-    for (const sd of [-1, 1]) { sb(sd * hw - (sd > 0 ? 0 : 1.6), sd * hw + (sd > 0 ? 1.6 : 0), 0, PH2 + 2.4, -0.4, 2.2, 0x8e4a36); solid(Math.min(sd * hw, sd * (hw + 1.6)), Math.max(sd * hw, sd * (hw + 1.6)), -0.4, 2.2, PH2 + 2.4);
+    for (const sd of [-1, 1]) { sb(sd * hw - (sd > 0 ? 0 : 1.6), sd * hw + (sd > 0 ? 1.6 : 0), 0, PH2 + 2.4, -0.4, 2.2, 0xd4d0c6); solid(Math.min(sd * hw, sd * (hw + 1.6)), Math.max(sd * hw, sd * (hw + 1.6)), -0.4, 2.2, PH2 + 2.4);
       sb(sd * (hw + 0.8) - 0.9, sd * (hw + 0.8) + 0.9, PH2 + 2.4, PH2 + 2.7, -0.5, 2.3, 0xd8d2c4); }
-    sb(-hw, hw, PH2, PH2 + 2.4, 0.3, 2.2, 0x8e4a36); solid(-hw, hw, 0.3, 2.2, PH2 + 2.4, PH2);
+    sb(-hw, hw, PH2, PH2 + 2.4, 0.3, 2.2, 0xd4d0c6); solid(-hw, hw, 0.3, 2.2, PH2 + 2.4, PH2);
     { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#e4dfd3'; x.fillRect(0, 0, 512, 96); nameText(x, 'GATE ' + num, 512, 96);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const pl = new THREE.Mesh(new THREE.PlaneGeometry(w + 1.4, 0.9), new THREE.MeshBasicMaterial({ map: t })); pl.position.set(0, PH2 + 1.2, 2.22); sg.add(pl); }
     // forecourt paving, kiosks with a window, turnstiles
@@ -115,7 +115,7 @@ export function buildKenan(scene, field) {
   for (let i = 0; i < M; i++) { if (inGap(i) || inPortal(i)) continue; const a = ring(0, i), b = ring(0, (i + 1) % M), m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.05, 0.9, 0.25), toon(0xe9ecef)); m.position.set((a[0] + b[0]) / 2, 0.45, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(m); }
   // ---- upper decks along both sidelines (as in the concept render): a flat concourse off the top of the bowl, then
   // steeper rows of seats, a white fascia on their front, brick below, and a glazed press level crowning each deck ----
-  const UL = 50, UD0 = B1 + 2.5, URows = 21, URise = 0.55, UDep = 0.85, UY = top + 0.3, white = toon(0xf2f4f6), brickM = toon(0x8e4a36), seatM = [toon(0x8db9e0), toon(0x79a7d3)];
+  const UL = 50, UD0 = B1 + 2.5, URows = 21, URise = 0.55, UDep = 0.85, UY = top + 0.3, white = toon(0xf2f4f6), brickM = toon(0xc9c6be), seatM = [toon(0x8db9e0), toon(0x79a7d3)];
   const sign = (txt) => { const c = document.createElement('canvas'); c.width = 2048; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#f4f6f8'; x.fillRect(0, 0, 2048, 128); nameText(x, txt, 2048, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const B = (u0, u1, y0, y1, v0, v1, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(u1 - u0, y1 - y0, Math.abs(v1 - v0)), m); me.position.set((u0 + u1) / 2, (y0 + y1) / 2, (v0 + v1) / 2); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
   const rect = (u0, u1, v0, v1) => [toW(u0, v0), toW(u1, v0), toW(u1, v1), toW(u0, v1)];
@@ -196,6 +196,65 @@ export function buildKenan(scene, field) {
       addSeg(...toW(a0, V(GV)), ...toW(b0, V(GV)), 0, 2.7, 0.15); }
     W.kenanGate = { view: toW(0, V(PV1 + 14)), face: toW(0, V(F)) };
     W.kenanPortals = PORTAL_A.map((a, n) => { const i = [...portalI][n], P = ring(1, i + 0.5), Q = ring(0, i + 0.5); return { out: toW(P[0] * 1.25, P[1] * 1.25), mouth: toW(Q[0], Q[1]) }; });
+  }
+
+  // ---- the outer concourse (user's photos): a white/grey wrap all the way round — the outer walls in pale precast, a deep
+  // white overhang carried on columns, concrete paving under it, and food & team-store stands along the wall beneath ----
+  { const M2 = 256, EX = EXP, CY0 = 8, CY1 = 10.6, F0 = B1 + 2.5 + 21 * 0.85 + 8 + 0.35, sN = vz < 0 ? 1 : -1, TAU = Math.PI * 2;
+    const exitRect = (ca, sa, u0, u1, v0, v1) => { let t0 = -1e9, t1 = 1e9; for (const [d, a0, a1] of [[ca, u0, u1], [sa, v0, v1]]) { if (Math.abs(d) < 1e-9) { if (a0 > 0 || a1 < 0) return 0; continue; } let p = a0 / d, q = a1 / d; if (p > q) [p, q] = [q, p]; t0 = Math.max(t0, p); t1 = Math.min(t1, q); } return t1 >= t0 && t1 > 0 ? t1 : 0; };
+    const cs = [], Rraw = [];
+    for (let i = 0; i < M2; i++) { const a = (i / M2) * TAU, ca = Math.cos(a), sa = Math.sin(a); cs.push([ca, sa]);
+      let r = 1 / Math.pow(Math.abs(ca / A1) ** EX + Math.abs(sa / B1) ** EX, 1 / EX);
+      r = Math.max(r, exitRect(ca, sa, -UL - 5, UL + 5, -F0, F0), exitRect(ca, sa, -(A1 + 20.5), -(A1 - 2), -47.5, 47.5));
+      for (const s of [-1, 1]) r = Math.max(r, exitRect(ca, sa, A1 - 11.5, A1 + 3.5, s * (B1 - 2) - 7.5, s * (B1 - 2) + 7.5));
+      Rraw.push(r); }
+    const at = (A, i) => A[((i % M2) + M2) % M2];
+    const Rin = Rraw.map((_, i) => Math.min(at(Rraw, i - 1), at(Rraw, i), at(Rraw, i + 1), at(Rraw, i + 2)) - 0.4);
+    const Rd = Rraw.map((_, i) => { let m = 0; for (let d = -5; d <= 5; d++) m = Math.max(m, at(Rraw, i + d)); return m; });
+    const Rout = Rd.map((_, i) => { let s = 0; for (let d = -3; d <= 3; d++) s += at(Rd, i + d); return s / 7 + 7; });
+    const portalAng0 = [...portalI].map(i => ((i + 0.5) / M) * TAU), skip = new Array(M2).fill(false);
+    for (let i = 0; i < M2; i++) { const [ca, sa] = cs[i], a = (i / M2) * TAU; if (portalAng0.some(p => { const d = Math.abs(a - p) % TAU; return Math.min(d, TAU - d) < 0.1; })) continue;
+      for (let r = Rraw[i] + 0.8; r <= Rout[i] + 1; r += 0.75) if (insideBuilding(...toW(r * ca, r * sa))) { Rout[i] = r - 1.5; break; } } // stop short of a building standing close
+    const Ro2 = Rout.map((_, i) => Math.min(at(Rout, i - 1), at(Rout, i), at(Rout, i + 1)));
+    for (let i = 0; i < M2; i++) { Rout[i] = Ro2[i]; if (Rout[i] < Rraw[i] + 3.5) skip[i] = true; } // no room: no overhang on that bit
+    const portalAng = [...portalI].map(i => ((i + 0.5) / M) * TAU), angD = (a, b) => { const d = Math.abs(a - b) % TAU; return Math.min(d, TAU - d); };
+    const nearPortal = (a, w) => portalAng.some(p => angD(a, p) < w);
+    const northMid = (i, w) => { const [ca, sa] = cs[i]; return sa * sN > 0 && Math.abs(Rraw[i] * ca) < w; }; // the Gate 2 stair tower and its balconies
+    const P2 = [], C2 = [], I2 = []; const q2 = (a, b, c2, d, cl) => { const n = P2.length / 3; for (const p of [a, b, c2, d]) { P2.push(...p); C2.push(cl.r, cl.g, cl.b); } I2.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+    const soffit = new THREE.Color('#dcdedd'), roofC = new THREE.Color('#b3b7ba'), fasc = [new THREE.Color('#f4f5f3'), new THREE.Color('#eceeec')], reveal = new THREE.Color('#9fa5aa'), pave = new THREE.Color('#c9c7c1');
+    for (let i = 0; i < M2; i++) { const j = (i + 1) % M2; if (northMid(i, 11) || northMid(j, 11) || skip[i] || skip[j]) continue;
+      const [ca, sa] = cs[i], [cb, sb2] = cs[j], ai = [Rin[i] * ca, Rin[i] * sa], aj = [Rin[j] * cb, Rin[j] * sb2], oi = [Rout[i] * ca, Rout[i] * sa], oj = [Rout[j] * cb, Rout[j] * sb2];
+      q2([ai[0], CY0, ai[1]], [aj[0], CY0, aj[1]], [oj[0], CY0, oj[1]], [oi[0], CY0, oi[1]], soffit);                 // underside
+      q2([ai[0], CY1, ai[1]], [oi[0], CY1, oi[1]], [oj[0], CY1, oj[1]], [aj[0], CY1, aj[1]], roofC);                 // top
+      q2([oi[0], CY0 + 0.45, oi[1]], [oj[0], CY0 + 0.45, oj[1]], [oj[0], CY1 + 0.35, oj[1]], [oi[0], CY1 + 0.35, oi[1]], fasc[(i >> 1) & 1]); // white fascia
+      q2([oi[0], CY0, oi[1]], [oj[0], CY0, oj[1]], [oj[0], CY0 + 0.45, oj[1]], [oi[0], CY0 + 0.45, oi[1]], reveal);  // shadowed reveal under it
+      q2([ai[0], 0.045, ai[1]], [aj[0], 0.045, aj[1]], [oj[0] * 1.012, 0.045, oj[1] * 1.012], [oi[0] * 1.012, 0.045, oi[1] * 1.012], pave); // concrete paving
+      addPoly([toW(ai[0], ai[1]), toW(aj[0], aj[1]), toW(oj[0], oj[1]), toW(oi[0], oi[1])], CY1 + 0.35, { y0: CY0 }); }
+    const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); cg.setAttribute('color', new THREE.Float32BufferAttribute(C2, 3)); cg.setIndex(I2); cg.computeVertexNormals();
+    const canopy = new THREE.Mesh(cg, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); canopy.castShadow = canopy.receiveShadow = true; g.add(canopy);
+    const colM = toon(0xd8d6d0);
+    for (let i = 0; i < M2; i += 6) { const a = (i / M2) * TAU; if (nearPortal(a, 0.12) || northMid(i, 14) || skip[i]) continue; const [ca, sa] = cs[i], r = Rout[i] - 1;
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.9, CY0, 0.9), colM); c.position.set(r * ca, CY0 / 2, r * sa); c.rotation.y = -a; c.castShadow = true; g.add(c);
+      const [wx, wz] = toW(r * ca, r * sa); addPoly([[wx - 0.5, wz - 0.5], [wx + 0.5, wz - 0.5], [wx + 0.5, wz + 0.5], [wx - 0.5, wz + 0.5]], CY0, {}); }
+    // stands: a white booth with a coloured band, a counter, a dark serving window and a lettered menu board
+    const STANDS = [['HOT DOGS', '#c8372d'], ['POPCORN', '#e2a823'], ['DRINKS', '#3b7fc4'], ['PIZZA', '#d4552a'], ['NACHOS', '#e0b23a'], ['TEAM STORE', '#13294b'], ['BBQ', '#7a3b22'], ['ICE CREAM', '#e58fb4'], ['PRETZELS', '#b2742c'], ['COFFEE', '#5a3a28']];
+    const signTex = {}, sTex = (t, c) => signTex[t] ||= (() => { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 512, 128); x.fillStyle = '#ffffff'; x.fillRect(0, 108, 512, 8);
+      x.font = '900 68px Nunito, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 256, 58); const tt = new THREE.CanvasTexture(cv); tt.colorSpace = THREE.SRGBColorSpace; return tt; })();
+    const white = toon(0xf2f2ee), counter = toon(0xb9bcbf), win = toon(0x2a2f34);
+    let sn = 0;
+    for (let i = 2; i < M2; i += 5) { const a = (i / M2) * TAU; if (nearPortal(a, 0.13) || northMid(i, 18) || skip[i]) continue;
+      if (Math.abs(at(Rraw, i - 2) - Rraw[i]) > 1.6 || Math.abs(at(Rraw, i + 2) - Rraw[i]) > 1.6 || Rout[i] - Rraw[i] < 4.5 || insideBuilding(...toW((Rraw[i] + 3) * cs[i][0], (Rraw[i] + 3) * cs[i][1]))) continue; // only on a straight run of wall
+      const [name, col] = STANDS[sn++ % STANDS.length], [ca, sa] = cs[i], r = Rraw[i] + 1.0;
+      const st = new THREE.Group(); st.position.set(r * ca, 0, r * sa); st.rotation.y = Math.PI / 2 - a; g.add(st); // local +z = outward
+      const bx = (w, h, d, x, y, z, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.castShadow = true; st.add(me); };
+      bx(3.6, 2.5, 1.6, 0, 1.25, 0, white); bx(3.7, 0.35, 1.7, 0, 2.6, 0, toon(new THREE.Color(col).getHex()));
+      bx(3.2, 1.0, 0.02, 0, 1.75, 0.81, win); bx(3.6, 0.08, 0.5, 0, 1.12, 1.0, counter);
+      const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({ map: sTex(name, col) })); sg.position.set(0, 3.25, 0.4); st.add(sg);
+      bx(0.08, 0.5, 0.08, -1.4, 2.95, 0.4, counter); bx(0.08, 0.5, 0.08, 1.4, 2.95, 0.4, counter);
+      const L2 = (lx, lz) => toW(r * ca + lx * -sa + lz * ca, r * sa + lx * ca + lz * sa);
+      addPoly([L2(-1.85, -0.85), L2(1.85, -0.85), L2(1.85, 1.25), L2(-1.85, 1.25)], 2.8, {}); }
+    W.kenanConcourse = { stands: sn, rMax: Math.max(...Rout) };
+    (W.clearZones ||= []).push({ x: cx, z: cz, r: Math.max(...Rout) + 2 });
   }
   (W.clearZones ||= []).push({ x: cx, z: cz, r: Math.max(A1 + 20, B1 + 32) });
   W.kenan = { x: cx, z: cz };
