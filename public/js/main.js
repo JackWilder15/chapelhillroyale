@@ -358,7 +358,7 @@ function updatePlayer(dt) {
   // sprint while Tab (or Shift) is held and you're moving forward, not shooting, aiming or building
   const sprint = (keys.has('Tab') || (!noMouse() && shiftHeld())) && keys.has('KeyW') && !mouseL && !aimHeld() && !buildMode && p.state === 'ground';
   p.sprint = sprint;
-  let speed = p.state === 'fall' ? 26 : p.state === 'glide' ? 16 : sprint ? 11 : 7.8;
+  let speed = p.state === 'fall' ? 26 : p.state === 'glide' ? 25 : sprint ? 11 : 7.8;
   if (p.state === 'ground' && p.item && SPECIALS[p.item.id]?.speed) { speed = SPECIALS[p.item.id].speed; p.sprint = false; } // riding the scooter
   if (using) speed = 2.5; if (aimZoom > 0.5 && p.state === 'ground') speed *= 0.65;
   physics(p, mx * speed, mz * speed, keys.has('Space'), dt);
@@ -706,36 +706,47 @@ function drawAreaNames(ctx, tf, size, island) {
     ctx.fillStyle = '#fff'; ctx.fillText(n, sx, sy); }
   ctx.restore();
 }
-/* the big map, drawn once like a game-island map: deep ocean with a lighter shallows halo, the campus as an island (the play
-   area) with a pale shoreline and a drop shadow, painted with soft patches of light and shade so it reads as terrain */
+/* the big map, drawn once like a game-island map. The island is not the play polygons' straight edges: they are blurred and
+   cut at a wavy threshold, which rounds every corner into a natural coastline that bulges a little past the playable ground.
+   Deep ocean, a lighter shallows halo, a sandy beach rim, then the campus painted with soft light and shade. */
 let _styled = null;
 function styledMapBase(S, side, ox, oz, tf) {
   const key = [S, side, ox, oz].join(); if (_styled && _styled.key === key) return _styled.c;
-  const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), ik = W.mapCanvas.width / W.size;
-  const trace = p => p.forEach((q, i) => { const [a, b] = tf(q[0], q[1]); i ? x.lineTo(a, b) : x.moveTo(a, b); });
-  const land = () => { x.beginPath(); for (const p of (W.play || [])) { trace(p); x.closePath(); } };
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
+  const c = mk(), x = c.getContext('2d'), ik = W.mapCanvas.width / W.size;
   const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-  // ocean: deep blue, a touch lighter in the middle, with faint swirls
+  // 1. a soft mask of the play area
+  const raw = mk(), rx = raw.getContext('2d'); rx.fillStyle = '#fff'; rx.beginPath();
+  for (const p of (W.play || [])) { p.forEach((q, i) => { const [a, b] = tf(q[0], q[1]); i ? rx.lineTo(a, b) : rx.moveTo(a, b); }); rx.closePath(); } rx.fill();
+  const soft = mk(), sx = soft.getContext('2d'); sx.filter = `blur(${Math.round(S * 0.035)}px)`; sx.drawImage(raw, 0, 0); sx.filter = 'none';
+  const sd = sx.getImageData(0, 0, S, S).data;
+  // 2. cut it at a wavy level: low values = the coast pushes outward. Two masks: the land, and a wider one for the beach
+  const wav = (i, j) => Math.sin(i * 0.021 + 1.7) * Math.sin(j * 0.017 - 0.4) * 0.55 + Math.sin((i + j) * 0.047 + 2.3) * 0.3 + Math.sin(i * 0.09 - j * 0.071) * 0.15;
+  const cut = (lv, amp) => { const cv = mk(), cx = cv.getContext('2d'), im = cx.createImageData(S, S), d = im.data;
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const k = (j * S + i) * 4, v = sd[k + 3] / 255, t = lv + wav(i, j) * amp, a = Math.max(0, Math.min(1, (v - t) / 0.03 + 0.5));
+      d[k] = d[k + 1] = d[k + 2] = 255; d[k + 3] = a * 255; }
+    cx.putImageData(im, 0, 0); return cv; };
+  const landM = cut(0.36, 0.1), beachM = cut(0.24, 0.1);
+  const tint = (mask, fill) => { const cv = mk(), cx = cv.getContext('2d'); cx.drawImage(mask, 0, 0); cx.globalCompositeOperation = 'source-in'; cx.fillStyle = fill; cx.fillRect(0, 0, S, S); return cv; };
+  // 3. ocean
   const og = x.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.75); og.addColorStop(0, '#2b7fc4'); og.addColorStop(1, '#14497e'); x.fillStyle = og; x.fillRect(0, 0, S, S);
   for (let i = 0; i < 140; i++) { const r = 20 + rnd() * 90; x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,.025)' : 'rgba(0,20,60,.05)'; x.beginPath(); x.ellipse(rnd() * S, rnd() * S, r, r * (0.4 + rnd() * 0.5), rnd() * 3, 0, 7); x.fill(); }
-  // shallows halo round the island, then the island's drop shadow
-  x.save(); x.lineJoin = 'round'; for (const [w, col] of [[70, 'rgba(90,185,235,.22)'], [42, 'rgba(110,200,240,.35)'], [20, 'rgba(150,220,245,.55)']]) { land(); x.strokeStyle = col; x.lineWidth = w; x.stroke(); }
-  land(); x.shadowColor = 'rgba(5,25,55,.6)'; x.shadowBlur = 14; x.shadowOffsetY = 6; x.fillStyle = '#e8dcb0'; x.fill(); x.restore();
-  // the campus, clipped to the island, painted over with soft patches of light and shade and a little extra colour
-  x.save(); land(); x.clip();
-  x.drawImage(W.mapCanvas, (ox + W.size / 2) * ik, (oz + W.size / 2) * ik, side * ik, side * ik, 0, 0, S, S);
-  x.globalCompositeOperation = 'soft-light';
-  for (let i = 0; i < 260; i++) { const r = 15 + rnd() * 70, px = rnd() * S, py = rnd() * S, g = x.createRadialGradient(px, py, 0, px, py, r), l = rnd() < 0.5;
-    g.addColorStop(0, l ? 'rgba(255,255,210,.55)' : 'rgba(0,40,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); }
-  x.globalCompositeOperation = 'saturation'; x.fillStyle = 'rgba(80,200,60,.25)'; x.fillRect(0, 0, S, S);
-  x.globalCompositeOperation = 'source-over';
-  const vg = x.createRadialGradient(S / 2, S / 2, S * 0.2, S / 2, S / 2, S * 0.7); vg.addColorStop(0, 'rgba(255,255,220,.06)'); vg.addColorStop(1, 'rgba(0,30,0,.12)'); x.fillStyle = vg; x.fillRect(0, 0, S, S);
-  x.restore();
-  // pale shoreline on the island's outer edge only (where play polygons overlap, the inner edges are skipped)
-  x.save(); x.lineJoin = 'round'; x.strokeStyle = '#f4ecc8'; x.lineWidth = 4;
-  for (const p of (W.play || [])) { x.save(); for (const o of W.play) if (o !== p) { x.beginPath(); x.rect(0, 0, S, S); trace(o); x.closePath(); x.clip('evenodd'); }
-    x.beginPath(); trace(p); x.closePath(); x.stroke(); x.restore(); }
-  x.restore();
+  // 4. shallows: the beach mask blown up and blurred in light blue, a few times wider each pass
+  const shal = tint(beachM, '#8fd3f2');
+  for (const [b, a] of [[60, 0.35], [34, 0.45], [16, 0.55]]) { x.save(); x.filter = `blur(${b}px)`; x.globalAlpha = a; x.drawImage(shal, 0, 0); x.restore(); }
+  // 5. the island's shadow on the water, the sandy beach, then the land
+  x.save(); x.shadowColor = 'rgba(5,25,55,.55)'; x.shadowBlur = 12; x.shadowOffsetY = 5; x.drawImage(tint(beachM, '#efe0a8'), 0, 0); x.restore();
+  const land = mk(), lx = land.getContext('2d');
+  lx.fillStyle = '#5fa63f'; lx.fillRect(0, 0, S, S);
+  lx.drawImage(W.mapCanvas, (ox + W.size / 2) * ik, (oz + W.size / 2) * ik, side * ik, side * ik, 0, 0, S, S);
+  lx.globalCompositeOperation = 'soft-light';
+  for (let i = 0; i < 260; i++) { const r = 15 + rnd() * 70, px = rnd() * S, py = rnd() * S, gr = lx.createRadialGradient(px, py, 0, px, py, r), l = rnd() < 0.5;
+    gr.addColorStop(0, l ? 'rgba(255,255,210,.55)' : 'rgba(0,40,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lx.fillStyle = gr; lx.fillRect(px - r, py - r, r * 2, r * 2); }
+  lx.globalCompositeOperation = 'saturation'; lx.fillStyle = 'rgba(80,200,60,.25)'; lx.fillRect(0, 0, S, S);
+  lx.globalCompositeOperation = 'source-over';
+  // grass fades in from the beach: an inner shade along the coast
+  lx.globalCompositeOperation = 'destination-in'; lx.drawImage(landM, 0, 0); lx.globalCompositeOperation = 'source-over';
+  x.drawImage(land, 0, 0);
   _styled = { key, c }; return c;
 }
 // ---------------- POI labels seen from the sky (no longer used) ----------------

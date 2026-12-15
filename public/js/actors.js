@@ -519,7 +519,7 @@ export function physics(a, wishX, wishZ, jump, dt) {
   if (a.state === 'fall') {
     v.x = wishX; v.z = wishZ; v.y = Math.max(v.y - GRAVITY * dt, -48);
   } else if (a.state === 'glide') {
-    v.x += (wishX - v.x) * Math.min(1, dt * 3); v.z += (wishZ - v.z) * Math.min(1, dt * 3); v.y = -7.5;
+    v.x += (wishX - v.x) * Math.min(1, dt * 4); v.z += (wishZ - v.z) * Math.min(1, dt * 4); v.y = -9;
   } else {
     const k = a.onGround ? 14 : 3;
     v.x += (wishX - v.x) * Math.min(1, dt * k); v.z += (wishZ - v.z) * Math.min(1, dt * k);
