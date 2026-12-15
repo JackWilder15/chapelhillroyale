@@ -765,8 +765,8 @@ function bellTower(p) {
       addPoly(lrect(cu - hw, cv - hw, cu + hw, cv + hw), (PH - 1.1) * SY); }
   }
   // entablature, cornice and roof balustrade of the pavilion
-  ringBox(S + 0.15, 2.5, 0.75, STONE, PH - 0.72);
-  ringBox(S + 0.4, 2.5, 0.3, STONE2, PH - 0.2);
+  ringBox(S + 0.15, 2.7, 0.75, STONE, PH - 0.72); /* inner edge buried in the shaft wall: no stone strip fighting the wall inside */
+  ringBox(S + 0.4, 2.7, 0.3, STONE2, PH - 0.2);
   const balustrade = (half, y, h = 0.9) => {
     for (let f = 0; f < 4; f++) { const ry = f * Math.PI / 2, nx = Math.sin(ry), nz = Math.cos(ry);
       box(2 * half, 0.16, 0.34, STONE, nx * half, y + h, nz * half, ry); box(2 * half, 0.14, 0.3, STONE, nx * half, y + 0.07, nz * half, ry);
@@ -777,15 +777,19 @@ function bellTower(p) {
   balustrade(S + 0.2, PH);
   // inner core room under the shaft (closed doors)
   // the core room under the shaft is hollow now, with an open doorway on one side and stairs inside up to the belfry
-  const brD = toon(BR, { side: THREE.DoubleSide, emissive: 0x3b2018, noCache: true }); // a little self-light so the inside of the shaft isn't pitch dark
-  { const cb = (wd, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), brD); m.position.set(x, y, z); m.userData.noRecv = true; g.add(m); }; /* enclosed: lit by its own glow, no noisy sun shadows */
+  const brD = toon(BR, { noCache: true }), lin = toon(0xc4bfb5, { emissive: 0x2a2a2a, noCache: true }); /* brick outside; inside, a pale plaster liner (no brown) */ // a little self-light so the inside of the shaft isn't pitch dark
+  { const cb = (wd, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), lin); m.position.set(x, y, z); m.userData.noRecv = true; g.add(m); }; /* enclosed: lit by its own glow, no noisy sun shadows */
     const ch = PH - 1.1; cb(5.6, ch, 0.3, 0, ch / 2, -2.75); cb(0.3, ch, 5.6, -2.75, ch / 2, 0); cb(0.3, ch, 5.6, 2.75, ch / 2, 0);
+    { const lm = (wd, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), lin); m.position.set(x, y, z); m.userData.noRecv = true; g.add(m); }; lm(5.0, ch, 0.02, 0, ch / 2, -2.59); lm(0.02, ch, 5.0, -2.59, ch / 2, 0); lm(0.02, ch, 5.0, 2.59, ch / 2, 0); lm(1.6, ch, 0.02, -1.8, ch / 2, 2.59); lm(1.6, ch, 0.02, 1.8, ch / 2, 2.59);
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 5.2), toon(0xcfc9bd, { polygonOffset: true, polygonOffsetFactor: -2 })); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.06; g.add(fl); } // pale walls and a stone floor inside
     cb(2.0, ch, 0.3, -1.8, ch / 2, 2.75); cb(2.0, ch, 0.3, 1.8, ch / 2, 2.75); cb(1.6, ch - 3.2, 0.3, 0, 3.2 + (ch - 3.2) / 2, 2.75);
-    for (let f = 1; f < 4; f++) { const ry = f * Math.PI / 2; box(1.3, 2.6, 0.06, 0x4e3b30, Math.sin(ry) * 2.96, 1.84, Math.cos(ry) * 2.96, ry); } }
+    for (let f = 1; f < 4; f++) { const ry = f * Math.PI / 2; box(1.3, 2.6, 0.06, 0x6b7177, Math.sin(ry) * 2.96, 1.84, Math.cos(ry) * 2.96, ry); } }
   // the shaft
   const W2 = 2.8, T0 = PH, T1 = 32.5;
   { const sw = (wd, d, x, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, T1 - T0 + 1.2, d), brD); m.position.set(x, (T0 + T1) / 2 - 0.6, z); m.userData.noRecv = true; g.add(m); };
-    sw(2 * W2, 0.3, 0, W2 - 0.15); sw(2 * W2, 0.3, 0, -(W2 - 0.15)); sw(0.3, 2 * W2 - 0.6, W2 - 0.15, 0); sw(0.3, 2 * W2 - 0.6, -(W2 - 0.15), 0); } // hollow: nothing inside but the stairs
+    sw(2 * W2, 0.3, 0, W2 - 0.15); sw(2 * W2, 0.3, 0, -(W2 - 0.15)); sw(0.3, 2 * W2 - 0.6, W2 - 0.15, 0); sw(0.3, 2 * W2 - 0.6, -(W2 - 0.15), 0);
+    const ln = (wd, d, x, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, T1 - T0 + 1.2, d), lin); m.position.set(x, (T0 + T1) / 2 - 0.6, z); m.userData.noRecv = true; g.add(m); };
+    const I = W2 - 0.25; ln(2 * I + 0.06, 0.12, 0, I); ln(2 * I + 0.06, 0.12, 0, -I); ln(0.12, 2 * I + 0.06, I, 0); ln(0.12, 2 * I + 0.06, -I, 0); } /* thick enough to cover the shaft walls' brick underside where they sit on the core room */ // hollow: nothing inside but the stairs
   for (let f = 0; f < 4; f++) { const ry = f * Math.PI / 2, nx = Math.sin(ry), nz = Math.cos(ry);
     for (const y of [10.5, 16.5, 22.5]) for (const u of [-0.75, 0.75]) {
       box(0.5, 0.85, 0.08, STONE, nx * (W2 + 0.02) + Math.cos(ry) * u, y, nz * (W2 + 0.02) - Math.sin(ry) * u, ry);
