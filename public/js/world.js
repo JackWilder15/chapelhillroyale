@@ -14,6 +14,7 @@ import { buildCemetery } from './cemetery.js';
 import { buildCarmichael } from './carmichael.js';
 import { buildROTC } from './rotc.js';
 import { buildChase, buildRamsHead, buildRamsCourtyard } from './ramshead.js';
+import { buildSASB, buildKouryPergola, buildManningRidge } from './southcampus.js';
 import { buildDorrance, buildHooker } from './fields.js';
 import { buildOldEast } from './oldeast.js';
 import { buildMemorial } from './memorial.js';
@@ -542,6 +543,7 @@ function buildBuildings(map, scene) {
     if (b.lm === 'battle' || b.lm === 'parkpl') continue; // custom-built in studycenter.js / parkplace.js
     if (b.t === 'grandstand' && (b.n === 'Grandstands & Pressbox' || b.p.some(q => q[0] > 540 && q[0] < 655 && q[1] > 395 && q[1] < 440))) continue; // Dorrance's stands are built in fields.js
     if (b.n === 'Cobb Parking Deck') continue; // built open, level by level, in cobb.js
+    if (b.lm === 'pergola') continue; // built as a brick-and-timber pergola in southcampus.js
     if (b.t === 'roof') { /* a porch roof / canopy: a thin slab on corner posts, open underneath (not a solid block) */
       const sh = new THREE.Shape(b.p.map(([x, z]) => new THREE.Vector2(x, -z)));
       const cg = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false }); cg.rotateX(-Math.PI / 2); cg.translate(0, 3.4, 0);
@@ -1492,6 +1494,9 @@ export function buildWorld(map, scene, hi) {
   { const cb = map.buildings.find(b => b.n === 'Chase Dining Hall'); if (cb) try { buildChase(scene, cb); } catch (e) { console.warn('chase', e); } }
   { const rb = map.buildings.find(b => b.n === "Ram's Head Recreation Center"); if (rb) try { buildRamsHead(scene, rb); } catch (e) { console.warn('rams head', e); } }
   try { buildRamsCourtyard(scene, map); } catch (e) { console.warn('rams courtyard', e); }
+  try { buildSASB(scene, map); } catch (e) { console.warn('sasb', e); }
+  { const kp = map.buildings.find(b => b.lm === 'pergola'); if (kp) try { buildKouryPergola(scene, kp); } catch (e) { console.warn('pergola', e); } }
+  try { buildManningRidge(scene, map); } catch (e) { console.warn('manning ridge', e); }
   try { buildCemetery(scene, map); } catch (e) { console.warn('cemetery', e); }
   try { W.mergedSaved = mergeStatic(scene, scene.children.slice(lmStart)); } catch (e) { console.warn('merge', e); }
   buildTrees(map, scene);
