@@ -617,7 +617,13 @@ function buildBuildings(map, scene) {
   // glass panes: one instanced, see-through mesh; each pane is also a thin collision wall until it is broken
   W._wins = bufs.windows;
   if (bufs.windows.length) {
-    const n = bufs.windows.length, gm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x3f5f78, transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.45, side: THREE.DoubleSide, depthWrite: false }), n);
+    /* sash windows: see-through glass divided into panes by white muntins (3 across, 2 rows in each sash) and a meeting rail */
+    const paneTex = (() => { const c = document.createElement('canvas'); c.width = 96; c.height = 128; const x = c.getContext('2d');
+      x.fillStyle = 'rgba(63,95,120,0.55)'; x.fillRect(0, 0, 96, 128); x.fillStyle = 'rgba(190,215,235,0.18)'; x.fillRect(0, 0, 96, 40);
+      x.fillStyle = '#f4f1ea'; for (const cx of [31, 63]) x.fillRect(cx, 0, 3, 128); for (const cy of [31, 95]) x.fillRect(0, cy, 96, 3); x.fillRect(0, 61, 96, 6);
+      x.fillRect(0, 0, 96, 3); x.fillRect(0, 125, 96, 3); x.fillRect(0, 0, 3, 128); x.fillRect(93, 0, 3, 128);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
+    const n = bufs.windows.length, gm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ map: paneTex, color: 0xffffff, transparent: true, roughness: 0.1, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false }), n);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), UPv = new THREE.Vector3(0, 1, 0);
     W.glassList = [];
     bufs.windows.forEach((wd, i) => {
