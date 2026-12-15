@@ -50,15 +50,19 @@ export function buildKenan(scene, field) {
     const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.64, 8), gold); cb.rotation.x = Math.PI / 2; cb.position.set(u, 3.05, 0); g.add(cb);
     for (const z of [-2.82, 2.82]) add(new THREE.CylinderGeometry(0.06, 0.06, 6.1, 8), u, 3.05 + 3.05, z); }
   // the bowl: a squared-off oval of seating rows from just off the field to the top, 36 rows of 0.5 m rise
-  const A0 = 64, B0 = 36, A1 = 92, B1 = 76, N = 36, RISE = 0.5, M = 128, EXP = 4.2, GAP = 7;
+  const A0 = 64, B0 = 36, A1 = 92, B1 = 76, N = 36, RISE = 0.5, M = 128, EXP = 4.2, GAP = 7, KT = 8;
   /* a squared-off oval sampled at even angles from the centre, so every slice of seating is a narrow wedge */
   const ring = (f, i) => { const a = (i / M) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), A = A0 + (A1 - A0) * f, B = B0 + (B1 - B0) * f;
     const r = 1 / Math.pow(Math.abs(ca / A) ** EXP + Math.abs(sa / B) ** EXP, 1 / EXP); return [r * ca, r * sa]; };
-  const inGap = i => { const [u, v] = ring(0.5, i + 0.5); return Math.abs(v) < GAP && Math.abs(u) > A0 - 2; }; // tunnels through both ends
+  const inGap = () => false; // the ends are closed: seats run right round behind both goalposts
+  /* the way in: four ground-level portals through the corners of the bowl, each under the seats (rows above KT carry on overhead) */
+  const PORTAL_A = [0.45, -0.45, Math.PI - 0.95]; /* the south-west corner is hemmed in by buildings: no gate there */
+  const portalI = new Set(PORTAL_A.map(a => ((Math.round(a / (Math.PI * 2) * M) % M) + M) % M));
+  const inPortal = i => portalI.has(((i % M) + M) % M);
   const pos = [], col = [], idx = []; const seatA = new THREE.Color('#8db9e0'), seatB = new THREE.Color('#79a7d3'), aisle = new THREE.Color('#b9bcbf'), riser = new THREE.Color('#9aa2a8');
   const quad = (a, b, c2, d, cl) => { const n = pos.length / 3; for (const p of [a, b, c2, d]) { pos.push(...p); col.push(cl.r, cl.g, cl.b); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
   for (let k = 0; k < N; k++) { const f0 = k / N, f1 = (k + 1) / N, y = (k + 1) * RISE, y0 = k * RISE;
-    for (let i = 0; i < M; i++) { if (inGap(i)) continue; const j = (i + 1) % M, a0 = ring(f0, i), b0 = ring(f0, j), a1 = ring(f1, i), b1 = ring(f1, j);
+    for (let i = 0; i < M; i++) { if (inGap(i) || (inPortal(i) && k < KT)) continue; const j = (i + 1) % M, a0 = ring(f0, i), b0 = ring(f0, j), a1 = ring(f1, i), b1 = ring(f1, j);
       const cl = i % 8 === 0 ? aisle : (k % 2 ? seatA : seatB);
       quad([a0[0], y, a0[1]], [a1[0], y, a1[1]], [b1[0], y, b1[1]], [b0[0], y, b0[1]], cl);       // tread (seats)
       quad([a0[0], y0, a0[1]], [a0[0], y, a0[1]], [b0[0], y, b0[1]], [b0[0], y0, b0[1]], riser); } } // riser
@@ -66,19 +70,49 @@ export function buildKenan(scene, field) {
   const brick = new THREE.Color('#8e4a36'), top = N * RISE;
   const UL0 = 50; /* the sidelines continue into the upper decks: no back wall there */
   for (let i = 0; i < M; i++) { if (inGap(i)) continue; const j = (i + 1) % M, a = ring(1, i), b = ring(1, j), side = Math.abs((a[0] + b[0]) / 2) < UL0 - 1;
-    if (!side) quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], top + 1.2, b[1]], [a[0], top + 1.2, a[1]], brick); if (!side) quad([b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], top + 1.2, a[1]], [b[0], top + 1.2, b[1]], brick);
-    if (!side) addSeg(...toW(a[0], a[1]), ...toW(b[0], b[1]), 0, top + 1.2, 0.35);
+    const wy0 = inPortal(i) ? KT * RISE + 0.6 : 0; // over a portal the back wall becomes a lintel
+    if (!side) quad([a[0], wy0, a[1]], [b[0], wy0, b[1]], [b[0], top + 1.2, b[1]], [a[0], top + 1.2, a[1]], brick); if (!side) quad([b[0], wy0, b[1]], [a[0], wy0, a[1]], [a[0], top + 1.2, a[1]], [b[0], top + 1.2, b[1]], brick);
+    if (!side) addSeg(...toW(a[0], a[1]), ...toW(b[0], b[1]), wy0, top + 1.2, 0.35);
     // collision: walkable slope from the field edge to the top row along this slice
-    const i0 = ring(0, i + 0.5), o0 = ring(1, i + 0.5), du = o0[0] - i0[0], dv = o0[1] - i0[1], len = Math.hypot(du, dv), tu = -dv / len, tv = du / len, wid = Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.4;
+    const fs = inPortal(i) ? KT / N : 0, i0 = ring(fs, i + 0.5), o0 = ring(1, i + 0.5), du = o0[0] - i0[0], dv = o0[1] - i0[1], len = Math.hypot(du, dv), tu = -dv / len, tv = du / len, wid = Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.4;
     const [ox, oz] = toW(i0[0] - tu * wid / 2, i0[1] - tv * wid / 2), [ax, az] = toW(i0[0] - tu * wid / 2 + du / len, i0[1] - tv * wid / 2 + dv / len), [bx, bz] = toW(i0[0] + tu * wid / 2, i0[1] + tv * wid / 2);
-    addStair({ ox, oz, ux: ax - ox, uz: az - oz, vx: (bx - ox) / wid, vz: (bz - oz) / wid, len, wid, y0: RISE, y1: top }); }
-  for (let i = 0; i < M; i++) if (inGap(i) !== inGap((i + 1) % M)) { const e = inGap(i) ? i : i + 1; // tunnel side walls
+    addStair({ ox, oz, ux: ax - ox, uz: az - oz, vx: (bx - ox) / wid, vz: (bz - oz) / wid, len, wid, y0: inPortal(i) ? (KT + 1) * RISE : RISE, y1: top }); }
+  for (let i = 0; i < M; i++) if (inPortal(i) !== inPortal((i + 1) % M)) { const e = inPortal(i) ? i : i + 1; // portal side walls
     for (let k = 0; k < N; k++) { const a = ring(k / N, e), b = ring((k + 1) / N, e); quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], (k + 1) * RISE, b[1]], [a[0], (k + 1) * RISE, a[1]], riser); quad([b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], (k + 1) * RISE, a[1]], [b[0], (k + 1) * RISE, b[1]], riser); }
     const a = ring(0, e), b = ring(1, e); addSeg(...toW(a[0], a[1]), ...toW(b[0], b[1]), 0, top, 0.3); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
   const bowl = new THREE.Mesh(geo, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); bowl.castShadow = bowl.receiveShadow = true; g.add(bowl);
+  // ---- gates at the four corner portals: a brick gatehouse arch on the back wall (lettered GATE n), a paved forecourt,
+  // ticket kiosks and turnstiles, and a fence line with gate piers (hipped caps) and open iron gates you walk in through ----
+  PORTAL_A.forEach((a, n) => { const i = [...portalI][n], P = ring(1, i + 0.5), Q = ring(0.85, i + 0.5), L0 = Math.hypot(P[0] - Q[0], P[1] - Q[1]), du = (P[0] - Q[0]) / L0, dv = (P[1] - Q[1]) / L0;
+    const w = Math.hypot(ring(1, i)[0] - ring(1, i + 1)[0], ring(1, i)[1] - ring(1, i + 1)[1]), fl = n < 2 ? 12 : 7, num = n + 3;
+    const sg = new THREE.Group(); sg.position.set(P[0], 0, P[1]); sg.rotation.y = Math.atan2(du, dv); g.add(sg); // local +z = outward, local x across
+    const L = (lx, lz) => toW(P[0] + lx * dv + lz * du, P[1] - lx * du + lz * dv); // local (x across, z out) -> world
+    const sb = (x0, x1, y0, y1, z0, z1, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), typeof m === 'number' ? toon(m) : m); me.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); me.castShadow = me.receiveShadow = true; sg.add(me); return me; };
+    const solid = (x0, x1, z0, z1, h, y0 = 0) => addPoly([L(x0, z0), L(x1, z0), L(x1, z1), L(x0, z1)], h, { y0 });
+    const hw = w / 2, PH2 = KT * RISE + 0.6;
+    for (const sd of [-1, 1]) { sb(sd * hw - (sd > 0 ? 0 : 1.6), sd * hw + (sd > 0 ? 1.6 : 0), 0, PH2 + 2.4, -0.4, 2.2, 0x8e4a36); solid(Math.min(sd * hw, sd * (hw + 1.6)), Math.max(sd * hw, sd * (hw + 1.6)), -0.4, 2.2, PH2 + 2.4);
+      sb(sd * (hw + 0.8) - 0.9, sd * (hw + 0.8) + 0.9, PH2 + 2.4, PH2 + 2.7, -0.5, 2.3, 0xd8d2c4); }
+    sb(-hw, hw, PH2, PH2 + 2.4, 0.3, 2.2, 0x8e4a36); solid(-hw, hw, 0.3, 2.2, PH2 + 2.4, PH2);
+    { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#e4dfd3'; x.fillRect(0, 0, 512, 96); nameText(x, 'GATE ' + num, 512, 96);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const pl = new THREE.Mesh(new THREE.PlaneGeometry(w + 1.4, 0.9), new THREE.MeshBasicMaterial({ map: t })); pl.position.set(0, PH2 + 1.2, 2.22); sg.add(pl); }
+    // forecourt paving, kiosks with a window, turnstiles
+    sb(-hw - 6, hw + 6, 0.02, 0.07, 0, fl + 3, 0xa65640); for (const x of [-hw - 6, 0, hw + 6]) sb(x - 0.4, x + 0.4, 0.07, 0.08, 0, fl + 3, 0xd8d4ca);
+    for (const sd of [-1, 1]) { const kx = sd * (hw + 4.2); sb(kx - 1.3, kx + 1.3, 0, 2.6, fl - 4, fl - 1.8, 0xe8e4da); sb(kx - 1.45, kx + 1.45, 2.6, 2.85, fl - 4.15, fl - 1.65, 0x8f959b); sb(kx - 0.8, kx + 0.8, 1.1, 2.1, fl - 1.81, fl - 1.79, new THREE.MeshStandardMaterial({ color: 0x24323d, roughness: 0.2, metalness: 0.3 })); solid(kx - 1.3, kx + 1.3, fl - 4, fl - 1.8, 2.85); }
+    for (let k = -1; k <= 1; k++) { const x = k * (w / 3.2); sb(x - 0.18, x + 0.18, 0, 1.0, 4.2, 4.9, 0x9aa0a6); sb(x - 0.55, x + 0.55, 0.85, 0.9, 4.5, 4.6, 0xc9ced3); }
+    // gate piers with hipped caps, open gates, fence wings
+    const cap = toon(0xb7bcc0);
+    for (const sd of [-1, 1]) { const px = sd * (hw + 1.6); sb(px - 0.9, px + 0.9, 0, 3.4, fl - 0.9, fl + 0.9, 0xd6d1c6); solid(px - 0.9, px + 0.9, fl - 0.9, fl + 0.9, 4.6);
+      const c = new THREE.Mesh(new THREE.ConeGeometry(1.4, 1.1, 4), cap); c.rotation.y = Math.PI / 4; c.position.set(px, 3.95, fl); sg.add(c);
+      const gate = new THREE.Group(); gate.position.set(px - sd * 0.9, 0, fl); gate.rotation.y = sd * 1.25; sg.add(gate); // swung open inward
+      for (let b = 0.2; b < hw + 0.6; b += 0.3) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.4, 0.05), toon(0x9a9c98)); bar.position.set(-sd * b, 1.3, 0); gate.add(bar); }
+      for (const y of [0.25, 2.45]) { const r = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.6, 0.07, 0.07), toon(0x9a9c98)); r.position.set(-sd * (hw + 0.6) / 2, y, 0); gate.add(r); }
+      const fx0 = px + sd * 0.9, fx1 = px + sd * 9; for (let b = Math.min(fx0, fx1); b <= Math.max(fx0, fx1); b += 0.35) sb(b - 0.03, b + 0.03, 0.1, 2.6, fl - 0.03, fl + 0.03, 0x9a9c98);
+      for (const y of [0.25, 2.5]) sb(Math.min(fx0, fx1), Math.max(fx0, fx1), y, y + 0.08, fl - 0.05, fl + 0.05, 0x9a9c98);
+      addSeg(...L(fx0, fl), ...L(fx1, fl), 0, 2.7, 0.15); }
+  });
   // a low wall round the field in front of the first row
-  for (let i = 0; i < M; i++) { if (inGap(i)) continue; const a = ring(0, i), b = ring(0, (i + 1) % M), m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.05, 0.9, 0.25), toon(0xe9ecef)); m.position.set((a[0] + b[0]) / 2, 0.45, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(m); }
+  for (let i = 0; i < M; i++) { if (inGap(i) || inPortal(i)) continue; const a = ring(0, i), b = ring(0, (i + 1) % M), m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.05, 0.9, 0.25), toon(0xe9ecef)); m.position.set((a[0] + b[0]) / 2, 0.45, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(m); }
   // ---- upper decks along both sidelines (as in the concept render): a flat concourse off the top of the bowl, then
   // steeper rows of seats, a white fascia on their front, brick below, and a glazed press level crowning each deck ----
   const UL = 50, UD0 = B1 + 2.5, URows = 21, URise = 0.55, UDep = 0.85, UY = top + 0.3, white = toon(0xf2f4f6), brickM = toon(0x8e4a36), seatM = [toon(0x8db9e0), toon(0x79a7d3)];
@@ -104,8 +138,7 @@ export function buildKenan(scene, field) {
   }
   // ---- the Blue Zone closing the west end: brick, a grey roof, with the tunnel running through underneath ----
   { const u0 = -(A1 + 18), u1 = -(A1 - 2), h = top + 9;
-    for (const [v0, v1] of [[-46, -GAP - 1], [GAP + 1, 46]]) { B(u0, u1, 0, h, v0, v1, brickM); addPoly(rect(u0, u1, v0, v1), h, {}); }
-    B(u0, u1, 6, h, -GAP - 1, GAP + 1, brickM); addPoly(rect(u0, u1, -GAP - 1, GAP + 1), h, { y0: 6 });
+    B(u0, u1, 0, h, -46, 46, brickM); addPoly(rect(u0, u1, -46, 46), h, {}); // solid now: the end behind the goalposts is closed
     B(u0 - 1, u1 + 1, h, h + 0.6, -47, 47, toon(0x8f959b)); B(u1 - 0.02, u1 + 0.02, top - 2, top + 6, -40, 40, new THREE.MeshStandardMaterial({ color: 0x24323d, roughness: 0.15, metalness: 0.4 }));
     for (const v of [-24, 24]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, h + 2, 24), brickM); t.position.set(u0 + 2, (h + 2) / 2, v); g.add(t); } }
   // ---- two video boards in Carolina colours, on brick towers in the east corners, angled toward the field ----
@@ -162,6 +195,7 @@ export function buildKenan(scene, field) {
       for (const y of [0.25, 2.5]) B(a0, b0, y, y + 0.08, V(GV - 0.05), V(GV + 0.05), iron);
       addSeg(...toW(a0, V(GV)), ...toW(b0, V(GV)), 0, 2.7, 0.15); }
     W.kenanGate = { view: toW(0, V(PV1 + 14)), face: toW(0, V(F)) };
+    W.kenanPortals = PORTAL_A.map((a, n) => { const i = [...portalI][n], P = ring(1, i + 0.5), Q = ring(0, i + 0.5); return { out: toW(P[0] * 1.25, P[1] * 1.25), mouth: toW(Q[0], Q[1]) }; });
   }
   (W.clearZones ||= []).push({ x: cx, z: cz, r: Math.max(A1 + 20, B1 + 32) });
   W.kenan = { x: cx, z: cz };
