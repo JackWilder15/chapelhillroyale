@@ -78,6 +78,9 @@ export function buildPaulGreen(scene, b) {
     else { x.font = '800 18px Nunito, Arial, sans-serif'; x.fillText('THE PLAYMAKERS', 96, 40); x.fillText('2026/27 SEASON', 96, 64); x.fillStyle = ['#e0a33a', '#7fc4e8', '#e86a5a'][k % 3]; x.beginPath(); x.arc(96, 118, 26, 0, 7); x.fill(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   for (let i = 0; i + 1 < cols.length; i++) { const [ax, az] = cols[i], [bx2, bz] = cols[i + 1], [, , e] = at((cols[i][2] + cols[i + 1][2]) / 2, CD);
+    { const segD = (px, pz) => { let d = 1e9; for (let j = 0; j < b.p.length; j++) { const P = b.p[j], Q = b.p[(j + 1) % b.p.length], ex = Q[0] - P[0], ez = Q[1] - P[1], L2 = ex * ex + ez * ez || 1; let t = ((px - P[0]) * ex + (pz - P[1]) * ez) / L2; t = Math.max(0, Math.min(1, t)); d = Math.min(d, Math.hypot(px - P[0] - ex * t, pz - P[1] - ez * t)); } return d; };
+      let clip = false; for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) { const px = ax + (bx2 - ax) * f - e.nx * 0.1, pz = az + (bz - az) * f - e.nz * 0.1; if (pointInPoly(px, pz, b.p) || segD(px, pz) < 1.2) clip = true; }
+      if (clip) continue; } // a banner strung across a bend would cut into the wall: leave that bay without one
     const m = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(bx2 - ax, bz - az) - 0.9, 1.9), new THREE.MeshBasicMaterial({ map: ban(i), side: THREE.DoubleSide })); m.position.set((ax + bx2) / 2 - e.nx * 0.1, CH - 1.15, (az + bz) / 2 - e.nz * 0.1); m.rotation.y = Math.atan2(e.nx, e.nz); g.add(m); }
   // glass doors behind the canopy, and steps up from the street
   { const s = dist / 2, [x, z, e] = at(s, 0.08); const d = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.2), new THREE.MeshStandardMaterial({ color: GLASS, roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.6 })); d.position.set(x, 1.6, z); d.rotation.y = Math.atan2(e.nx, e.nz); g.add(d); }
