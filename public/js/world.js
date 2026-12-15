@@ -1038,6 +1038,42 @@ function stripeTex() {
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+
+/* big open lawns get planted: a grid over the map marks lawn (green on the ground map, not a sports pitch, a building or a
+   cleared landmark); a distance pass finds the cells far from any edge or existing tree, and those get scattered trees,
+   flower beds and extra grass. Returns the new tree points; flowers and tuft spots go to W.fieldFlowers / W.fieldGrass */
+function plantEmptyFields(map, trees, clear) {
+  const img = W.mapCanvas.getContext('2d').getImageData(0, 0, W.mapCanvas.width, W.mapCanvas.height).data, px = W.mapCanvas.width, b = W.bounds, S = 6;
+  const pitches = map.areas.filter(a => a.k === 'pitch' || a.k === 'parking' || a.k === 'plaza' || a.k === 'water');
+  const nx = Math.ceil((b[2] - b[0]) / S), nz = Math.ceil((b[3] - b[1]) / S), D = new Float32Array(nx * nz), BIG = 1e9;
+  const green = (x, z) => { const [u, v] = worldToMap(x, z, px), i = ((v | 0) * px + (u | 0)) * 4; return img[i + 1] > img[i] + 25 && img[i + 1] > img[i + 2] + 25; };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = b[0] + (i + 0.5) * S, z = b[1] + (j + 0.5) * S;
+    const lawn = green(x, z) && green(x - 2.5, z - 2.5) && green(x + 2.5, z + 2.5) && !insideBuilding(x, z) && !clear(x, z) && !pitches.some(a => pointInPoly(x, z, a.p));
+    D[j * nx + i] = lawn ? BIG : 0; }
+  for (const [x, z] of trees) { const i = Math.floor((x - b[0]) / S), j = Math.floor((z - b[1]) / S); if (i >= 0 && j >= 0 && i < nx && j < nz) D[j * nx + i] = 0; }
+  // two-pass chamfer distance (in cells) to the nearest non-lawn cell or tree
+  const at = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz) ? BIG : D[j * nx + i]; // the map edge is not an edge of a lawn
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (D[k]) D[k] = Math.min(D[k], at(i - 1, j) + 1, at(i, j - 1) + 1, at(i - 1, j - 1) + 1.41, at(i + 1, j - 1) + 1.41); }
+  for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) { const k = j * nx + i; if (D[k]) D[k] = Math.min(D[k], at(i + 1, j) + 1, at(i, j + 1) + 1, at(i + 1, j + 1) + 1.41, at(i - 1, j + 1) + 1.41); }
+  const out = [], flowers = [], grass = [], far = (x, z, r) => out.every(t => Math.abs(t[0] - x) > r || Math.abs(t[1] - z) > r || Math.hypot(t[0] - x, t[1] - z) > r);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const d = D[j * nx + i]; if (d < 2 || d > 7) continue; // at least ~12 m of open lawn all round, but on campus (not the open country far from any path or building)
+    const x = b[0] + (i + 0.5) * S + rand(-2.5, 2.5), z = b[1] + (j + 0.5) * S + rand(-2.5, 2.5);
+    grass.push([x, z]);
+    if (d >= 2.4 && Math.random() < 0.3 && far(x, z, 11)) { out.push([x, z]); // a tree, sometimes with a ring of flowers at its foot
+      if (Math.random() < 0.3) for (let k = 0; k < 14; k++) { const a = rand(0, 6.28), r = rand(1.6, 2.6); flowers.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); } }
+    else if (Math.random() < 0.06) { const n = 16 + (Math.random() * 14 | 0); for (let k = 0; k < n; k++) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * 2.4; flowers.push([x + Math.cos(a) * r, z + Math.sin(a) * r * 0.7]); } } } // a loose wildflower patch
+  W.fieldFlowers = flowers; W.fieldGrass = grass; W.fieldTrees = out.length;
+  return out;
+}
+function buildFieldFlowers(scene) {
+  const F = W.fieldFlowers || []; if (!F.length) return;
+  const head = new THREE.IcosahedronGeometry(0.16, 0), stem = new THREE.CylinderGeometry(0.02, 0.02, 0.4, 4).translate(0, 0.2, 0);
+  const hm = new THREE.InstancedMesh(head, toon(0xffffff), F.length), sm = new THREE.InstancedMesh(stem, toon(0x3f7a2a), F.length);
+  const cols = ['#f2d43b', '#f5f2ea', '#e0533f', '#c56bd8', '#f08fb8', '#5b8fe0', '#f29a2e'], m = new THREE.Matrix4(), c = new THREE.Color();
+  F.forEach(([x, z], i) => { const h = rand(0.8, 1.25); m.makeScale(1, h, 1).setPosition(x, 0, z); sm.setMatrixAt(i, m); m.makeScale(1, 0.6, 1).setPosition(x, 0.4 * h + 0.04, z); hm.setMatrixAt(i, m); hm.setColorAt(i, c.set(cols[(Math.random() * cols.length) | 0])); });
+  scene.add(sm, hm);
+}
+
 function buildTrees(map, scene) {
   const pts = map.trees.slice();
   for (const a of map.areas) if (a.k === 'wood') {
@@ -1056,6 +1092,7 @@ function buildTrees(map, scene) {
   if (W.suttons) { const s = W.suttons; for (const k of [-0.35, 0, 0.35]) fronts.push({ x: s.cx + s.nx * 5 - s.nz * s.L * k, z: s.cz + s.nz * 5 + s.nx * s.L * k }); } // Sutton's front too
   const shopClear = (x, z) => fronts.some(f => Math.hypot(x - f.x, z - f.z) < 9); // keep the sidewalk in front of every Franklin storefront open
   const ok = pts.filter(([x, z]) => x > b[0] && x < b[2] && z > b[1] && z < b[3] && !insideBuilding(x, z) && !onPath(x, z) && !clear(x, z) && !shopClear(x, z));
+  try { ok.push(...plantEmptyFields(map, ok, (x, z) => clear(x, z) || onPath(x, z))); } catch (e) { console.warn('fields', e); } // fill the big empty lawns
   // rounded, full canopies: a few smooth blobs per tree (darker underneath), some tall pines for variety
   const n = ok.length, pines = ok.map(() => Math.random() < 0.14);
   const blobG = new THREE.SphereGeometry(1, 11, 8);
@@ -1354,7 +1391,7 @@ function buildGrass(scene) {
     col.push(0.25, 0.45, 0.15, 0.25, 0.45, 0.15, 0.5, 0.74, 0.3);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(blade, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-  const N = 40000, mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), N);
+  const N = 40000 + (W.fieldGrass || []).length * 6, mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), N);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), b = W.bounds;
   let n = 0, tries = 0;
   while (n < N && tries++ < N * 6) {
@@ -1363,6 +1400,7 @@ function buildGrass(scene) {
     if (!(G_ > R_ + 25 && G_ > B_ + 25)) continue;
     const k = rand(0.45, 0.9); m.compose(v.set(x, 0, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand(0, 6.28)), s.set(k, k * rand(0.8, 1.3), k)); mesh.setMatrixAt(n++, m);
   }
+  for (const [fx, fz] of W.fieldGrass || []) for (let k = 0; k < 6 && n < N; k++) { const x = fx + rand(-3, 3), z = fz + rand(-3, 3), kk = rand(0.5, 1.0); m.compose(v.set(x, 0, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand(0, 6.28)), s.set(kk, kk * rand(0.9, 1.4), kk)); mesh.setMatrixAt(n++, m); } // denser grass on the open lawns
   mesh.count = n; mesh.receiveShadow = true; scene.add(mesh);
 }
 // parked cars in the parking lots
@@ -1497,6 +1535,37 @@ export async function loadWorld(onProgress) {
   return map;
 }
 
+
+/* a line of parallel parking spaces along both kerbs of Stadium Drive: asphalt bays with white stall marks, some cars in them */
+function stadiumParking(map, scene) {
+  const P = [], I = [], C = []; const quad = (pts, cl) => { const n = P.length / 3; for (const [x, y, z] of pts) { P.push(x, y, z); C.push(cl.r, cl.g, cl.b); } I.push(n, n + 2, n + 1, n, n + 3, n + 2); };
+  const asph = new THREE.Color('#5c6067'), paint = new THREE.Color('#eeeeea'), SL = 6.2, BW = 2.5;
+  const others = map.roads.filter(r => r.n !== 'Stadium Drive' && STREET0[r.t]), segD = (x, z, a, b) => { const ex = b[0] - a[0], ez = b[1] - a[1], L = ex * ex + ez * ez || 1; let t = ((x - a[0]) * ex + (z - a[1]) * ez) / L; t = Math.max(0, Math.min(1, t)); return Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t); };
+  const nearRoad = (x, z) => others.some(r => { for (let i = 0; i + 1 < r.p.length; i++) if (segD(x, z, r.p[i], r.p[i + 1]) < r.w / 2 + 1.5) return true; return false; });
+  const nearJunction = (x, z) => others.some(r => r.p.some(q => Math.hypot(q[0] - x, q[1] - z) < 13) && r.p.some((q, i) => i + 1 < r.p.length && segD(x, z, q, r.p[i + 1]) < 13));
+  const lots = map.areas.filter(a => a.k === 'parking' || a.k === 'pitch' || a.k === 'plaza');
+  const bad = (x, z) => insideBuilding(x, z) || nearRoad(x, z) || nearJunction(x, z) || lots.some(a => pointInPoly(x, z, a.p)) || (W.kenanCover && W.kenanCover(x, z));
+  let stalls = 0; (map.cars ||= []);
+  for (const r of map.roads) if (r.n === 'Stadium Drive') for (let i = 0; i + 1 < r.p.length; i++) {
+    const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < SL + 2) continue;
+    const dx = (bx - ax) / L, dz = (bz - az) / L, rx = -dz, rz = dx, n = Math.floor((L - 2) / SL), s0 = (L - n * SL) / 2;
+    for (const side of [-1, 1]) { const o0 = side * (r.w / 2), o1 = side * (r.w / 2 + BW), at = (s, o, y) => [ax + dx * s + rx * o, y, az + dz * s + rz * o];
+      let prevOk = false;
+      for (let k = 0; k < n; k++) { const s = s0 + k * SL, sm = s + SL / 2, om = (o0 + o1) / 2;
+        const ok = ![[s + 0.3, om], [sm, om], [s + SL - 0.3, om], [sm, o1 + side * 0.4]].some(([ss, oo]) => bad(...[at(ss, oo, 0)[0], at(ss, oo, 0)[2]]));
+        if (!ok) { prevOk = false; continue; }
+        quad([at(s, o0, 0.035), at(s + SL, o0, 0.035), at(s + SL, o1, 0.035), at(s, o1, 0.035)], asph);
+        for (const e of (prevOk ? [s + SL] : [s, s + SL])) quad([at(e - 0.06, o0 + side * 0.15, 0.045), at(e + 0.06, o0 + side * 0.15, 0.045), at(e + 0.06, o1, 0.045), at(e - 0.06, o1, 0.045)], paint);
+        quad([at(s, o1 - side * 0.12, 0.045), at(s + SL, o1 - side * 0.12, 0.045), at(s + SL, o1, 0.045), at(s, o1, 0.045)], paint);
+        const [cx, , cz] = at(sm, om, 0); (W.clearZones ||= []).push({ x: cx, z: cz, r: 2.6 }); stalls++;
+        if (Math.random() < 0.45) map.cars.push([cx, cz, Math.atan2(dx, dz) + (side < 0 ? 0 : Math.PI)]);
+        prevOk = true; } } }
+  if (!P.length) return 0;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; scene.add(m);
+  return stalls;
+}
+
 export function buildWorld(map, scene, hi) {
   enlargeStudyCenter(map, 1.4);
   const tex = new THREE.CanvasTexture(macroCanvas(map, 2048, PAL, drawPoly));
@@ -1561,10 +1630,12 @@ export function buildWorld(map, scene, hi) {
   try { W.windowsMade = realizeFakeWindows(scene, scene.children.slice(lmStart)); } catch (e) { console.warn('windows', e); }
   finishRealPanes(scene);
   try { W.mergedSaved = mergeStatic(scene, scene.children.slice(lmStart)); } catch (e) { console.warn('merge', e); }
+  try { W.stadiumStalls = stadiumParking(map, scene); } catch (e) { console.warn('stadium parking', e); }
   buildTrees(map, scene);
   buildProps(map, scene);
   buildCars(map, scene);
   buildGrass(scene);
+  try { buildFieldFlowers(scene); } catch (e) { console.warn('flowers', e); }
   bakeGroundAO(tex, map);
   sky(scene);
 }

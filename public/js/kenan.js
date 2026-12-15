@@ -254,6 +254,7 @@ export function buildKenan(scene, field) {
       const L2 = (lx, lz) => toW(r * ca + lx * -sa + lz * ca, r * sa + lx * ca + lz * sa);
       addPoly([L2(-1.85, -0.85), L2(1.85, -0.85), L2(1.85, 1.25), L2(-1.85, 1.25)], 2.8, {}); }
     W.kenanConcourse = { stands: sn, rMax: Math.max(...Rout) };
+    W.kenanCover = (x, z) => { const u = (x - cx) * ux + (z - cz) * uz, v = (x - cx) * vx + (z - cz) * vz, a = Math.atan2(v, u), i = ((Math.round(a / TAU * M2) % M2) + M2) % M2; return Math.hypot(u, v) < Math.max(Rout[i], Rraw[i] + 3) + 2; };
     (W.clearZones ||= []).push({ x: cx, z: cz, r: Math.max(...Rout) + 2 });
   }
   (W.clearZones ||= []).push({ x: cx, z: cz, r: Math.max(A1 + 20, B1 + 32) });
