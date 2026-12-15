@@ -1,6 +1,6 @@
 // Map: ground, buildings, landmarks, trees, collision and ray tests
 import { THREE, G, toon, textTexture, CAROLINA, NAVY, rand, pick, sfx } from './core.js';
-import { GeoBuf, buildHollow, indoorPlan } from './interiors.js';
+import { GeoBuf, ChunkBuf, buildHollow, indoorPlan } from './interiors.js';
 import { buildSuttons } from './suttons.js';
 import { buildPostOffice } from './postoffice.js';
 import { buildSouthBuilding } from './southbuilding.js';
@@ -293,12 +293,39 @@ export function openDoorways(map) {
   });
 }
 /* landmark modules hang their roof meshes (and any roof collision) on the building's breakable roof piece */
-export function attachToRoof(b, meshes, obs = []) { const pc = b && b._roofPiece; if (!pc) return false; (pc.meshes ||= []).push(...meshes.filter(Boolean)); pc.obs.push(...obs.filter(Boolean)); return true; }
+export function attachToRoof(b, meshes, obs = []) { for (const m of meshes) if (m) m.traverse(o => { o.userData.roofAtt = true; }); const pc = b && b._roofPiece; if (!pc) return false; (pc.meshes ||= []).push(...meshes.filter(Boolean)); pc.obs.push(...obs.filter(Boolean)); return true; }
 export function damageWallsNear(p, r, amt) { for (const pc of W.wallPieces || []) if (!pc.dead && Math.hypot(pc.mid[0] - p.x, pc.mid[1] - p.y, pc.mid[2] - p.z) < r + (pc.roof ? 6 : 1.5)) damageWall(pc, amt); }
 export function breakGlassNear(p, r) { for (const ob of W.glassList || []) if (!ob.broken && Math.hypot((ob.ax + ob.bx) / 2 - p.x, (ob.az + ob.bz) / 2 - p.z) < r && Math.abs((ob.gy0 + ob.gy1) / 2 - p.y) < r) breakGlass(ob); }
 export function lineOfSight(a, b) {
   const d = new THREE.Vector3().subVectors(b, a); const L = d.length(); d.divideScalar(L);
   return rayWorld(a, d, L) >= L - 0.3;
+}
+
+
+/* Landmark modules build out of hundreds of small boxes and planes, each its own draw call. Once they're built, fold every group of
+   static meshes that share a material into one mesh (world transforms baked in), so a stadium is a few dozen draw calls instead of
+   thousands. Meshes hung on a breakable roof stay separate so they can still be hidden when it breaks. */
+function mergeStatic(scene, roots) {
+  const buckets = new Map(), M = new THREE.Matrix4(), N = new THREE.Matrix3();
+  for (const root of roots) { root.updateMatrixWorld(true);
+    root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.roofAtt || o.userData.isOutline || Array.isArray(o.material) || !o.visible || o.children.length) return;
+      const g = o.geometry; if (!g.attributes.position || !g.attributes.normal || g.morphAttributes?.position) return;
+      for (let p = o.parent; p; p = p.parent) if (!p.visible) return;
+      const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '') + (g.attributes.color ? 'v' : '') + (o.renderOrder || 0);
+      let b = buckets.get(key); if (!b) buckets.set(key, b = []); b.push(o); }); }
+  let saved = 0;
+  for (const list of buckets.values()) { if (list.length < 2) continue;
+    let n = 0; const geos = list.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); n += g.attributes.position.count; return g; });
+    const hasCol = !!geos[0].attributes.color, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = hasCol ? new Float32Array(n * 3) : null; let k = 0;
+    list.forEach((o, i) => { const g = geos[i]; M.copy(o.matrixWorld); N.getNormalMatrix(M); g.applyMatrix4(M);
+      const P = g.attributes.position, Q = g.attributes.normal, U = g.attributes.uv, C = g.attributes.color, c = P.count;
+      pos.set(P.array.subarray(0, c * 3), k * 3); nor.set(Q.array.subarray(0, c * 3), k * 3); if (U && U.itemSize === 2) uv.set(U.array.subarray(0, c * 2), k * 2); if (col && C && C.itemSize === 3) col.set(C.array.subarray(0, c * 3), k * 3);
+      k += c; g.dispose(); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    const o0 = list[0], mm = new THREE.Mesh(g, o0.material); mm.castShadow = o0.castShadow; mm.receiveShadow = o0.receiveShadow; mm.renderOrder = o0.renderOrder; mm.userData.merged = true;
+    scene.add(mm); for (const o of list) o.parent.remove(o); saved += list.length - 1; }
+  return saved;
 }
 
 // ---------------- building the scene ----------------
@@ -484,7 +511,7 @@ function buildBuildings(map, scene) {
   const frats = prepFrats(map); // Big Frat Court: every house's front door faces the court
   if (wilsonB && southB) { let sx = 0, sz = 0; southB.p.forEach(q => { sx += q[0]; sz += q[1]; }); wilsonF = wilsonFacade(wilsonB, [sx / southB.p.length, sz / southB.p.length]); W.wilsonF = wilsonF; if (wilsonF) { wilsonB.e = [[wilsonF.mx, wilsonF.mz], ...(wilsonB.e || [])]; wilsonB._signs = 99; wilsonB.lib = true; } }
   const extI = new GeoBuf();
-  const bufs = { ext: extP, extInner: extI, innerC: new THREE.Color('#efe9df'), int: new GeoBuf(), floor: new GeoBuf(), ceil: new GeoBuf(), roof: new GeoBuf(), stairs: new GeoBuf(), furn: new GeoBuf(), spots: W.spots, ceilC: new THREE.Color('#e9e4da') };
+  const bufs = { ext: extP, extInner: extI, innerC: new THREE.Color('#efe9df'), int: new GeoBuf(), floor: new GeoBuf(), ceil: new GeoBuf(), roof: new GeoBuf(), stairs: new GeoBuf(), furn: new ChunkBuf(), spots: W.spots, ceilC: new THREE.Color('#e9e4da') };
   let hollow = 0, shopsBuilt = 0;
   bufs.wtex = wtex; bufs.art = []; bufs.signs = []; bufs.blockers = map.buildings.map(b => b.p); bufs.windows = []; bufs.pieces = [];
   const rows = assignShops(map, b => (sutt && b === sutt.b) || b.lm || b.su);
@@ -634,7 +661,8 @@ function buildBuildings(map, scene) {
   }
   const inner = [bufs.int.mesh(toon(0xffffff, glow)), bufs.floor.mesh(toon(0xffffff, glow)), bufs.ceil.mesh(toon(0xffffff, { ...vc, side: THREE.DoubleSide, emissive: 0x2a2a2a })),
     bufs.stairs.mesh(toon(0xffffff, { ...glow, side: THREE.DoubleSide })), bufs.furn.mesh(toon(0xffffff, { ...glow, side: THREE.DoubleSide }))];
-  ext.receiveShadow = true; inner.forEach(m => { m.receiveShadow = false; });
+  ext.receiveShadow = true; inner.forEach(m => { m.receiveShadow = false; m.castShadow = false; }); /* interiors don't cast sun shadows: the shell does */
+  W.furnChunks = inner[4].userData.chunks || [];
   { const rm = bufs.roof.mesh(toon(0xffffff, { ...vc, map: rtex })); scene.add(ext, rm, ...inner); }
   // carved-stone entryways at named buildings' doors: columns, name band, fanlight, pediment (all merged)
   const entS = new GeoBuf(), entF = new GeoBuf(), entG = new GeoBuf(), nameTex = new Map(), stoneC = new THREE.Color('#e9e1d0'), whiteC = new THREE.Color('#fbfaf6');
@@ -971,7 +999,7 @@ function buildTrees(map, scene) {
   const ok = pts.filter(([x, z]) => x > b[0] && x < b[2] && z > b[1] && z < b[3] && !insideBuilding(x, z) && !onPath(x, z) && !clear(x, z) && !shopClear(x, z));
   // rounded, full canopies: a few smooth blobs per tree (darker underneath), some tall pines for variety
   const n = ok.length, pines = ok.map(() => Math.random() < 0.14);
-  const blobG = new THREE.SphereGeometry(1, 16, 12);
+  const blobG = new THREE.SphereGeometry(1, 11, 8);
   { const p = blobG.attributes.position, col = []; for (let i = 0; i < p.count; i++) { const t = (p.getY(i) + 1) / 2; col.push(0.62 + 0.45 * t, 0.7 + 0.38 * t, 0.62 + 0.3 * t); } blobG.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); }
   const coneG = new THREE.ConeGeometry(1, 1.6, 12);
   // big old campus oaks & maples: thick, gnarled trunks, a few heavy limbs, wide clumpy canopies in a mix of
@@ -1432,6 +1460,7 @@ export function buildWorld(map, scene, hi) {
   if (W.suttons) buildSuttons(scene, W.suttons);
   for (const cb of map.buildings) if (cb.corner) try { cornerFront(scene, cb, cb.corner.look, cb.corner.edge); if (cb.corner.look === 'starbucks') cornerSignals(scene, map, cb, cb.corner.edge); } catch (e) { console.warn('corner front', e); }
   { const cs = (map.shops || []).find(s => s.look === 'canes'); const cb = cs && map.buildings.find(b => pointInPoly(cs.x, cs.z, b.p)); if (cb) try { canesMural(THREE, scene, cb); } catch (e) { console.warn('canes mural', e); } }
+  const lmStart = scene.children.length;
   { const qd = ['Alderman Residence Hall', 'Kenan Residence Hall', 'McIver Residence Hall'].map(n => map.buildings.find(b => b.n === n)).filter(Boolean);
     if (qd.length) { let fx = 0, fz = 0; for (const b of qd) { let x = 0, z = 0; b.p.forEach(q => { x += q[0]; z += q[1]; }); fx += x / b.p.length; fz += z / b.p.length; } fx /= qd.length; fz /= qd.length;
       for (const b of qd) try { buildQuadDorm(scene, b, [fx, fz]); } catch (e) { console.warn('quad dorm', b.n, e); } } }
@@ -1456,6 +1485,7 @@ export function buildWorld(map, scene, hi) {
   { const fa = map.areas.find(a => a.k === 'pitch' && a.p.length >= 4 && Math.abs(a.p.reduce((s, q) => s + q[0], 0) / a.p.length - 273) < 4 && Math.abs(a.p.reduce((s, q) => s + q[1], 0) / a.p.length - 574) < 4); if (fa) try { buildKenan(scene, fa.p); } catch (e) { console.warn('kenan', e); } }
   { const cd = map.buildings.find(b => b.n === 'Cobb Parking Deck'); if (cd) try { buildDeck(scene, cd); } catch (e) { console.warn('cobb deck', e); } }
   { const mb = map.buildings.find(b => b.n === 'Morehead Planetarium'); if (mb) try { buildMorehead(scene, mb); } catch (e) { console.warn('morehead', e); } }
+  try { W.mergedSaved = mergeStatic(scene, scene.children.slice(lmStart)); } catch (e) { console.warn('merge', e); }
   buildTrees(map, scene);
   buildProps(map, scene);
   buildCars(map, scene);

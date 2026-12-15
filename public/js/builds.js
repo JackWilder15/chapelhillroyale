@@ -180,6 +180,7 @@ export function rampCuts(x, z, r, feet, head) {
     for (const p of l) {
       if (p.type !== 'ramp') continue;
       const cx0 = p.ix * GS, cz0 = p.iz * GS;
+      { const nx = Math.min(cx0 + GS, Math.max(cx0, x)), nz = Math.min(cz0 + GS, Math.max(cz0, z)); if (feet > rampHeight(p, nx, nz) - 1.0) continue; } // the slope where you meet it is at (or below) your feet: you walk up onto it, it doesn't block you
       for (const [sx, sz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, r * 0.7], [r * 0.7, -r * 0.7], [-r * 0.7, -r * 0.7]]) {
         const qx = x + sx, qz = z + sz; if (qx <= cx0 || qx >= cx0 + GS || qz <= cz0 || qz >= cz0 + GS) continue;
         const h = rampHeight(p, qx, qz) + 0.15; if (h > feet + 0.75 && h - 0.35 < head) return true;

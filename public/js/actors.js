@@ -40,7 +40,7 @@ function TM(c, extra) { const k = new THREE.Color(c).getHex() + (extra ? JSON.st
 const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x15171c, side: THREE.BackSide });
 OUTLINE.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.018;'); };
 const geoCache = new Map();
-function blobGeo(rx, ry, rz, e = 0.6, seg = 28) { // a sphere pushed toward a rounded box (e < 1 = boxier)
+function blobGeo(rx, ry, rz, e = 0.6, seg = 18) { // a sphere pushed toward a rounded box (e < 1 = boxier)
   const k = [rx, ry, rz, e, seg].join(','); let g = geoCache.get(k); if (g) return g;
   g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.75)); const p = g.attributes.position, q = 2 / e;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = Math.pow(Math.pow(Math.abs(x), q) + Math.pow(Math.abs(y), q) + Math.pow(Math.abs(z), q), -1 / q); p.setXYZ(i, x * f * rx, y * f * ry, z * f * rz); }
@@ -538,7 +538,7 @@ export function physics(a, wishX, wishZ, jump, dt) {
   const step = Math.max(0.75, prevY - p.y + 0.3);
   const fromFeet = Math.max(prevY, p.y);
   const rs = surfaceAt(p.x, p.z, fromFeet, step);
-  const bs = buildSurface(p.x, p.z, fromFeet, step);
+  const bs = buildSurface(p.x, p.z, fromFeet, Math.max(step, Math.hypot(p.x - prevXZ.x, p.z - prevXZ.z) * 1.05 + 0.35)); // ramps are 45°: let a big (low-frame-rate) stride still climb them
   const s = Math.max(rs, bs.h);
   if (p.y <= s + 0.02 && v.y <= 0.5) {
     p.y = s; v.y = 0;
@@ -569,6 +569,9 @@ export function animate(a, dt) {
   m.position.copy(a.pos); m.rotation.order = 'YXZ'; m.rotation.y = a.yaw; // yaw first, then any pitch is about the body's own side axis
   ud.gun.visible = !a.noGun && a.state !== 'bus' && a.state !== 'fall' && a.state !== 'glide'; // nothing in hand on the bus or in the air
   if (ud.outlines) { const cp = G.camera.position, d2 = (a.pos.x - cp.x) ** 2 + (a.pos.z - cp.z) ** 2, on = d2 < 75 * 75; if (on !== ud.olOn) { ud.olOn = on; for (const o of ud.outlines) o.visible = on; } } // outlines only up close
+  { const cp = G.camera.position, d2 = (a.pos.x - cp.x) ** 2 + (a.pos.z - cp.z) ** 2, sh = d2 < 55 * 55, vis = d2 < 330 * 330; // far away: no shadow, and past the haze not drawn at all
+    if (sh !== ud.shOn) { ud.shOn = sh; m.traverse(o => { if (o.isMesh && !o.userData.isOutline) o.castShadow = sh; }); }
+    if (a !== G.player) { if (!vis && m.visible) { m.visible = false; ud.lodHid = true; } else if (vis && ud.lodHid) { ud.lodHid = false; if (a.alive && a.state !== 'bus' && a.state !== 'dead') m.visible = true; } } }
   const riding = a.item && a.item.id === 'scooter' && a.state === 'ground'; if (riding) m.position.y += 0.22;
   // Air Jordans: worn on the feet whenever they're in your inventory
   const hasJ = a.slots.some(s => s && s.id === 'jordans');
@@ -595,7 +598,7 @@ export function animate(a, dt) {
   const ph = a.anim, s1 = Math.sin(ph), c1 = Math.cos(ph), amp = (0.62 + run * 0.38) * gt;
   let sw = 0;
   if (riding) { ud.legL.rotation.x = 0.15; ud.legR.rotation.x = -0.25; if (kL) { kL.rotation.x = -0.3; kR.rotation.x = -0.15; } }
-  else if (a.state === 'ground' && !a.onGround) { // jumping / dropping off a ledge: one knee tucked up, the other trailing
+  else if (a.state === 'ground' && (a.airT = a.onGround ? 0 : (a.airT || 0) + dt) > 0.22) { // jumping / dropping off a ledge: one knee tucked up, the other trailing
     ud.legL.rotation.x = 0.55; ud.legR.rotation.x = -0.25; if (kL) { kL.rotation.x = -1.0; kR.rotation.x = -0.45; } }
   else if (a.state === 'glide') { ud.legL.rotation.x = 0.35; ud.legR.rotation.x = -0.1; if (kL) { kL.rotation.x = -0.6; kR.rotation.x = -0.35; } }
   else {
@@ -734,7 +737,7 @@ export function kill(t, src, cause) {
 
 // ---------------- loot ----------------
 export const loot = { items: [], chests: [] };
-const lootGroup = new THREE.Group();
+export const lootGroup = new THREE.Group();
 function weightedRarity(bias = 0, w = [70, 28, 2]) {
   let r = Math.random() * 100, i = 0; // gold (legendary) is very rare: 2% off the floor
   while (i < 2 && r > w[i]) { r -= w[i]; i++; }

@@ -54,6 +54,20 @@ export class GeoBuf {
   }
 }
 
+// furniture in tiles: the same API as GeoBuf, but split into 48 m squares so each tile can be culled (off-screen) and hidden
+// when far away, instead of one campus-wide mesh of every desk and shelf that is drawn every frame
+export class ChunkBuf {
+  constructor(T = 48) { this.T = T; this.t = new Map(); }
+  at(x, z) { const k = Math.floor(x / this.T) + ',' + Math.floor(z / this.T); let b = this.t.get(k); if (!b) this.t.set(k, b = new GeoBuf()); return b; }
+  quad(a, ...r) { this.at(a[0], a[2]).quad(a, ...r); }
+  block(c, ...r) { this.at(c[0][0], c[0][1]).block(c, ...r); }
+  wall(ax, az, ...r) { this.at(ax, az).wall(ax, az, ...r); }
+  addGeometry(g, ...r) { const p = g.attributes.position; this.at(p.getX(0), p.getZ(0)).addGeometry(g, ...r); }
+  mesh(mat) { const grp = new THREE.Group(); grp.userData.chunks = [];
+    for (const b of this.t.values()) { if (!b.pos.length) continue; const m = b.mesh(mat); m.castShadow = m.receiveShadow = false; grp.add(m); grp.userData.chunks.push(m); }
+    return grp; }
+}
+
 // a straight wall with door gaps: gaps = [{s, w, full}] (s = centre distance along the line)
 function wallWithGaps(buf, segs, a, b, y0, y1, t, col, gaps, uvOff = 0, opts = {}) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.3) return;

@@ -2,7 +2,7 @@
 import { THREE, G, CAROLINA, NAVY, PLAYER_H, rand, pick, clamp, lerp, angleDiff, audioInit, setVolume, sfx, toon, textTexture } from './core.js';
 import { loadWorld, buildWorld, W, rayWorld, worldToMap, ceilingAt, updateFlag, inPlay, nearestPlay } from './world.js';
 import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBuilds, BUILD_COST, setGridAngle } from './builds.js';
-import { SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, throwGrenade, updateGrenades, clearGrenades, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
+import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, throwGrenade, updateGrenades, clearGrenades, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
 import { makeBots, updateBot, RMP, deptOf } from './bots.js';
 import { makeNPCs, placeNPCs, updateNPC, talkTo, onNPCKilled, quadCenter } from './npcs.js';
 // side-view item icons for the hotbar (original simple silhouettes)
@@ -938,6 +938,10 @@ function frame(now) {
   { const a = Math.round((f.x * SUNX.x + f.y * SUNX.y + f.z * SUNX.z) / step) * step, b = Math.round((f.x * SUNY.x + f.y * SUNY.y + f.z * SUNY.z) / step) * step, c = f.x * SUNZ.x + f.y * SUNZ.y + f.z * SUNZ.z;
     const cx = SUNX.x * a + SUNY.x * b + SUNZ.x * c, cy = SUNX.y * a + SUNY.y * b + SUNZ.y * c, cz = SUNX.z * a + SUNY.z * b + SUNZ.z * c;
     sun.target.position.set(cx, cy, cz); sun.position.set(cx + SUNZ.x * 170, cy + SUNZ.y * 170, cz + SUNZ.z * 170); }
+  // furniture tiles: only the ones near the camera are drawn (from far off you can't see inside through the windows anyway)
+  if ((G.frameN = (G.frameN || 0) + 1) % 6 === 0) { const cp = camera.position;
+    for (const c of lootGroup.children) { const v = (c.position.x - cp.x) ** 2 + (c.position.z - cp.z) ** 2 < 150 * 150; if (c.visible !== v) c.visible = v; } // chests and floor loot: drawn within 150 m
+    for (const c of (W.furnChunks || [])) { const s = c.geometry.boundingSphere, v = (s.center.x - cp.x) ** 2 + (s.center.z - cp.z) ** 2 < (110 + s.radius) ** 2; if (c.visible !== v) c.visible = v; } }
   renderer.render(scene, camera);
 }
 
