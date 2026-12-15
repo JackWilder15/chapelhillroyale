@@ -9,6 +9,7 @@ import { buildSundial } from './sundial.js';
 import { buildTennis, buildDeck } from './cobb.js';
 import { buildKenan } from './kenan.js';
 import { buildLabs } from './labs.js';
+import { buildRoadFurniture } from './roads.js';
 import { buildUnion, buildUnionSouth, buildPaulGreen } from './union_pg.js';
 import { buildSRC } from './src.js';
 import { buildCemetery } from './cemetery.js';
@@ -359,7 +360,7 @@ export function lineOfSight(a, b) {
 /* Landmark modules build out of hundreds of small boxes and planes, each its own draw call. Once they're built, fold every group of
    static meshes that share a material into one mesh (world transforms baked in), so a stadium is a few dozen draw calls instead of
    thousands. Meshes hung on a breakable roof stay separate so they can still be hidden when it breaks. */
-function mergeStatic(scene, roots) {
+export function mergeStatic(scene, roots) {
   const buckets = new Map(), M = new THREE.Matrix4(), N = new THREE.Matrix3();
   for (const root of roots) { root.updateMatrixWorld(true);
     root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.roofAtt || o.userData.keep || o.userData.isOutline || Array.isArray(o.material) || !o.visible || o.children.length) return;
@@ -1269,7 +1270,7 @@ function buildStreetSigns(map, scene) {
   }
 }
 function buildProps(map, scene) {
-  buildCrosswalks(map, scene); buildFlag(map, scene); buildStreetSigns(map, scene);
+  buildCrosswalks(map, scene); try { buildRoadFurniture(map, scene); } catch (e) { console.warn('road furniture', e); } buildFlag(map, scene); buildStreetSigns(map, scene);
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), C = (r1, r2, h, n = 8) => new THREE.CylinderGeometry(r1, r2, h, n);
   const METAL = '#2b3440', WOOD = '#9a6634';
   const PARTS = {

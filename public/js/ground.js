@@ -2,6 +2,7 @@
 // laid over a grass plane whose fine detail tiles every few metres (sharp at any distance)
 import { THREE, rand } from './core.js';
 import { W } from './world.js';
+import { roadJunctions, clipLine } from './roads.js';
 
 function tile(px, draw, repX = 1, repY = 1) {
   const c = document.createElement('canvas'); c.width = c.height = px; draw(c.getContext('2d'), px);
@@ -83,17 +84,21 @@ export function buildCrispGround(map, scene, groundMat) {
     else if (a.k === 'water') area(B('water').pos, B('water').uv, B('water').idx, a.p, 0.03, 4);
     else if (a.k === 'dirt') area(B('gravel').pos, B('gravel').uv, B('gravel').idx, a.p, 0.017, 3);
   }
+  const J = roadJunctions(map);
   for (const r of map.roads) {
     if (r.t === 'gravel') { ribbon(B('brick').pos, B('brick').uv, B('brick').idx, r.p, r.w + 0.9, 0.055, 2); ribbon(B('gravel').pos, B('gravel').uv, B('gravel').idx, r.p, r.w, 0.06, 3); continue; }
     if (r.w < 4) { const k = r.t === 'steps' ? 'concrete' : 'brick'; ribbon(B(k).pos, B(k).uv, B(k).idx, r.p, r.w, 0.035, r.t === 'steps' ? 3 : 2); continue; }
     const main = r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary';
     if (r.w > 6) ribbon(B('concrete').pos, B('concrete').uv, B('concrete').idx, r.p, r.w + 4, 0.04, 3);
-    const k = r.t === 'pedestrian' ? 'pavers' : main ? 'asphalt' : 'asphalt2'; // side streets: plain, lighter, no markings
+    const k = r.t === 'pedestrian' ? 'pavers' : main ? 'asphalt' : 'asphalt2';
     ribbon(B(k).pos, B(k).uv, B(k).idx, r.p, r.w, 0.05, 4);
-    if (main) { // real road markings: double yellow centre line, white edge lines, white lane dashes on wide roads
-      for (const o of [-0.17, 0.17]) ribbon(B('yellow').pos, B('yellow').uv, B('yellow').idx, offsetLine(r.p, o), 0.12, 0.058, 4);
-      for (const o of [-(r.w / 2 - 0.4), r.w / 2 - 0.4]) ribbon(B('line').pos, B('line').uv, B('line').idx, offsetLine(r.p, o), 0.15, 0.057, 4);
-      if (r.w >= 11) for (const o of [-r.w / 4, r.w / 4]) ribbon(B('wdash').pos, B('wdash').uv, B('wdash').idx, offsetLine(r.p, o), 0.14, 0.057, 7);
+    const two = main || (r.t === 'residential' || r.t === 'unclassified' || r.t === 'living_street') && r.w >= 6; // two-way streets get a double yellow too
+    if (two) { // markings stop short of every junction, so crossings stay clean
+      for (const piece of clipLine(r.p, J)) {
+        for (const o of [-0.17, 0.17]) ribbon(B('yellow').pos, B('yellow').uv, B('yellow').idx, offsetLine(piece, o), 0.12, 0.058, 4);
+        if (main) for (const o of [-(r.w / 2 - 0.4), r.w / 2 - 0.4]) ribbon(B('line').pos, B('line').uv, B('line').idx, offsetLine(piece, o), 0.15, 0.057, 4);
+        if (main && r.w >= 11) for (const o of [-r.w / 4, r.w / 4]) ribbon(B('wdash').pos, B('wdash').uv, B('wdash').idx, offsetLine(piece, o), 0.14, 0.057, 7);
+      }
     }
   }
   // landmark paving: The Pit, Old Well, Bell Tower, Study Center front
