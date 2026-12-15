@@ -530,21 +530,21 @@ function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
   }
   if (use === 'gym') { // hardwood court with lines, hoops at both ends, a run of bleachers
     // courts (full size if they fit, else smaller), as central as possible; big gyms get two
-    const courts = [], umid = (u0 + u1) / 2, vmid = (v0 + v1) / 2;
-    for (const [CW, CD] of [[28, 15], [22, 12], [15, 9]]) { if (courts.length) break;
-      const cand = [];
-      for (let tu = u0 + 1; tu + CW < u1 - 1; tu += 2) for (let tv = v0 + 1; tv + CD + 3.5 < v1; tv += 2)
-        if (ok(tu, tu + CW, tv, tv + CD + 3.2, 0.2) && !nearDoor(tu, tu + CW, tv, tv + CD + 3.2, 0.5)) cand.push([tu, tv, Math.hypot(tu + CW / 2 - umid, tv + CD / 2 - vmid)]);
-      cand.sort((a, b) => a[2] - b[2]);
-      for (const [tu, tv] of cand) { if (courts.length >= 2) break; if (courts.some(c => tu < c[1] + 2 && tu + CW > c[0] - 2 && tv < c[3] + 5 && tv + CD + 3.2 > c[2] - 2)) continue; courts.push([tu, tu + CW, tv, tv + CD]); }
-    }
+    /* pack the floor: full-size courts first, row by row with a 2 m run-off between them, then smaller courts in what's left */
+    const courts = [], hit = (a0, a1, b0, b1) => courts.some(c => a0 < c[1] + 2 && a1 > c[0] - 2 && b0 < c[3] + 2 && b1 > c[2] - 2);
+    for (const [CW, CD] of [[28, 15], [22, 12], [15, 9]]) {
+      for (let tv = v0 + 1.5; tv + CD < v1 - 1.2; tv += 1) for (let tu = u0 + 1.5; tu + CW < u1 - 1.2; tu += 1) {
+        if (courts.length >= 24) break;
+        if (hit(tu, tu + CW, tv, tv + CD) || !ok(tu - 0.8, tu + CW + 0.8, tv - 0.8, tv + CD + 0.8, 0.2) || nearDoor(tu, tu + CW, tv, tv + CD, 0.6)) continue;
+        courts.push([tu, tu + CW, tv, tv + CD]); tu += CW + 2 - 1; } }
+    const dense = courts.length > 2;
     const found = courts.length > 0;
     for (const [cu0, cu1, cv0, cv1] of courts) { const vm = (cv0 + cv1) / 2, cm = (cu0 + cu1) / 2;
-      B(cu0, cu1, cv0, cv1, 0.02, 0.06, '#d2a46a');
+      B(cu0, cu1, cv0, cv1, 0.02, 0.06, '#d2a46a'); { const LW = Math.min(4.9, (cv1 - cv0) * 0.33), LD = Math.min(5.8, (cu1 - cu0) * 0.21); for (const [a, b] of [[cu0, cu0 + LD], [cu1 - LD, cu1]]) B(a, b, vm - LW / 2, vm + LW / 2, 0.06, 0.065, '#2f6fb0'); B(cm - 1.8, cm + 1.8, vm - 1.8, vm + 1.8, 0.06, 0.065, '#2f6fb0'); } // painted keys and centre
       for (const [a0, a1, c0, c1] of [[cu0, cu1, cv0, cv0 + 0.08], [cu0, cu1, cv1 - 0.08, cv1], [cu0, cu0 + 0.08, cv0, cv1], [cu1 - 0.08, cu1, cv0, cv1], [cm - 0.04, cm + 0.04, cv0, cv1]]) B(a0, a1, c0, c1, 0.06, 0.07, '#ffffff');
       for (const [eu, s] of [[cu0 + 0.3, 1], [cu1 - 0.3, -1]]) { B(eu - 0.08, eu + 0.08, vm - 0.08, vm + 0.08, 0, 3.4, '#4a4f55'); const bu = eu + s * 0.5; B(Math.min(bu, bu + s * 0.05), Math.max(bu, bu + s * 0.05), vm - 0.9, vm + 0.9, 2.9, 3.95, '#f5f5f2'); B(Math.min(eu, bu), Math.max(eu, bu), vm - 0.05, vm + 0.05, 3.3, 3.38, '#4a4f55');
         const ru = bu + s * 0.3; B(ru - 0.25, ru + 0.25, vm - 0.25, vm + 0.25, 3.03, 3.06, '#e2622b'); }
-      for (let k = 0; k < 4; k++) { const c0 = cv1 + 0.6 + k * 0.7; if (!nearDoor(cu0 + 2, cu1 - 2, c0, c0 + 0.7, 1.5)) B(cu0 + 2, cu1 - 2, c0, c0 + 0.7, 0, 0.45 + k * 0.45, k % 2 ? '#9aa3ad' : '#b7bec5'); } // bleachers (walk-through)
+      if (!dense) for (let k = 0; k < 4; k++) { const c0 = cv1 + 0.6 + k * 0.7; if (!nearDoor(cu0 + 2, cu1 - 2, c0, c0 + 0.7, 1.5)) B(cu0 + 2, cu1 - 2, c0, c0 + 0.7, 0, 0.45 + k * 0.45, k % 2 ? '#9aa3ad' : '#b7bec5'); } // bleachers (walk-through)
     }
     if (!found) for (let u = u0 + 1; u < u1 - 2; u += 4) for (let v = v0 + 1; v < v1 - 1.5; v += 3) { B(u, u + 1.6, v, v + 0.5, 0, 0.5, '#3a4048'); B(u + 2.2, u + 2.5, v, v + 0.9, 0, 1.4, '#55606b'); } // benches + weight racks
     return;
