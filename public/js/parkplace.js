@@ -112,9 +112,9 @@ export function buildParkPlace(scene, map, b) {
   wall('z', 30, 42, 52.22, 0, F1, [Wn(43, 47, 1, { picture: true }), Wn(47.5, 51.5, 1, { picture: true })], +1);
   wall('z', 4, 42, 52.22, 0, F1, [Wn(43, 46.5, 1, { picture: true }), D(47, 50, 1, { leaf: white })], -1);
   // interior walls (ceiling at 9)
-  wall('x', 15, 0, 14.5, 0, 9, [D(5, 8), D(11, 13)]);
+  wall('x', 15, 0, 14.5, 0, 9, [D(5, 8)]); // no door from the kitchen into the under-stair closet: it's gone
   wall('x', 15, 18, 36, 0, 9, [OPEN(25, 33)]);
-  wall('x', 23, 0, 36, 0, 9, [D(2.5, 5.5), OPEN(14.5, 18), OPEN(26, 35)]); // the stair's foot opens into the living room too
+  wall('x', 23, 0, 36, 0, 9, [D(2.5, 5.5), OPEN(26, 35)]); // the stair is reached only from the hall by the coat closet (by the dartboard), not from the living room
   wall('z', 17.5, 0, 11.5, 0, 9, [D(7.5, 10.5)]); // kitchen <-> dining; stops at the stair (the flight crosses the kitchen corner)
   wall('z', 11, 15, 23, 0, 9, []);
   wall('x', 19, 11, 14.5, 0, 9, []); wall('x', 19, 18, 24, 0, 9, []);
@@ -264,7 +264,6 @@ export function buildParkPlace(scene, map, b) {
   hang(posterTexture('rush'), 'z', 16.5, 37, 14.6, -1, SW, SH);       // Bed 2
   hang(posterTexture('coach'), 'z', 13.5, 6.5, 14.6, -1, SW, SH);     // Bed 4
   hang(posterTexture('rise'), 'z', 10, -6.25, 5.2, +1, SW * 0.85, SH * 0.85); // wing bedroom
-  hang(posterTexture('rush'), 'z', 36, 31.5, 5.2, -1, SW, SH);        // living room, between the front windows
   disposeArt();
 
   // ---------- furniture (heights above each floor) ----------
@@ -296,6 +295,20 @@ export function buildParkPlace(scene, map, b) {
   { const beige = mat('beige', 0xc9b48a), beigeC = mat('beigeC', 0xd8c59c);                                          // beige couch, facing the fireplace
     box(23.4, 26.6, 0.12, 1.3, 8, 18, beige); box(24.4, 26.5, 1.3, 1.65, 8.6, 17.4, beigeC); box(23.4, 24.4, 1.3, 3.0, 8, 18, beige);
     for (const za of [8, 17.3]) box(23.4, 26.6, 1.3, 2.2, za, za + 0.7, beige); solid(23.4, 26.6, 8, 18, 1.3); }
+  { const sofa = mat('sofa3', 0x6f6a63), sofaC = mat('sofa3C', 0x7d7870);                                            // couch along the front windows
+    box(26, 38, 0.12, 1.3, 32.4, 35.7, sofa); box(26.6, 37.4, 1.3, 1.65, 32.6, 34.9, sofaC); box(26, 38, 1.3, 2.9, 34.9, 35.7, sofa);
+    for (const xa of [26, 37.3]) box(xa, xa + 0.7, 1.3, 2.2, 32.4, 35.7, sofa); for (const xm of [30, 34]) box(xm - 0.03, xm + 0.03, 1.31, 1.66, 32.6, 34.9, sofa); solid(26, 38, 32.4, 35.7, 1.3); }
+  // two mounted deer heads on the front wall: one between the windows, one in the corner past them
+  for (const xd of [31.5, 39.6]) { const plq = mat('plaque', 0x5a3a22), hide = mat('deer', 0x8a6040), dark = mat('deerDk', 0x3e2a1c), ant = mat('antler', 0xe6dcc4), yd = 6.9, zw = 35.6;
+    const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.12, 16), plq); pl.rotation.x = Math.PI / 2; pl.scale.y = 1; pl.scale.x = 0.8; pl.position.set(xd, yd, zw); g.add(pl);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.8, 10), hide); neck.rotation.x = Math.PI / 2 - 0.3; neck.position.set(xd, yd - 0.05, zw - 0.4); g.add(neck);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), hide); head.scale.set(0.85, 0.9, 1.3); head.position.set(xd, yd + 0.1, zw - 0.85); g.add(head);
+    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.5, 10), hide); snout.rotation.x = Math.PI / 2; snout.position.set(xd, yd - 0.02, zw - 1.2); g.add(snout);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), dark); nose.position.set(xd, yd + 0.0, zw - 1.45); g.add(nose);
+    for (const sd of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 8), hide); ear.rotation.z = sd * 1.2; ear.position.set(xd + sd * 0.32, yd + 0.32, zw - 0.75); g.add(ear);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), dark); eye.position.set(xd + sd * 0.2, yd + 0.17, zw - 1.0); g.add(eye);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.9, 6), ant); beam.position.set(xd + sd * 0.35, yd + 0.75, zw - 0.75); beam.rotation.z = -sd * 0.55; g.add(beam);
+      for (const [h, r] of [[0.25, 0.3], [0.5, 0.25], [0.75, 0.2]]) { const tine = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, r, 6), ant); tine.position.set(xd + sd * (0.2 + h * 0.45), yd + 0.4 + h * 0.7, zw - 0.75 - 0.08); tine.rotation.z = sd * 0.2; g.add(tine); } } }
   box(26.5, 39.5, 0.12, 0.16, 7.5, 20, mat('rug', 0x9b6a6a)); box(27.3, 38.7, 0.16, 0.17, 8.3, 19.2, mat('rug2', 0x7f9c9c));   // rug
   furn(29, 34.5, 10.5, 15.5, 1.6, 0x5a3a22);                                                                          // coffee table
   furn(39.3, 41.6, 0.6, 2.9, 2.2, 0x6b4a32); box(40.2, 40.7, 2.2, 3.6, 1.5, 2.0, mat('lampB', 0x3f6fb5)); box(39.8, 41.1, 3.6, 4.6, 1.1, 2.4, mat('shade', 0xefe6cf)); // lamp table in the corner

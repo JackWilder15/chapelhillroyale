@@ -1323,8 +1323,8 @@ const STREET0 = { primary: 1, secondary: 1, tertiary: 1, residential: 1, unclass
 /* crisp painted stall lines on every lot: two facing rows of 2.7 m x 5.2 m stalls, then a 5.6 m aisle, matching where cars park */
 function paintStalls(map, scene) {
   const pos = [], idx = [], quad = (ax, az, bx, bz, w) => { const L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2, i = pos.length / 3;
-    pos.push(ax + nx, 0.04, az + nz, ax - nx, 0.04, az - nz, bx - nx, 0.04, bz - nz, bx + nx, 0.04, bz + nz); idx.push(i, i + 2, i + 1, i, i + 3, i + 2); };
-  const ok = (x, z, p) => pointInPoly(x, z, p) && !insideBuilding(x, z);
+    pos.push(ax + nx, 0.07, az + nz, ax - nx, 0.07, az - nz, bx - nx, 0.07, bz - nz, bx + nx, 0.07, bz + nz); idx.push(i, i + 2, i + 1, i, i + 3, i + 2); };
+  const lots = map.areas.filter(a => a.k === 'parking'), ok = (x, z, p) => pointInPoly(x, z, p) && !insideBuilding(x, z) && !lots.some(o => o.p !== p && pointInPoly(x, z, o.p)); // a line in two lots is skipped: no crossing lines where lots meet
   for (const a of map.areas) if (a.k === 'parking') {
     let L = 0, ang = 0; for (let i = 0; i < a.p.length; i++) { const p = a.p[i], q = a.p[(i + 1) % a.p.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > L) { L = l; ang = Math.atan2(q[1] - p[1], q[0] - p[0]); } }
     let cx = 0, cz = 0; a.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= a.p.length; cz /= a.p.length;
@@ -1339,7 +1339,7 @@ function paintStalls(map, scene) {
   }
   if (!pos.length) return;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xf4f4ee, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xf4f4ee, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); /* flat white: crisp lines */
   m.receiveShadow = true; scene.add(m); W.stallLines = idx.length / 6;
 }
 function buildCars(map, scene) {

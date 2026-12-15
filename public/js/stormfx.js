@@ -65,5 +65,5 @@ void main(){
   float band = smoothstep(.10, .125, vu.y) * (1. - smoothstep(.85, 1., vu.y));
   c += vec3(.5, .3, .7) * (rise + crest * .5);
   float al = (.30 + haze * .18 + d * .22 + cov * .45 + rise * .25 + crest * (.3 + surge * .25)) * band;
-  gl_FragColor = vec4(c, clamp(al, 0., .95) * clamp(1.35 - vd / 950., .55, 1.));
+  gl_FragColor = vec4(c, clamp(al, 0., .95) * (1. - smoothstep(70., 150., vd))); // only visible up close: fades out from 70 m, gone past 150 m
 }`;

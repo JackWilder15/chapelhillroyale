@@ -22,7 +22,7 @@ const TEX = {
     for (let r = 0; r < 8; r++) for (let k = -1; k < 5; k++) { const v = Math.random(); x.fillStyle = v < .3 ? '#c66a4c' : v < .6 ? '#d07858' : v < .85 ? '#ba6044' : '#d98763'; x.fillRect(k * bw + (r % 2) * bw / 2 + 2, r * bh + 2, bw - 4, bh - 4); } }),
   gravel: () => tile(256, (x, p) => { x.fillStyle = '#d9c28c'; x.fillRect(0, 0, p, p); speck(x, 4000, p, ['#c8ad74', '#e6d3a4', '#b99f68', '#efe0bb'], [1, 2.5]); }),
   pavers: () => tile(256, (x, p) => { x.fillStyle = '#cdb8a2'; x.fillRect(0, 0, p, p); for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { x.fillStyle = ['#c98163', '#d18d6f', '#be7659', '#d69a7c'][(r + k * 3) % 4]; x.fillRect(k * 64 + 3, r * 64 + 3, 58, 58); } }),
-  parking: () => tile(256, (x, p) => { x.fillStyle = '#5f646b'; x.fillRect(0, 0, p, p); speck(x, 3000, p, ['#53585e', '#6b7077', '#585d63'], [1, 1.5]); x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, 6, p * 0.33); x.fillRect(0, p * 0.67, 6, p * 0.33); }),
+  parking: () => tile(256, (x, p) => { x.fillStyle = '#5f646b'; x.fillRect(0, 0, p, p); speck(x, 3000, p, ['#53585e', '#6b7077', '#585d63'], [1, 1.5]); /* no painted stripes in the texture: the stall lines are real geometry, so they can't double up */ }),
   pitch: () => tile(256, (x, p) => { for (let i = 0; i < 2; i++) { x.fillStyle = i ? '#5fae3e' : '#52a034'; x.fillRect(i * p / 2, 0, p / 2, p); } speck(x, 2000, p, ['rgba(255,255,255,.08)', 'rgba(0,40,0,.1)'], [1, 2]); }),
   asphalt2: () => tile(256, (x, p) => { x.fillStyle = '#7a7e83'; x.fillRect(0, 0, p, p); speck(x, 2200, p, ['#6f7378', '#868a8f', '#75797e'], [1, 1.5]); }),
   wdash: () => tile(64, (x, p) => { x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, p, p * 0.4); x.clearRect(0, p * 0.4, p, p * 0.6); }),
