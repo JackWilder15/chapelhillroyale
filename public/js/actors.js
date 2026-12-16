@@ -1002,10 +1002,10 @@ export function takeItem(a, e) {
     const st = a.slots.find(s => s && s.id === it.id && s.n < U.stack);
     if (st) { const n = Math.min(U.stack - st.n, it.n); st.n += n; it.n -= n; if (it.n <= 0) removeItem(e); return true; }
   }
-  // one of each kind of gun: picking up a second of a kind swaps it for the one you have
+  // players may carry as many of one kind of gun as they like (four ARs is fine); bots still keep one of each kind
   const kind = id => id === 'dukear' ? 'ar' : id;
   let slot = -1;
-  if (WEAPONS[it.id]) { slot = a.slots.findIndex((s, i) => i > 0 && s && WEAPONS[s.id] && kind(s.id) === kind(it.id)); if (slot > 0) dropItem(a.slots[slot], a.pos.x, a.pos.y, a.pos.z); }
+  if (WEAPONS[it.id] && a.bot) { slot = a.slots.findIndex((s, i) => i > 0 && s && WEAPONS[s.id] && kind(s.id) === kind(it.id)); if (slot > 0) dropItem(a.slots[slot], a.pos.x, a.pos.y, a.pos.z); }
   if (slot < 0 && a.slots.some((s, i) => i > 0 && !s)) {
     // still building a loadout: AR → 1, shotgun → 2, SMG → 3, sniper → 4, heals → 5 (if that slot is free)
     const pref = { ar: 1, shotgun: 2, smg: 3, sniper: 4 }[kind(it.id)] || (USES[it.id] ? 5 : 0);

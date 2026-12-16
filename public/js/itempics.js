@@ -6,7 +6,7 @@ function pump() {
   if (busy || !queue.length) return; busy = true; const it = queue.shift(), k = key(it);
   (art ||= import('./art.js')).then(m => {
     let url = null; try { url = m.itemPicture(it, 160); } catch (e) { cache[k] = ''; }
-    return url ? fetch(url).then(r => r.blob()).then(b => { cache[k] = URL.createObjectURL(b); }) : null;
+    if (url) cache[k] = url; // keep the data URL itself (fetching it can be blocked by the page's security policy)
   }).catch(() => { cache[k] = ''; }).finally(() => { waiting.delete(k); busy = false; setTimeout(pump, 30); });
 }
 export function itemPic(it) {

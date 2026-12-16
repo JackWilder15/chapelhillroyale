@@ -836,25 +836,30 @@ function bellTower(p) {
   const lrect = (u0, v0, u1, v1) => [toW(u0, v0), toW(u1, v0), toW(u1, v1), toW(u0, v1)];
   // a square frame of four boxes (outer half-size, inner half-size): used wherever a slab would otherwise close off the shaft
   const ringBox = (ho, hi, h, c, y) => { box(2 * ho, h, ho - hi, c, 0, y, (ho + hi) / 2); box(2 * ho, h, ho - hi, c, 0, y, -(ho + hi) / 2); box(ho - hi, h, 2 * hi, c, (ho + hi) / 2, y, 0); box(ho - hi, h, 2 * hi, c, -(ho + hi) / 2, y, 0); };
-  // steps all round
-  for (let k = 0; k < 3; k++) { const hs = S + 1.6 - k * 0.5; box(2 * hs, 0.18 + k * 0.18, 2 * hs, 0xcfc8ba, 0, (0.18 + k * 0.18) / 2, 0); addPoly(lrect(-hs, -hs, hs, hs), (k + 1) * 0.18 * SY); }
+  // steps all round, rebuilt: three tiers that never overlap or share a face with anything (two rings of four boxes and a
+  // solid top platform), each a distinct shade, and the platform top (0.5) sits just below the arch sills (0.53)
+  const TOPP = 0.5, SILL = 0.53;
+  { const tiers = [[S + 1.6, S + 1.1, 0.17, 0xd6d0c3], [S + 1.1, S + 0.6, 0.34, 0xcec7b8]];
+    for (const [ho, hi, h, c] of tiers) { ringBox(ho, hi, h, c, h / 2); addPoly(lrect(-ho, -ho, ho, ho), h * SY); }
+    box(2 * (S + 0.6), TOPP, 2 * (S + 0.6), 0xc8c1b2, 0, TOPP / 2, 0); addPoly(lrect(-(S + 0.6), -(S + 0.6), S + 0.6, S + 0.6), TOPP * SY);
+    for (const [ho, h] of [[S + 1.6, 0.17], [S + 1.1, 0.34], [S + 0.6, TOPP]]) ringBox(ho + 0.03, ho - 0.06, 0.05, 0xeae5da, h - 0.01); } // pale stone nosing on each step edge (sits proud, no shared faces)
   // pavilion: each face is a brick wall with three arched openings, stone pilasters and archivolts
   const arch = (w, h) => { const s = new THREE.Path(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h - w / 2); s.absarc(0, h - w / 2, w / 2, 0, Math.PI, false); s.lineTo(-w / 2, 0); return s; };
   for (let f = 0; f < 4; f++) {
     const ry = f * Math.PI / 2, nx = Math.sin(ry), nz = Math.cos(ry);
     const sh = new THREE.Shape(); sh.moveTo(-S, 0); sh.lineTo(S, 0); sh.lineTo(S, PH - 1.1); sh.lineTo(-S, PH - 1.1); sh.lineTo(-S, 0);
-    for (const u of [-3.6, 0, 3.6]) { const h = arch(2.3, 3.6); h.getPoints(16).forEach(() => {}); const hp = new THREE.Path(arch(2.3, 3.6).getPoints(20).map(v => new THREE.Vector2(v.x + u, v.y + 0.54))); sh.holes.push(hp); }
+    for (const u of [-3.6, 0, 3.6]) { const h = arch(2.3, 3.6); h.getPoints(16).forEach(() => {}); const hp = new THREE.Path(arch(2.3, 3.6).getPoints(20).map(v => new THREE.Vector2(v.x + u, v.y + SILL))); sh.holes.push(hp); }
     const wg = new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: false, curveSegments: 16 }); wg.translate(0, 0, -0.35);
     const wm = new THREE.Mesh(wg, toon(BR)); wm.position.set(nx * (S - 0.35), 0, nz * (S - 0.35)); wm.rotation.y = ry; g.add(wm);
     // archivolts + pilasters + medallions (stone)
     for (const u of [-3.6, 0, 3.6]) {
       const ring = new THREE.Shape(); ring.absarc(0, 0, 1.45, 0, Math.PI, false); ring.lineTo(-1.15, 0); ring.absarc(0, 0, 1.15, Math.PI, 0, true); ring.lineTo(1.45, 0);
       const rg = new THREE.ExtrudeGeometry(ring, { depth: 0.12, bevelEnabled: false, curveSegments: 14 });
-      const rm = new THREE.Mesh(rg, toon(STONE)); rm.position.set(nx * (S + 0.01) + Math.cos(ry) * u, 0.54 + 3.6 - 1.15, nz * (S + 0.01) - Math.sin(ry) * u); rm.rotation.y = ry; g.add(rm);
-      for (const sd of [-1, 1]) { const px = u + sd * 1.3; const pm = box(0.3, 3.0, 0.14, STONE, nx * (S + 0.02) + Math.cos(ry) * px, 0.54 + 1.5, nz * (S + 0.02) - Math.sin(ry) * px, ry); }
+      const rm = new THREE.Mesh(rg, toon(STONE)); rm.position.set(nx * (S + 0.01) + Math.cos(ry) * u, SILL + 3.6 - 1.15, nz * (S + 0.01) - Math.sin(ry) * u); rm.rotation.y = ry; g.add(rm);
+      for (const sd of [-1, 1]) { const px = u + sd * 1.3; const pm = box(0.3, 3.0, 0.14, STONE, nx * (S + 0.02) + Math.cos(ry) * px, TOPP + 1.5, nz * (S + 0.02) - Math.sin(ry) * px, ry); }
       const med = new THREE.Mesh(new THREE.CircleGeometry(0.28, 14), toon(STONE)); med.position.set(nx * (S + 0.04) + Math.cos(ry) * (u + 1.8), 3.75, nz * (S + 0.04) - Math.sin(ry) * (u + 1.8)); med.rotation.y = ry; g.add(med);
     }
-    for (const u of [-5.4, -1.8, 1.8, 5.4]) box(0.5, PH - 1.1 - 0.54, 0.2, STONE, nx * (S + 0.05) + Math.cos(ry) * u, 0.54 + (PH - 1.64) / 2, nz * (S + 0.05) - Math.sin(ry) * u, ry); // pilasters
+    for (const u of [-5.4, -1.8, 1.8, 5.4]) box(0.5, PH - 1.1 - TOPP, 0.2, STONE, nx * (S + 0.05) + Math.cos(ry) * u, TOPP + (PH - 1.1 - TOPP) / 2, nz * (S + 0.05) - Math.sin(ry) * u, ry); // pilasters
     // collision: the piers between the arches
     for (const u of [-5.5, -1.8, 1.8, 5.5]) { const cu = nx * (S - 0.35) + Math.cos(ry) * u, cv = nz * (S - 0.35) - Math.sin(ry) * u, hw = 0.55;
       addPoly(lrect(cu - hw, cv - hw, cu + hw, cv + hw), (PH - 1.1) * SY); }
@@ -874,11 +879,11 @@ function bellTower(p) {
   // the core room under the shaft is hollow now, with an open doorway on one side and stairs inside up to the belfry
   const brD = toon(BR, { noCache: true }), lin = toon(0xc4bfb5, { emissive: 0x2a2a2a, noCache: true }); /* brick outside; inside, a pale plaster liner (no brown) */ // a little self-light so the inside of the shaft isn't pitch dark
   { const cb = (wd, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), lin); m.position.set(x, y, z); m.userData.noRecv = true; g.add(m); }; /* enclosed: lit by its own glow, no noisy sun shadows */
-    const ch = PH - 1.1; cb(5.6, ch, 0.3, 0, ch / 2, -2.75); cb(0.3, ch, 5.6, -2.75, ch / 2, 0); cb(0.3, ch, 5.6, 2.75, ch / 2, 0);
-    { const lm = (wd, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), lin); m.position.set(x, y, z); m.userData.noRecv = true; g.add(m); }; lm(5.0, ch, 0.02, 0, ch / 2, -2.59); lm(0.02, ch, 5.0, -2.59, ch / 2, 0); lm(0.02, ch, 5.0, 2.59, ch / 2, 0); lm(1.6, ch, 0.02, -1.8, ch / 2, 2.59); lm(1.6, ch, 0.02, 1.8, ch / 2, 2.59);
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 5.2), toon(0xcfc9bd, { polygonOffset: true, polygonOffsetFactor: -2 })); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.06; g.add(fl); } // pale walls and a stone floor inside
-    cb(2.0, ch, 0.3, -1.8, ch / 2, 2.75); cb(2.0, ch, 0.3, 1.8, ch / 2, 2.75); cb(1.6, ch - 3.2, 0.3, 0, 3.2 + (ch - 3.2) / 2, 2.75);
-    for (let f = 1; f < 4; f++) { const ry = f * Math.PI / 2; box(1.3, 2.6, 0.06, 0x6b7177, Math.sin(ry) * 2.96, 1.84, Math.cos(ry) * 2.96, ry); } }
+    const ch = PH - 1.1 - TOPP, cy0 = TOPP + 0.002; cb(5.6, ch, 0.3, 0, cy0 + ch / 2, -2.75); cb(0.3, ch, 5.6, -2.75, cy0 + ch / 2, 0); cb(0.3, ch, 5.6, 2.75, cy0 + ch / 2, 0);
+    { const lm = (wd, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, h, d), lin); m.position.set(x, y, z); m.userData.noRecv = true; g.add(m); }; lm(5.0, ch, 0.02, 0, cy0 + ch / 2, -2.59); lm(0.02, ch, 5.0, -2.59, cy0 + ch / 2, 0); lm(0.02, ch, 5.0, 2.59, cy0 + ch / 2, 0); lm(1.6, ch, 0.02, -1.8, cy0 + ch / 2, 2.59); lm(1.6, ch, 0.02, 1.8, cy0 + ch / 2, 2.59);
+    } // pale walls; the floor is the platform itself
+    cb(2.0, ch, 0.3, -1.8, cy0 + ch / 2, 2.75); cb(2.0, ch, 0.3, 1.8, cy0 + ch / 2, 2.75); cb(1.6, ch - 2.7, 0.3, 0, cy0 + 2.7 + (ch - 2.7) / 2, 2.75);
+    for (let f = 1; f < 4; f++) { const ry = f * Math.PI / 2; box(1.3, 2.4, 0.06, 0x6b7177, Math.sin(ry) * 2.96, TOPP + 1.25, Math.cos(ry) * 2.96, ry); } }
   // the shaft
   const W2 = 2.8, T0 = PH, T1 = 32.5;
   { const sw = (wd, d, x, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wd, T1 - T0 + 1.2, d), brD); m.position.set(x, (T0 + T1) / 2 - 0.6, z); m.userData.noRecv = true; g.add(m); };
