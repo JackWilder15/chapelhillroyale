@@ -136,11 +136,7 @@ export function buildKenan(scene, field) {
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(2 * UL + 4, 3.4), new THREE.MeshStandardMaterial({ color: 0x24323d, roughness: 0.15, metalness: 0.4 })); gl.position.set(0, py0 + 2.4, V(pv0 - 0.02)); if (s > 0) gl.rotation.y = Math.PI; g.add(gl);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(2 * UL, 2.3), new THREE.MeshBasicMaterial({ map: sign(s < 0 ? 'KENAN STADIUM  ·  CHRIS SMITH FIELD' : 'CHRIS SMITH FIELD  ·  KENAN STADIUM') })); sg.position.set(0, py0 + 5.9, V(pv0 - 0.03)); if (s > 0) sg.rotation.y = Math.PI; g.add(sg);
   }
-  // ---- the Blue Zone closing the west end: brick, a grey roof, with the tunnel running through underneath ----
-  { const u0 = -(A1 + 18), u1 = -(A1 - 2), h = top + 9;
-    B(u0, u1, 0, h, -46, 46, brickM); addPoly(rect(u0, u1, -46, 46), h, {}); // solid now: the end behind the goalposts is closed
-    B(u0 - 1, u1 + 1, h, h + 0.6, -47, 47, toon(0x8f959b)); B(u1 - 0.02, u1 + 0.02, top - 2, top + 6, -40, 40, new THREE.MeshStandardMaterial({ color: 0x24323d, roughness: 0.15, metalness: 0.4 }));
-    for (const v of [-24, 24]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, h + 2, 24), brickM); t.position.set(u0 + 2, (h + 2) / 2, v); g.add(t); } }
+  // (the west end is closed by the seating itself now; the Loudermilk Center stands just behind it)
   // ---- two video boards in Carolina colours, on brick towers in the east corners, angled toward the field ----
   const boardTex = (() => { const c = document.createElement('canvas'); c.width = 640; c.height = 320; const x = c.getContext('2d');
     x.fillStyle = NAVY; x.fillRect(0, 0, 640, 320); x.fillStyle = BLUE; x.fillRect(18, 18, 604, 230);
@@ -205,7 +201,7 @@ export function buildKenan(scene, field) {
     const cs = [], Rraw = [];
     for (let i = 0; i < M2; i++) { const a = (i / M2) * TAU, ca = Math.cos(a), sa = Math.sin(a); cs.push([ca, sa]);
       let r = 1 / Math.pow(Math.abs(ca / A1) ** EX + Math.abs(sa / B1) ** EX, 1 / EX);
-      r = Math.max(r, exitRect(ca, sa, -UL - 5, UL + 5, -F0, F0), exitRect(ca, sa, -(A1 + 20.5), -(A1 - 2), -47.5, 47.5));
+      r = Math.max(r, exitRect(ca, sa, -UL - 5, UL + 5, -F0, F0));
       for (const s of [-1, 1]) r = Math.max(r, exitRect(ca, sa, A1 - 11.5, A1 + 3.5, s * (B1 - 2) - 7.5, s * (B1 - 2) + 7.5));
       Rraw.push(r); }
     const at = (A, i) => A[((i % M2) + M2) % M2];
