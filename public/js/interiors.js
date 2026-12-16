@@ -383,8 +383,9 @@ export function buildHollow(b, bufs, indoor) {
       const house = b.use === 'dorm' || b.use === 'home' || /^(house|residential|detached|apartments|dormitory)$/.test(b.t || '');
       const chest = house && ((b._room = (b._room || 0) + 1) % 2 === 1);
       bufs.spots.push({ x, y: y0 + 0.03, z, level: L, bid: b, chest });
-      if (b.use && sp.part) furnishRoom(bufs, f, sp, y0, b.use, L === 0 ? doorsL : []);
-      else if (b.use && sp.w > 3 && sp.d > 2.6) furnishRoom(bufs, f, { ...sp, u0: sp.u - sp.w / 2, u1: sp.u + sp.w / 2, v0: sp.v - sp.d / 2, v1: sp.v + sp.d / 2 }, y0, b.use, L === 0 ? doorsL : []);
+      const use = b.use || (house ? 'dorm' : /^(university|school|college)$/.test(b.t || '') && b.n ? 'class' : /^(office|commercial)$/.test(b.t || '') ? 'office' : null); // every room gets a proper fit-out
+      if (use && sp.part) furnishRoom(bufs, f, sp, y0, use, L === 0 ? doorsL : []);
+      else if (use && sp.w > 3 && sp.d > 2.6) furnishRoom(bufs, f, { ...sp, u0: sp.u - sp.w / 2, u1: sp.u + sp.w / 2, v0: sp.v - sp.d / 2, v1: sp.v + sp.d / 2 }, y0, use, L === 0 ? doorsL : []);
       else if (sp.w > 3 && sp.d > 2.6 && Math.random() < 0.5) furniture(bufs, f, sp, x, z, y0);
     }
   }
@@ -405,8 +406,9 @@ export function buildHollow(b, bufs, indoor) {
 const OPEN_USE = new Set(['weights', 'memorial', 'library', 'hall', 'gym', 'museum', 'lounge', 'dining', 'store']);
 function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
   /* a huge classroom floor (Hill Hall...) becomes a grid of real classrooms: partition walls with a doorway, each room furnished on its own */
-  if (use === 'class' && !sp.cell && ((sp.u1 - sp.u0) > 14 || (sp.v1 - sp.v0) > 13)) {
-    const nu = Math.max(1, Math.round((sp.u1 - sp.u0) / 10)), nv = Math.max(1, Math.round((sp.v1 - sp.v0) / 9));
+  const dormy = use === 'dorm' || use === 'home';
+  if ((use === 'class' || dormy) && !sp.cell && ((sp.u1 - sp.u0) > (dormy ? 9 : 14) || (sp.v1 - sp.v0) > (dormy ? 8 : 13))) {
+    const nu = Math.max(1, Math.round((sp.u1 - sp.u0) / (dormy ? 6 : 10))), nv = Math.max(1, Math.round((sp.v1 - sp.v0) / (dormy ? 5 : 9))); // big open floors become rows of real rooms
     const du = (sp.u1 - sp.u0) / nu, dv = (sp.v1 - sp.v0) / nv, PL = bufs.curPL, SR = bufs.curSt, yb = y0 + (y0 < 0.01 ? 0.08 : 0.03), wc = new THREE.Color('#ece6db');
     const free = (a0, a1, b0, b1) => (!PL || rectInside(PL, Math.min(a0, a1), Math.max(a0, a1), Math.min(b0, b1), Math.max(b0, b1), 0.2)) && !(SR && Math.max(a0, a1) > SR[0] - 1.2 && Math.min(a0, a1) < SR[1] + 1.2 && Math.max(b0, b1) > SR[2] - 1.2 && Math.min(b0, b1) < SR[3] + 1.2);
     /* one partition line, built in 1 m pieces that skip the stairwell, outside the footprint, and a 2.2 m doorway */
@@ -619,6 +621,12 @@ function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
     for (const v of [v0 + 0.2, v1 - 0.2]) B(u1 - 0.25, u1, v - 0.15, v + 0.15, 0, 0.3, '#5a6a75');  // backpacks / bins
     if (v1 - v0 > 3.4) { B(u1 - 0.4, u1, v1 - 2.0, v1 - 0.5, 0, 1.8, '#7a5a3c'); for (const y of [0.45, 0.95, 1.45]) B(u1 - 0.42, u1 - 0.38, v1 - 1.95, v1 - 0.55, y, y + 0.32, pick(['#b33a3a', '#2f5d8a', '#3f7a4a', '#c99a2e'])); } /* bookshelf at the back */
     B(u0, u0 + 0.06, vm - 0.2, vm + 0.2, 2.35, 2.75, '#fbfbf8'); B(u0 + 0.06, u0 + 0.08, vm - 0.02, vm + 0.02, 2.5, 2.68, '#222'); /* clock over the board */
+    { // board scribbles, the teacher's chair and laptop, a projector screen rolled up over the board, a flag and a recycling bin
+      for (let k = 0; k < 4; k++) B(u0 + 0.07, u0 + 0.075, vm - bw / 2 + 0.25 + k * 0.4, vm - bw / 2 + 0.25 + k * 0.4 + rand(0.4, 0.9), 1.65 - k * 0.18, 1.69 - k * 0.18, pick(['#2c4a7a', '#b33a3a', '#2f6b45', '#222']));
+      B(u0 + 0.07, u0 + 0.075, vm + 0.2, vm + bw / 2 - 0.3, 1.2, 1.24, '#2c4a7a');
+      chair(u0 + 0.6, vm, 1, '#3a3f46'); B(u0 + 1.15, u0 + 1.4, vm - 0.2, vm + 0.15, 0.8, 0.82, '#2a2d33'); B(u0 + 1.12, u0 + 1.15, vm - 0.2, vm + 0.15, 0.82, 1.02, '#2a2d33');
+      B(u0 + 0.08, u0 + 0.22, vm - bw / 2, vm + bw / 2, 2.2, 2.32, '#e6e6e2');
+      if (B(u1 - 0.4, u1 - 0.05, v0 + 0.5, v0 + 0.85, 0, 0.6, '#2f6fb3')) B(u1 - 0.38, u1 - 0.07, v0 + 0.52, v0 + 0.83, 0.6, 0.62, '#1f4f80'); }
     // now and then a framed painting hangs on the front wall beside the whiteboard (the Ram, the Old Well, ...)
     if (bufs.art && Math.random() < 0.2) { const pw = 1.25, ph = pw * 436 / 576, va = vm + bw / 2 + 0.4, vb = va + pw;
       if (vb < v1 - 0.2 && ok(u0 - 0.02, u0 + 0.06, va - 0.03, vb + 0.03, 0.05))
@@ -643,10 +651,22 @@ function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
       B(u0 + 0.9, u0 + 1.2, b0 + 0.05, b0 + 0.55, 0.78, 1.1, '#263238');                        // laptop screen
       B(u0 + 1.3, u0 + 1.7, b0 + 0.6, b0 + 1.0, 0.44, 0.48, '#37474f'); B(u0 + 1.64, u0 + 1.7, b0 + 0.6, b0 + 1.0, 0.48, 0.95, '#37474f'); // chair
     }
-    const vm = (v0 + v1) / 2;
-    if (v1 - v0 > 3.2) B(u0, u0 + 0.5, vm - 0.5, vm + 0.5, 0, 1.1, '#bcaaa4');                   // dresser
-    B(u0 + 1.4, bedU0 - 0.1, vm - 0.7, vm + 0.7, 0.01, 0.025, '#5c7fa8');                       // rug
-    if (Math.random() < 0.6) B(bedU0 - 0.4, bedU0 - 0.05, vm - 0.2, vm + 0.2, 0, 0.35, '#f2c94c'); // mini fridge / bin
+    const vm = (v0 + v1) / 2, theme = pick([['#5c7fa8', '#2e4a6e', '#e8d9b5'], ['#b5534a', '#7a2f2a', '#f0e2c4'], ['#5f8f5a', '#35603a', '#efe6cc'], ['#8a6fb0', '#5a3f80', '#f1e6d6'], ['#d39b3c', '#9a6a1f', '#f6ecd6']]); // one colour story per room
+    // rug: a border and a field in the room's colours
+    if (B(u0 + 1.2, bedU0 - 0.15, vm - 0.95, vm + 0.95, 0.01, 0.022, theme[1])) B(u0 + 1.35, bedU0 - 0.3, vm - 0.8, vm + 0.8, 0.022, 0.03, theme[0]);
+    // nightstand with a lamp between the beds (against the headboard wall)
+    if (v1 - v0 > 3.0 && B(bedU1 - 0.5, bedU1 - 0.02, vm - 0.28, vm + 0.28, 0, 0.6, '#7a5a3c')) { B(bedU1 - 0.47, bedU1 - 0.05, vm - 0.25, vm + 0.25, 0.6, 0.63, '#5d4330');
+      B(bedU1 - 0.3, bedU1 - 0.22, vm - 0.04, vm + 0.04, 0.63, 0.95, '#3a3a3a'); B(bedU1 - 0.42, bedU1 - 0.1, vm - 0.16, vm + 0.16, 0.95, 1.18, theme[2]); B(bedU1 - 0.36, bedU1 - 0.16, vm - 0.1, vm + 0.1, 0.63, 0.66, '#3a3a3a'); }
+    // TV on a low cabinet on the opposite wall, facing the beds
+    if (v1 - v0 > 3.2 && B(u0, u0 + 0.5, vm - 0.75, vm + 0.75, 0, 0.62, '#6d4c41')) { B(u0 + 0.5, u0 + 0.52, vm - 0.7, vm - 0.05, 0.08, 0.55, '#5a4030'); B(u0 + 0.5, u0 + 0.52, vm + 0.05, vm + 0.7, 0.08, 0.55, '#5a4030'); // cabinet doors
+      B(u0 + 0.15, u0 + 0.25, vm - 0.2, vm + 0.2, 0.62, 0.68, '#222'); B(u0 + 0.18, u0 + 0.24, vm - 0.04, vm + 0.04, 0.68, 0.78, '#222'); B(u0 + 0.16, u0 + 0.22, vm - 0.62, vm + 0.62, 0.78, 1.5, '#1b1e22'); B(u0 + 0.22, u0 + 0.23, vm - 0.57, vm + 0.57, 0.83, 1.45, '#3a6f9c');
+      for (const dv of [-0.5, 0.5]) B(u0 + 0.12, u0 + 0.38, vm + dv - 0.08, vm + dv + 0.08, 0.62, 0.7, '#e8e4da'); } // game console & speaker
+    // tall wardrobe cabinets in the corners by the door wall
+    for (const [a, b] of [[v0, v0 + 0.9], [v1 - 0.9, v1]]) if (!blocksDoor(u0, u0 + 0.6, a, b) && B(u0, u0 + 0.6, a, b, 0, 2.05, '#8d6e4f')) { B(u0 + 0.6, u0 + 0.62, a + 0.05, (a + b) / 2 - 0.02, 0.1, 1.95, '#7a5a3c'); B(u0 + 0.6, u0 + 0.62, (a + b) / 2 + 0.02, b - 0.05, 0.1, 1.95, '#7a5a3c'); B(u0 + 0.62, u0 + 0.65, (a + b) / 2 - 0.1, (a + b) / 2 - 0.06, 0.95, 1.15, '#c8c0b0'); B(u0 + 0.62, u0 + 0.65, (a + b) / 2 + 0.06, (a + b) / 2 + 0.1, 0.95, 1.15, '#c8c0b0'); }
+    // throw pillows and a blanket in the room colours on each bed
+    for (const [b0, b1] of [[v0, v0 + 0.95], [v1 - 0.95, v1]]) if (ok(bedU0, bedU1, b0, b1)) { B(bedU0 + 0.1, bedU0 + 0.75, b0 + 0.06, b1 - 0.06, 0.58, 0.62, theme[1]); B(bedU1 - 0.62, bedU1 - 0.45, b0 + 0.25, b1 - 0.25, 0.6, 0.78, theme[0]); }
+    if (Math.random() < 0.6) B(bedU0 - 0.45, bedU0 - 0.05, vm + 1.0, vm + 1.45, 0, 0.55, '#e8e8e8'); // mini fridge
+    B(u0 + 0.7, u0 + 1.0, v0 + 0.05, v0 + 0.35, 0, 0.38, '#5a6a75'); // bin
   }
 }
 function furniture(bufs, f, sp, x, z, y0) {
