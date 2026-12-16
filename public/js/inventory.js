@@ -108,5 +108,5 @@ export function toggleInventory(force) {
   if (want && (!p || !p.alive || !(ctx.G.phase === 'play' || ctx.G.phase === 'bus'))) return;
   if (want === open) return; open = want; hoverI = -1;
   $('inv').classList.toggle('hidden', !open);
-  if (open) { render(); document.exitPointerLock?.(); } else { drag?.ghost?.remove(); drag = null; ctx.requestLock(); }
+  if (open) { render(); document.exitPointerLock?.(); ctx.hidePause?.(); setTimeout(() => ctx.hidePause?.(), 50); } // the inventory never sits on top of the pause screen else { drag?.ghost?.remove(); drag = null; ctx.requestLock(); }
 }

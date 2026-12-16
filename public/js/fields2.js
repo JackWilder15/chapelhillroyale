@@ -7,13 +7,14 @@
 //  - the two football practice fields by the indoor facility: turf with yard lines, numbers and hash marks
 import { THREE, toon } from './core.js';
 import { addPoly, addSeg, addStair, W } from './world.js';
+import { hockeyGoal } from './goals.js';
 
 const canvasPlane = (w, h, s, draw) => { const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s); const x = c.getContext('2d'); draw(x, c); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const light = (g, x, z, h = 24) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, h, 8), toon(0xa9adb1)); p.position.set(x, h / 2, z); g.add(p);
   const hd = new THREE.Mesh(new THREE.BoxGeometry(3, 1.8, 0.4), toon(0x55595e)); hd.position.set(x, h + 0.7, z); g.add(hd); addPoly([[x - 0.4, z - 0.4], [x + 0.4, z - 0.4], [x + 0.4, z + 0.4], [x - 0.4, z + 0.4]], h, {}); };
 
 // rows of seats stepping up away from a front line (polyline), with risers, aisles and walkable slopes
-function standAlong(g, pts, away, { rows = 10, rise = 0.45, depth = 0.85, y0 = 0.6, seat = [0x2f4f86, 0x284578] } = {}) {
+function standAlong(g, pts, away, { rows = 10, rise = 0.45, depth = 0.85, y0 = 0.6, seat = [0x7bafd4, 0x6aa0c8] } = {}) {
   const conc = toon(0xc9c6be), sm = seat.map(c => toon(c));
   for (let i = 0; i + 1 < pts.length; i++) { const A = pts[i], B = pts[i + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / L, dz = (B[1] - A[1]) / L;
     let nx = dz, nz = -dx; if ((nx * (A[0] + B[0] - 2 * away[0]) + nz * (A[1] + B[1] - 2 * away[1])) < 0) { nx = -nx; nz = -nz; }
@@ -66,14 +67,14 @@ export function buildBoshamer(scene, pitch) {
     if (best) { const q = best[2], p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 16, 8), yel); p.position.set(q[0], 8, q[1]); g.add(p); } }
   // dugouts along each line: a sunken-looking dark bench room with a roof slab
   for (const sd of [-1, 1]) { const [x, z] = toW(16, sd * 21), m = new THREE.Mesh(new THREE.BoxGeometry(14, 1.2, 3), toon(0x3a3f45)); m.position.set(x, 0.6, z); /* sunk: only the top shows */ m.rotation.y = -Math.atan2(uz, ux) + sd * Math.PI / 4; g.add(m);
-    const r = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.25, 3.6), toon(0x2f4f86)); r.position.set(x, 1.3, z); r.rotation.y = m.rotation.y; g.add(r); }
+    const r = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.25, 3.6), toon(0x7bafd4)); r.position.set(x, 1.3, z); r.rotation.y = m.rotation.y; g.add(r); }
   // seating: wraps behind home and down both lines; a white press-box roof over the middle
   standAlong(g, [[655, 676], [674, 657], [692, 643], [708, 635], [718, 633], [728, 636], [737, 646], [744, 660]], H, { rows: 12 });
   standAlong(g, [[747, 666], [754, 688], [760, 708]], H, { rows: 8 });
   { const roof = new THREE.Mesh(new THREE.BoxGeometry(46, 0.5, 12), toon(0xf1f2f0)); roof.position.set(712, 12.5, 624); roof.rotation.y = -Math.atan2(uz, ux) + Math.PI / 2; roof.castShadow = true; g.add(roof);
     for (const k of [-20, -7, 7, 20]) { const [x, z] = [712 + Math.cos(roof.rotation.y) * k, 624 - Math.sin(roof.rotation.y) * k]; const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 12.5, 0.4), toon(0xdcdcd8)); p.position.set(x, 6.25, z - 3); g.add(p); } }
   // scoreboard beyond centre field, lights
-  { const [x, z] = toW(128, -18), c = canvasPlane(16, 6, 32, (cx, cv) => { cx.fillStyle = '#13294b'; cx.fillRect(0, 0, cv.width, cv.height); cx.fillStyle = '#7bafd4'; cx.fillRect(12, 12, cv.width - 24, cv.height - 70); cx.fillStyle = '#fff'; cx.font = '900 70px Georgia, serif'; cx.textAlign = 'center'; cx.fillText('CAROLINA', cv.width / 2, 90); cx.font = '700 34px Arial'; cx.fillText('1  2  3  4  5  6  7  8  9   R  H  E', cv.width / 2, 150); });
+  { const [x, z] = toW(128, -18), c = canvasPlane(16, 6, 32, (cx, cv) => { cx.fillStyle = '#4b9cd3'; cx.fillRect(0, 0, cv.width, cv.height); cx.fillStyle = '#7bafd4'; cx.fillRect(12, 12, cv.width - 24, cv.height - 70); cx.fillStyle = '#fff'; cx.font = '900 70px Georgia, serif'; cx.textAlign = 'center'; cx.fillText('CAROLINA', cv.width / 2, 90); cx.font = '700 34px Arial'; cx.fillText('1  2  3  4  5  6  7  8  9   R  H  E', cv.width / 2, 150); });
     const b = new THREE.Mesh(new THREE.PlaneGeometry(16, 6), new THREE.MeshBasicMaterial({ map: c, side: THREE.DoubleSide })); b.position.set(x, 9, z); b.rotation.y = Math.atan2(-ux, -uz); g.add(b);
     for (const s of [-6, 6]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 0.5), toon(0x55595e)); p.position.set(x + vx * s, 3, z + vz * s); g.add(p); } }
   for (const [u, v] of [[-8, -30], [-8, 30], [60, -62], [60, 62], [115, -40], [115, 40]]) { const [x, z] = toW(u, v); light(g, x, z, 26); }
@@ -85,14 +86,14 @@ export function buildKarenShelton(scene, polys) {
   const P = polys.sort((a, b) => b.length - a.length)[0]; let cx = 0, cz = 0; for (const q of P) { cx += q[0]; cz += q[1]; } cx /= P.length; cz /= P.length;
   let L = 0, ux = 1, uz = 0; for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (l > L) { L = l; ux = (B[0] - A[0]) / l; uz = (B[1] - A[1]) / l; } }
   const vx = -uz, vz = ux, FL = 91.4, FWd = 55, B = 4;
-  const tex = canvasPlane(FL + 2 * B, FWd + 2 * B, 8, (x, c) => { const s = 8; x.fillStyle = '#1f3a7a'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#3f8f3c'; x.fillRect(B * s, B * s, FL * s, FWd * s);
+  const tex = canvasPlane(FL + 2 * B, FWd + 2 * B, 8, (x, c) => { const s = 8; x.fillStyle = '#7bafd4'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#3f8f3c'; x.fillRect(B * s, B * s, FL * s, FWd * s);
     x.strokeStyle = '#ffffff'; x.lineWidth = 0.15 * s * 2; x.strokeRect(B * s, B * s, FL * s, FWd * s);
     for (const u of [FL / 2, 22.9, FL - 22.9]) { x.beginPath(); x.moveTo((B + u) * s, B * s); x.lineTo((B + u) * s, (B + FWd) * s); x.stroke(); }
     for (const e of [0, 1]) { const gx = (B + (e ? FL : 0)) * s, sd = e ? -1 : 1; x.beginPath(); x.moveTo(gx, (B + FWd / 2 - 14.63 - 1.83) * s); x.arc(gx, (B + FWd / 2 - 1.83) * s, 14.63 * s, -Math.PI / 2 * sd, 0 * sd, e === 1); x.lineTo(gx + sd * 14.63 * s, (B + FWd / 2 + 1.83) * s); x.arc(gx, (B + FWd / 2 + 1.83) * s, 14.63 * s, 0, Math.PI / 2 * sd, e === 1); x.stroke();
       x.setLineDash([3 * s, 3 * s]); x.beginPath(); x.arc(gx, (B + FWd / 2) * s, 19.63 * s, -Math.PI / 2, Math.PI / 2, e === 1); x.stroke(); x.setLineDash([]); } });
   const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = -Math.atan2(uz, ux); scene.add(g);
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(FL + 2 * B, FWd + 2 * B), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })); pl.rotation.x = -Math.PI / 2; pl.position.y = 0.05; pl.receiveShadow = true; g.add(pl);
-  for (const e of [-1, 1]) { const goal = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.14, 3.66), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 })); goal.position.set(e * (FL / 2 + 0.6), 1.07, 0); g.add(goal); }
+  for (const e of [-1, 1]) { const G = hockeyGoal(); G.position.set(e * FL / 2, 0.05, 0); G.rotation.y = e > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(G); }
   // seats along the north side (the side away from Manning)
   const toW = (u, v) => [cx + u * ux + v * vx, cz + u * uz + v * vz];
   const side = (() => { const [ax, az] = toW(0, -1); return Math.hypot(ax - 625, az - 735) < Math.hypot(...toW(0, 1).map((t, i) => t - [625, 735][i])) ? -1 : 1; })();

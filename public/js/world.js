@@ -1684,7 +1684,7 @@ export function buildWorld(map, scene, hi) {
   try { buildRamsCourtyard(scene, map); } catch (e) { console.warn('rams courtyard', e); }
   { const cen = a => [a.p.reduce((s, q) => s + q[0], 0) / a.p.length, a.p.reduce((s, q) => s + q[1], 0) / a.p.length], pit = map.areas.filter(a => a.k === 'pitch'), near = (a, x, z, r) => { const [cx, cz] = cen(a); return Math.hypot(cx - x, cz - z) < r; };
     const bb = pit.find(a => near(a, 697, 702, 6)); if (bb) try { buildBoshamer(scene, bb.p); } catch (e) { console.warn('boshamer', e); }
-    const ks = pit.filter(a => near(a, 603, 755, 14)); if (ks.length) try { buildKarenShelton(scene, ks.map(a => a.p)); } catch (e) { console.warn('karen shelton', e); }
+    const ks = pit.filter(a => near(a, 589, 763, 14)); /* moved west/south off Boshamer's outfield */ if (ks.length) try { buildKarenShelton(scene, ks.map(a => a.p)); } catch (e) { console.warn('karen shelton', e); }
     const vb = pit.filter(a => [[389, -67], [422, 137], [235, -1], [669, 907], [493, 1047]].some(([x, z]) => near(a, x, z, 4))); if (vb.length) try { buildVolleyball(scene, vb.map(a => a.p)); } catch (e) { console.warn('volleyball', e); }
     const pf = pit.filter(a => a.p.length <= 5 && (near(a, 707, 506, 6) || near(a, 729, 555, 6))); if (pf.length) try { buildPracticeFields(scene, pf.map(a => a.p)); } catch (e) { console.warn('practice fields', e); } }
   try { buildSASB(scene, map); } catch (e) { console.warn('sasb', e); }

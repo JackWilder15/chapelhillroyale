@@ -4,6 +4,7 @@
 // coloured lacrosse/field-hockey lines, light towers along the edges and a fence round it.
 import { THREE, toon } from './core.js';
 import { addPoly, addSeg, addStair, W } from './world.js';
+import { soccerGoal } from './goals.js';
 
 const BLUE = '#7bafd4', NAVY = '#13294b';
 
@@ -35,8 +36,7 @@ function grassTex(Wm, Hm, s, turf, draw) {
   const n = Math.round(Wm / 6); for (let i = 0; i < n; i++) if (i % 2) { x.fillStyle = turf ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.07)'; x.fillRect(i * c.width / n, 0, c.width / n, c.height); }
   draw(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-function goal(g, B, u, v, dir) { const m = toon(0xf4f4f4); B(u - 0.06, u + 0.06, 0, 2.44, v - 3.66, v - 3.54, m); B(u - 0.06, u + 0.06, 0, 2.44, v + 3.54, v + 3.66, m); B(u - 0.06, u + 0.06, 2.38, 2.5, v - 3.66, v + 3.66, m);
-  const net = new THREE.Mesh(new THREE.PlaneGeometry(7.3, 2.6), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.DoubleSide })); net.rotation.y = Math.PI / 2; net.position.set(u + dir * 1.5, 1.25, v); g.add(net); }
+function goal(g, B, u, v, dir) { const G = soccerGoal(); G.position.set(u, 0, v); G.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(G); } // real goal: round frame and netting, net behind the line
 function lightTower(g, u, v, h = 24) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, h, 8), toon(0xa9adb1)); pole.position.set(u, h / 2, v); pole.castShadow = true; g.add(pole);
   const head = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 0.4), toon(0x55595e)); head.position.set(u, h + 0.6, v); g.add(head);
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.1), new THREE.MeshBasicMaterial({ color: 0xfffbe8 })); l.position.set(u - 0.85 + i * 0.85, h + 0.25 + j * 0.7, v); g.add(l); }

@@ -267,7 +267,9 @@ addEventListener('mousemove', e => {
   G.player.yaw -= e.movementX * s; G.player.pitch = clamp(G.player.pitch - e.movementY * s, -1.35, 1.2);
 });
 let everLocked = false; // once the mouse has locked, a refusal is only the browser's short cool-down after Esc, never "unavailable"
+let quietLockUntil = 0; // just after the inventory: a refused re-lock is not a pause (a click on the game takes the mouse again)
 function lockFallback() {
+  if (invOpen() || performance.now() < quietLockUntil) { G.paused = false; $('pause').classList.add('hidden'); return; }
   // the browser refuses a re-lock for about a second after Esc: stay paused and let the player click Resume again
   if (everLocked) { if (!locked && (G.phase === 'play' || G.phase === 'bus') && G.player?.alive) { G.paused = true; $('pause').classList.remove('hidden'); const b = $('resumeBtn'); b.textContent = 'Click to resume'; } return; }
   // pointer lock refused (e.g. inside a sandboxed frame): steer with plain mouse movement + screen edges
@@ -285,13 +287,14 @@ document.addEventListener('pointerlockchange', () => {
   if (locked) { everLocked = true; $('resumeBtn').textContent = 'Resume'; }
   if (lockFailed) return;
   const inGame = (G.phase === 'play' || G.phase === 'bus') && G.player?.alive && !invOpen(); // the inventory frees the mouse on purpose
-  $('pause').classList.toggle('hidden', locked || !inGame);
-  G.paused = !locked && inGame;
+  const quiet = performance.now() < quietLockUntil;
+  $('pause').classList.toggle('hidden', locked || !inGame || quiet);
+  G.paused = !locked && inGame && !quiet;
   if (!locked) { keys.clear(); mouseL = mouseR = false; }
 });
 $('resumeBtn').onclick = () => requestLock();
 setTimeout(() => { for (const it of [{ id: 'pickaxe', r: 0 }, ...['smg', 'ar', 'shotgun', 'sniper'].flatMap(id => [0, 1, 2].map(r => ({ id, r }))), { id: 'dukear', r: 3 }, ...['bandage', 'bowl', 'tea', 'bigtea', 'grenade'].map(id => ({ id })), { id: 'scooter', r: 3 }, { id: 'jordans', r: 2 }]) itemPic(it); }, 4000); // render the item pictures in the background
-initInventory({ G, dropItem, requestLock, sfx: (n, v) => { try { sfx(n, v); } catch (e) { /* no such sound */ } } });
+initInventory({ G, dropItem, requestLock: () => { quietLockUntil = performance.now() + 2000; requestLock(); }, hidePause: () => { G.paused = false; $('pause').classList.add('hidden'); }, sfx: (n, v) => { try { sfx(n, v); } catch (e) { /* no such sound */ } } });
 $('quitBtn').onclick = () => { G.paused = false; $('pause').classList.add('hidden'); toMenu(); };
 
 let buildMode = null;
