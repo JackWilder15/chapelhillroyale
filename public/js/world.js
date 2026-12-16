@@ -9,6 +9,7 @@ import { buildSundial } from './sundial.js';
 import { buildTennis, buildDeck } from './cobb.js';
 import { buildKenan } from './kenan.js';
 import { buildLabs } from './labs.js';
+import { barkMaterial, barkGeometry, leafClumpGeometry, leafMaterials, buildBladeGrass, foliageWind } from './foliage.js';
 import { buildRoadFurniture } from './roads.js';
 import { buildUnion, buildUnionSouth, buildPaulGreen } from './union_pg.js';
 import { buildSRC } from './src.js';
@@ -1103,9 +1104,10 @@ function buildTrees(map, scene) {
   const coneG = new THREE.ConeGeometry(1, 1.6, 12);
   // big old campus oaks & maples: thick, gnarled trunks, a few heavy limbs, wide clumpy canopies in a mix of
   // summer greens and autumn gold / orange / red, with leaf litter underneath
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.5, 1, 9), toon(0x5e4330, { roughness: 0.95 }), n);
-  const limb = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 1, 7), toon(0x5e4330, { roughness: 0.95 }), n * 4);
-  const leaf = new THREE.InstancedMesh(blobG, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), n * 9);
+  const bark = barkMaterial(), LM = leafMaterials();
+  const trunk = new THREE.InstancedMesh(barkGeometry(0.5, 0.3, 12, 0.9), bark, n);
+  const limb = new THREE.InstancedMesh(barkGeometry(0.24, 0.13, 8), bark, n * 4);
+  const leaf = new THREE.InstancedMesh(leafClumpGeometry(), LM.mat, n * 9); leaf.customDepthMaterial = LM.depth; void blobG;
   const pine = new THREE.InstancedMesh(coneG, toon(0xffffff, { roughness: 0.9 }), n * 3);
   const litter = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), (() => { /* a soft shadow, not brown leaves: dark in the middle, fading to nothing at the rim */
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -1145,7 +1147,7 @@ function buildTrees(map, scene) {
       m.compose(v.copy(p0).add(p1).multiplyScalar(0.5), q, s.set(tr * 0.9, L, tr * 0.9)); limb.setMatrixAt(bi++, m); limbEnds.push(p1);
     }
     // canopy: clumps around each limb end plus a crown — wide and lumpy, not a lollipop
-    const fall = Math.random() < 0.6, pal = fall ? autumn : greens;
+    const fall = Math.random() < 0.35, pal = fall ? autumn : greens; // about a third of the trees are turning
     const clumps = [...limbEnds.map(p => [p.x, p.y + 0.6 * k, p.z, rand(2.0, 2.6) * k]), [x, th + 3.2 * k, z, rand(2.4, 2.9) * k], [x + rand(-1, 1) * k, th + 1.6 * k, z + rand(-1, 1) * k, 2.4 * k]];
     for (const [cx, cy, cz, r] of clumps.slice(0, 9)) {
       q.setFromEuler(new THREE.Euler(0, rand(0, 6.28), 0));
@@ -1638,7 +1640,7 @@ export function buildWorld(map, scene, hi) {
   buildTrees(map, scene);
   buildProps(map, scene);
   buildCars(map, scene);
-  buildGrass(scene);
+  try { buildBladeGrass(scene, hi); } catch (e) { console.warn('blade grass', e); buildGrass(scene); }
   try { buildFieldFlowers(scene); } catch (e) { console.warn('flowers', e); }
   bakeGroundAO(tex, map);
   sky(scene);
