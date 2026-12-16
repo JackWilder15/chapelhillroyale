@@ -1,6 +1,8 @@
 // Hollow buildings: exterior walls with doors, floors, stairwells, rooms and furniture
 import { THREE, rand, pick } from './core.js';
 import { addSeg, addSlab, addStair, addPoly, pointInPoly } from './world.js';
+// buildings whose landmark module draws every window itself: no generic openings underneath (they only doubled up)
+export const OWN_WINDOWS = new Set(['ROTC', 'Davie Hall']);
 
 const EXT_T = 0.36, INT_T = 0.2, DOOR_H = 3.0, STAIR_L = 6.6, LANE = 1.65; // roomy, game-scale doors and stairs
 
@@ -307,7 +309,7 @@ export function buildHollow(b, bufs, indoor) {
         }
       }
       // window openings exactly where the wall texture paints its windows (one bay every 3.6 m, 23%-82% of the storey)
-      if (bufs.windows) { /* mapped-plan buildings (the Union) get real windows too */
+      if (bufs.windows && !OWN_WINDOWS.has(b.n)) { /* mapped-plan buildings (the Union) get real windows too; landmark skins that draw their own windows don't */
         const sill = H * 0.234, head = H * 0.82;
         for (let k = Math.floor((uo - 3.6) / 3.6); k < (uo + Ls) / 3.6 + 1; k++) {
           const s0 = 3.6 * k + 1.07 - uo, s1 = 3.6 * k + 2.53 - uo;

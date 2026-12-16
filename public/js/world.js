@@ -236,7 +236,7 @@ export function addRealWindow(scene, ax, az, bx, bz, y0, y1, { frame = 0xf4f1ea,
   const L = Math.hypot(bx - ax, bz - az); if (L < 0.2) return null; const dx = (bx - ax) / L, dz = (bz - az) / L, mx = (ax + bx) / 2, mz = (az + bz) / 2, ry = Math.atan2(-dz, dx);
   const m = { i: (W.realPanes ||= []).length, x: mx, y: (y0 + y1) / 2, z: mz, ry, w: L, h: y1 - y0 }; W.realPanes.push(m); // drawn together as one instanced mesh
   const fm = toon(frame), bar = (w, h, ox, oy) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.16), fm); b.position.set(mx + dx * ox, oy, mz + dz * ox); b.rotation.y = ry; scene.add(b); };
-  if (backing) { const bk = new THREE.Mesh(new THREE.PlaneGeometry(L, y1 - y0), toon(0x26313a)); bk.position.set(mx - nx * 0.05, (y0 + y1) / 2, mz - nz * 0.05); bk.rotation.y = Math.atan2(nx, nz); scene.add(bk); } // a dark room behind where the wall is solid
+  if (backing) { const bk = new THREE.Mesh(new THREE.PlaneGeometry(L, y1 - y0), toon(0x26313a)); bk.position.set(mx - nx * 0.012, (y0 + y1) / 2, mz - nz * 0.012); bk.rotation.y = Math.atan2(nx, nz); scene.add(bk); } // a dark room behind where the wall is solid
   bar(L + 0.24, 0.12, 0, y1 + 0.06); bar(L + 0.3, 0.14, 0, y0 - 0.07); bar(0.12, y1 - y0, -L / 2 - 0.06, (y0 + y1) / 2); bar(0.12, y1 - y0, L / 2 + 0.06, (y0 + y1) / 2);
   const ob = addSeg(ax, az, bx, bz, sillFrom ?? y0, y1, 0.06); ob.glass = -1; ob.gy0 = y0; ob.gy1 = y1; ob.pane = m.i; (W.glassList ||= []).push(ob);
   return m;
@@ -253,8 +253,10 @@ function finishRealPanes(scene) {
 
 /* every painted / dark-glass window on the hand-built facades becomes a real window: found by its glass colour (or a
    paned texture), split into window-sized panes, each with the standard glass, frame, collision and breaking */
-function realizeFakeWindows(scene, roots) {
-  const isGlassHex = h => { const r = (h >> 16) & 255, g = (h >> 8) & 255, b = h & 255, mx = Math.max(r, g, b); return mx > 20 && mx < 110 && b > r + 8 && b >= g - 4; };
+function realizeFakeWindows(scene, roots, map) {
+  const FB = (map ? map.buildings : []).map(b => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of b.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { p: b.p, x0, z0, x1, z1 }; });
+  const inFoot = (x, z) => insideBuilding(x, z) || FB.some(f => x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1 && pointInPoly(x, z, f.p)); // hollow buildings count too
+  const isGlassHex = h => { const r = (h >> 16) & 255, g = (h >> 8) & 255, b = h & 255, mx = Math.max(r, g, b); return mx > 20 && mx < 160 && b > r + 8 && b >= g - 4; };
   const texGlass = t => { const im = t && t.image; if (!im || !im.getContext) return false; try { const x = im.getContext('2d'), W2 = im.width, H2 = im.height; let n = 0;
     for (const fx of [0.25, 0.5, 0.75]) for (const fy of [0.25, 0.5, 0.75]) { const d = x.getImageData(Math.floor(W2 * fx), Math.floor(H2 * fy), 1, 1).data; if (isGlassHex((d[0] << 16) | (d[1] << 8) | d[2])) n++; } return n >= 5; } catch (e) { return false; } };
   const V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), ax = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], todo = [];
@@ -268,9 +270,9 @@ function realizeFakeWindows(scene, roots) {
     if (dims[ti] > 0.25 || dims[wi] < 0.4 || dims[up] < 0.5) return; // thin, and big enough to be a window
     todo.push({ o, c: V.clone(), u: ax[wi].clone(), n: ax[ti].clone(), W: dims[wi], H: dims[up], T: dims[ti] }); }); }
   let made = 0; for (const { o, c, u, n, W: Wd, H: Hd, T } of todo) {
-    if (!insideBuilding(c.x + n.x * 1.2, c.z + n.z * 1.2) && !insideBuilding(c.x - n.x * 1.2, c.z - n.z * 1.2) && !insideBuilding(c.x, c.z)) continue; // only on buildings (not fence windscreens or signs)
+    if (!inFoot(c.x + n.x * 1.2, c.z + n.z * 1.2) && !inFoot(c.x - n.x * 1.2, c.z - n.z * 1.2) && !inFoot(c.x, c.z)) continue; // only on buildings (not fence windscreens or signs)
     o.parent.remove(o); made++;
-    if (insideBuilding(c.x + n.x * 0.9, c.z + n.z * 0.9) && !insideBuilding(c.x - n.x * 0.9, c.z - n.z * 0.9)) n.negate(); // face out of the building
+    if (inFoot(c.x + n.x * 1.2, c.z + n.z * 1.2) && !inFoot(c.x - n.x * 1.2, c.z - n.z * 1.2)) n.negate(); // face out of the building
     const nc = Math.max(1, Math.round(Wd / 1.7)), nr = Hd > 4.6 ? Math.round(Hd / 3.3) : 1, cw = Wd / nc, rh = Hd / nr, off = T / 2 + 0.02;
     for (let i = 0; i < nc; i++) for (let j = 0; j < nr; j++) { const s0 = -Wd / 2 + i * cw + 0.06, s1 = s0 + cw - 0.12, y0 = c.y - Hd / 2 + j * rh + 0.06, y1 = y0 + rh - 0.12;
       addRealWindow(scene, c.x + u.x * s0 + n.x * off, c.z + u.z * s0 + n.z * off, c.x + u.x * s1 + n.x * off, c.z + u.z * s1 + n.z * off, y0, y1, { backing: true, nx: n.x, nz: n.z }); } }
@@ -1648,7 +1650,7 @@ export function buildWorld(map, scene, hi) {
   try { buildManningRidge(scene, map); } catch (e) { console.warn('manning ridge', e); }
   try { buildCemetery(scene, map); } catch (e) { console.warn('cemetery', e); }
   try { buildLabs(scene, map); } catch (e) { console.warn('labs', e); }
-  try { W.windowsMade = realizeFakeWindows(scene, scene.children.slice(lmStart)); } catch (e) { console.warn('windows', e); }
+  try { W.windowsMade = realizeFakeWindows(scene, scene.children.slice(lmStart), map); } catch (e) { console.warn('windows', e); }
   finishRealPanes(scene);
   try { W.mergedSaved = mergeStatic(scene, scene.children.slice(lmStart)); } catch (e) { console.warn('merge', e); }
   try { W.stadiumStalls = stadiumParking(map, scene); } catch (e) { console.warn('stadium parking', e); }

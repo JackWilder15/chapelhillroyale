@@ -20,7 +20,7 @@ export function buildDavie(scene, b) {
   const ob = (w, h, d, x, y, z, ang, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof m === 'number' ? toon(m) : m); me.position.set(x, y, z); me.rotation.y = ang; me.castShadow = me.receiveShadow = true; g.add(me); };
   const Y0 = 4.25, Y1 = H - 1.3, FH = (Y1 - Y0) / 2;
   for (const e of edgesOf(b)) {
-    const at = (s, o) => [e.A[0] + e.dx * s + e.nx * o, e.A[1] + e.dz * s + e.nz * o];
+    const at = (s, o) => [e.A[0] + e.dx * s + e.nx * (o + 0.2), e.A[1] + e.dz * s + e.nz * (o + 0.2)]; // the skin sits proud of the (now window-less) brick wall
     const doorS = doors.map(([x, z]) => { const t = (x - e.A[0]) * e.dx + (z - e.A[1]) * e.dz, o = (x - e.A[0]) * e.nx + (z - e.A[1]) * e.nz; return Math.abs(o) < 1.2 && t > 0.5 && t < e.L - 0.5 ? t : null; }).filter(t => t !== null);
     { const [x, z] = at(e.L / 2, 0.35); ob(e.L + 0.7, 1.3, 0.7, x, H - 0.65, z, e.ang, CONC); ob(e.L + 0.7, 0.55, 0.7, x, Y0 - 0.25, z, e.ang, CONC); }
     { const [x, z] = at(e.L / 2, 0.05); ob(e.L, Y1 - Y0 + 0.1, 0.06, x, (Y0 + Y1) / 2, z, e.ang, CONC); } // backing over the upper floors
