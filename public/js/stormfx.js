@@ -48,14 +48,7 @@ void main(){
   float d1 = fbm(q + (w - .5) * 2.4 + o3 * .6), d2 = fbm(q * 1.7 - (w.zxy - .5) * 1.8 - o1 * .7);
   float d = smoothstep(.3, .66, d1 * .7 + d2 * .45 - .08);
   float haze = fbm(q * .45 - o2 * .5);
-  // speckles at three scales (metres per cell), laid whole-number times round the lap
-  float C = TAU * R, fade = clamp(1.3 - vd / 700., 0., 1.);
-  float s1 = 1.5, s2 = .8, s3 = 3.;
-  float N1 = max(8., floor(C / s1)), N2 = max(8., floor(C / s2)), N3 = max(8., floor(C / s3));
-  vec3 A = specks(vec2(vu.x * N1, Y / s1), N1, d, ph, 1.);
-  vec3 B = specks(vec2(vu.x * N2, Y / s2 + .5), N2, clamp(d * 1.1 - .05, 0., 1.), ph, 2.) * fade;
-  vec3 D = specks(vec2(vu.x * N3, Y / s3 + .25), N3, clamp(d - .25, 0., 1.), ph, 3.);
-  float cov = max(max(A.x, B.x * .9), D.x), lit = max(max(A.y, B.y), D.y);
+  float C = TAU * R; float cov = 0., lit = 0.; // no speckle/pixel layer: just the purple haze and its waves
   // colour: deep violet haze, magenta-lilac clusters, near-white hot specks
   vec3 base = mix(vec3(.13, .03, .30), vec3(.42, .13, .70), clamp(haze * .7 + d * .75 - .15, 0., 1.)); // clusters glow from within
   vec3 dotc = mix(vec3(.62, .26, .95), vec3(.98, .80, 1.), lit);

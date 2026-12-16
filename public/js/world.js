@@ -9,7 +9,7 @@ import { buildSundial } from './sundial.js';
 import { buildTennis, buildDeck } from './cobb.js';
 import { buildKenan } from './kenan.js';
 import { buildLabs } from './labs.js';
-import { barkMaterial, barkGeometry, leafClumpGeometry, leafMaterials, buildBladeGrass, foliageWind } from './foliage.js';
+import { barkMaterial, barkGeometry, leafClumpGeometry, leafMaterials, buildBladeGrass, buildBushes, foliageWind } from './foliage.js';
 import { buildRoadFurniture } from './roads.js';
 import { buildCarMeshes } from './cars.js';
 import { buildUnion, buildUnionSouth, buildPaulGreen } from './union_pg.js';
@@ -1140,7 +1140,7 @@ function buildTrees(map, scene) {
   const bark = barkMaterial(), LM = leafMaterials();
   const trunk = new THREE.InstancedMesh(barkGeometry(0.5, 0.3, 12, 0.9), bark, n);
   const limb = new THREE.InstancedMesh(barkGeometry(0.24, 0.13, 8), bark, n * 6);
-  const leaf = new THREE.InstancedMesh(leafClumpGeometry(), LM.mat, n * 12); leaf.customDepthMaterial = LM.depth; void blobG;
+  const leaf = new THREE.InstancedMesh(leafClumpGeometry(), LM.mat, n * 13); leaf.customDepthMaterial = LM.depth; void blobG;
   const pine = new THREE.InstancedMesh(coneG, toon(0xffffff, { roughness: 0.9 }), n * 3);
   const litter = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), (() => { /* a soft shadow, not brown leaves: dark in the middle, fading to nothing at the rim */
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -1171,6 +1171,7 @@ function buildTrees(map, scene) {
       q.setFromAxisAngle(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).normalize(), rand(0, 0.04));
       m.compose(v.set(x, th / 2, z), q, s.set(tr, th, tr)); trunk.setMatrixAt(i, m);
       const rusty = ['#8a4a2a', '#9c5a30', '#7a3e24', '#b06a3a', '#a4542c', '#6f6a2e'];
+      const pal = Math.random() < 0.5 ? rusty : greens; (W.bigOaks ||= []).push([x, z]); // half in full summer leaf, half turning
       const nl = 6 + (Math.random() < 0.5 ? 1 : 0);
       for (let l = 0; l < nl; l++) { const a = l / nl * 6.283 + rand(-0.3, 0.3), low = l % 2 === 0;
         const p0 = new THREE.Vector3(x, th * (low ? 0.7 : 0.95), z), out = rand(6.5, 9.5) * k * (low ? 1.1 : 0.8), up = rand(low ? 1.5 : 4, low ? 3 : 6.5) * k;
@@ -1178,7 +1179,14 @@ function buildTrees(map, scene) {
         dir.subVectors(p1, p0); let L = dir.length(); q.setFromUnitVectors(UPv, dir.normalize()); m.compose(v.copy(p0).add(p1).multiplyScalar(0.5), q, s.set(tr * 0.55, L, tr * 0.55)); limb.setMatrixAt(bi++, m);
         const a2 = a + rand(-0.5, 0.5), p2 = new THREE.Vector3(p1.x + Math.cos(a2) * rand(2.5, 4) * k, p1.y + rand(1.5, 3) * k, p1.z + Math.sin(a2) * rand(2.5, 4) * k); // a crooked second reach
         dir.subVectors(p2, p1); L = dir.length(); q.setFromUnitVectors(UPv, dir.normalize()); m.compose(v.copy(p1).add(p2).multiplyScalar(0.5), q, s.set(tr * 0.3, L, tr * 0.3)); limb.setMatrixAt(bi++, m);
-        for (const [pp, r] of [[p2, rand(2.2, 2.8) * k], [p1, rand(1.6, 2.1) * k]]) { if (li >= n * 12) break; q.setFromEuler(new THREE.Euler(0, rand(0, 6.28), 0)); m.compose(v.set(pp.x, pp.y + 0.5, pp.z), q, s.set(r * 1.15, r * 0.6, r * 1.15)); leaf.setMatrixAt(li, m); c.set(pick(rusty)).offsetHSL(rand(-0.02, 0.02), rand(-0.05, 0.05), rand(-0.04, 0.04)); leaf.setColorAt(li++, c); } }
+        for (const [pp, r] of [[p2, rand(3.4, 4.2) * k], [p1, rand(3.0, 3.6) * k], [p1.clone().lerp(p2, 0.5), rand(3.0, 3.8) * k]]) { if (li >= n * 13) break; q.setFromEuler(new THREE.Euler(0, rand(0, 6.28), 0)); m.compose(v.set(pp.x, pp.y + 0.9 * k, pp.z), q, s.set(r * 1.2, r * 0.8, r * 1.2)); leaf.setMatrixAt(li, m); c.set(pick(pal)).offsetHSL(rand(-0.02, 0.02), rand(-0.05, 0.05), rand(-0.04, 0.04)); leaf.setColorAt(li++, c); } }
+      // a full, domed crown over the whole spread, so it reads as one big leafy tree rather than tufts on sticks
+      const crownY = th + 7 * k;
+      for (let ring = 0; ring < 2; ring++) { const cnt = ring ? 5 : 8, rad = (ring ? 3.2 : 6.8) * k;
+        for (let j = 0; j < cnt; j++) { if (li >= n * 13) break; const a = j / cnt * 6.283 + rand(-0.25, 0.25), r = rand(3.6, 4.6) * k;
+          q.setFromEuler(new THREE.Euler(0, rand(0, 6.28), 0)); m.compose(v.set(x + Math.cos(a) * rad, crownY + (ring ? 2.4 : 0.6) * k + rand(-0.5, 0.5), z + Math.sin(a) * rad), q, s.set(r * 1.2, r * 0.78, r * 1.2)); leaf.setMatrixAt(li, m);
+          c.set(pick(pal)).offsetHSL(rand(-0.02, 0.02), rand(-0.05, 0.05), rand(-0.04, 0.04) + ring * 0.03); leaf.setColorAt(li++, c); } }
+      if (li < n * 13) { const r = 4.6 * k; m.compose(v.set(x, crownY + 4.2 * k, z), q.identity(), s.set(r * 1.2, r * 0.7, r * 1.2)); leaf.setMatrixAt(li, m); c.set(pick(pal)).offsetHSL(0, 0, 0.04); leaf.setColorAt(li++, c); }
       m.compose(v.set(x, 0.045, z), q.identity(), s.set(11 * k, 1, 11 * k)); const lit = lt; litter.setMatrixAt(lt++, m);
       addCircle(x, z, 0.32 * tr, th).tree = { i, pines: [pi, pi], limbs: [b0, bi], leaves: [l0, li], litter: lit, hp: 400, max: 400 }; return;
     }
@@ -1672,6 +1680,14 @@ export function buildWorld(map, scene, hi) {
   try { buildManningRidge(scene, map); } catch (e) { console.warn('manning ridge', e); }
   try { buildCemetery(scene, map); } catch (e) { console.warn('cemetery', e); }
   try { buildLabs(scene, map); } catch (e) { console.warn('labs', e); }
+  try { // flat ground pieces the landmarks laid (courts, sand, plazas, pitches, paving): no tall grass grows through them
+    const out = [], bb = new THREE.Box3(), P = new THREE.Vector3();
+    for (const r of scene.children.slice(lmStart)) { r.updateMatrixWorld(true); r.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (!b) return;
+      bb.copy(b).applyMatrix4(o.matrixWorld); if (bb.max.y - bb.min.y > 0.45 || bb.min.y > 0.35 || (bb.max.x - bb.min.x) * (bb.max.z - bb.min.z) < 3) return;
+      const pts = [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.max.x, b.max.z], [b.min.x, b.max.z]].map(([x, z]) => { P.set(x, (b.min.y + b.max.y) / 2, z).applyMatrix4(o.matrixWorld); return [P.x, P.z]; });
+      if (Math.abs(b.max.z - b.min.z) < 1e-3) { /* a vertical plane laid flat by rotation: use x/y */ const q = [[b.min.x, b.min.y], [b.max.x, b.min.y], [b.max.x, b.max.y], [b.min.x, b.max.y]].map(([x, y]) => { P.set(x, y, 0).applyMatrix4(o.matrixWorld); return [P.x, P.z]; }); out.push(q); return; }
+      out.push(pts); }); }
+    W.flatGround = out; } catch (e) { console.warn('flat ground', e); }
   try { W.facadeMoved = declutterFacades(scene.children.slice(lmStart)); } catch (e) { console.warn('declutter', e); }
   try { W.windowsMade = realizeFakeWindows(scene, scene.children.slice(lmStart), map); } catch (e) { console.warn('windows', e); }
   finishRealPanes(scene);
@@ -1681,6 +1697,7 @@ export function buildWorld(map, scene, hi) {
   buildProps(map, scene);
   buildCars(map, scene);
   try { buildBladeGrass(scene, hi, map); } catch (e) { console.warn('blade grass', e); buildGrass(scene); }
+  try { buildBushes(scene, map); } catch (e) { console.warn('bushes', e); }
   try { buildFieldFlowers(scene); } catch (e) { console.warn('flowers', e); }
   bakeGroundAO(tex, map);
   sky(scene);

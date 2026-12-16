@@ -40,10 +40,10 @@ export function barkGeometry(r0, r1, seg, flare = 0) {
 // one canopy clump (unit radius): crossed leaf cards around a low-poly core; normals point outward so it lights like a soft ball
 export function leafClumpGeometry() {
   const P = [], N = [], U = [], C = [];
-  const core = new THREE.IcosahedronGeometry(0.74, 1).toNonIndexed(), cp = core.attributes.position, cu = core.attributes.uv;
+  const core = new THREE.IcosahedronGeometry(0.78, 0).toNonIndexed(), cp = core.attributes.position, cu = core.attributes.uv;
   for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), l = Math.hypot(x, y, z); P.push(x, y, z); N.push(x / l, y / l, z / l); U.push(0.5 + (cu ? cu.getX(i) : 0.5) * 0.5, cu ? cu.getY(i) : 0.5); const t = (y + 1) / 2; C.push(0.55 + 0.4 * t, 0.55 + 0.4 * t, 0.55 + 0.4 * t); }
   const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3();
-  for (let k = 0; k < 26; k++) { v.randomDirection(); if (v.y < -0.6) v.y = -v.y * 0.5; v.normalize(); const c = v.clone().multiplyScalar(rand(0.55, 0.85)), s = rand(0.5, 0.7);
+  for (let k = 0; k < 18; k++) { v.randomDirection(); if (v.y < -0.6) v.y = -v.y * 0.5; v.normalize(); const c = v.clone().multiplyScalar(rand(0.55, 0.85)), s = rand(0.58, 0.8);
     up.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(); a.crossVectors(v, up).normalize(); b.crossVectors(v, a).normalize();
     const q = [[-1, -1, 0, 0], [1, -1, 0.5, 0], [1, 1, 0.5, 1], [-1, -1, 0, 0], [1, 1, 0.5, 1], [-1, 1, 0, 1]];
     for (const [sa, sb, uu, vv] of q) { const px = c.x + (a.x * sa + b.x * sb) * s, py = c.y + (a.y * sa + b.y * sb) * s, pz = c.z + (a.z * sa + b.z * sb) * s; P.push(px, py, pz);
@@ -80,6 +80,7 @@ export function buildBladeGrass(scene, hi = true, map = null) {
   if (map) { for (const r of map.roads) { if (!r.p || r.p.length < 2) continue; mx.lineWidth = ((r.w || 2) + 1.6) * sc; mx.beginPath(); r.p.forEach((q, i) => { const [u, v] = P(q[0], q[1]); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.stroke(); }
     for (const a of map.areas || []) if (a.k !== 'grass' && a.k !== 'pitch' && a.k !== 'garden' && a.k !== 'park' && a.p) { mx.beginPath(); a.p.forEach((q, i) => { const [u, v] = P(q[0], q[1]); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); mx.lineWidth = 1.2 * sc; mx.stroke(); }
     for (const b of map.buildings) { mx.beginPath(); b.p.forEach((q, i) => { const [u, v] = P(q[0], q[1]); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); mx.lineWidth = 1.5 * sc; mx.stroke(); } }
+  for (const q of W.flatGround || []) { mx.beginPath(); q.forEach(([x, z], i) => { const [u, v] = P(x, z); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); mx.lineWidth = 0.8 * sc; mx.stroke(); } // courts, sand, paving the landmarks laid
   W.grassMask = MC;
   const mask = new THREE.CanvasTexture(MC); mask.flipY = false; mask.colorSpace = THREE.NoColorSpace; mask.minFilter = mask.magFilter = THREE.NearestFilter; mask.generateMipmaps = false;
   const U = { uCam: { value: new THREE.Vector2() }, uG: { value: G }, uR: { value: R }, uMask: { value: mask }, uSize: { value: W.size }, uWind: wind };
@@ -108,4 +109,41 @@ export function buildBladeGrass(scene, hi = true, map = null) {
   mesh.onBeforeRender = (r, s, cam) => { U.uCam.value.set(cam.position.x, cam.position.z); wind.value = performance.now() / 1000; };
   scene.add(mesh); W.bladeGrass = mesh;
   return mesh;
+}
+
+// ---------------- bushes ----------------
+// low leafy shrubs in the same painterly leaf style: planted along building foundations (not in front of doors), in
+// small clusters on lawns beside paths; walk-through (no collision), one instanced draw for all of them
+export function buildBushes(scene, map) {
+  const MC = W.grassMask; if (!MC) return 0;
+  const img = MC.getContext('2d').getImageData(0, 0, MC.width, MC.height).data, px = MC.width, sc = px / W.size;
+  const lawn = (x, z) => { const u = ((x + W.size / 2) * sc) | 0, v = ((z + W.size / 2) * sc) | 0; if (u < 0 || v < 0 || u >= px || v >= px) return false; const i = (v * px + u) * 4; return img[i + 1] > img[i] + 23 && img[i + 1] > img[i + 2] + 23; };
+  const out = [], P = (x, z, r) => out.push([x, z, r]);
+  for (const b of map.buildings) { if (!b.p || b.p.length < 3 || b.h < 3) continue;
+    const doors = [...(b.e || []), ...(b._gaps || []).map(g => [g[0], g[1]])];
+    let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
+    for (let i = 0; i < b.p.length; i++) { const a = b.p[i], c = b.p[(i + 1) % b.p.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 6) continue;
+      const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L; let nx = -dz, nz = dx; const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2; if ((mx + nx - cx) * nx + (mz + nz - cz) * nz < (mx - cx) * nx + (mz - cz) * nz) { nx = -nx; nz = -nz; }
+      if ((nx * (mx - cx) + nz * (mz - cz)) < 0) { nx = -nx; nz = -nz; } // point out of the building
+      if (Math.random() < 0.35) continue; // not every wall gets a hedge
+      for (let s = 2.2; s < L - 2.2; s += rand(2.6, 4.2)) { const x = a[0] + dx * s + nx * 1.4, z = a[1] + dz * s + nz * 1.4;
+        if (doors.some(([ex, ez]) => Math.hypot(ex - x, ez - z) < 3.6)) continue;
+        if (!lawn(x, z) || !lawn(x + nx * 1.2, z + nz * 1.2) || insideAny(map, x, z)) continue;
+        P(x, z, rand(0.9, 1.35)); if (Math.random() < 0.4) P(x + dx * 1.1 + nx * 0.3, z + dz * 1.1 + nz * 0.3, rand(0.7, 1.0)); } } }
+  // small clusters out on the lawns, beside paths
+  for (const r of map.roads) { if (!(r.t === 'footway' || r.t === 'path') || !r.p) continue;
+    for (let i = 0; i + 1 < r.p.length; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 8 || Math.random() < 0.7) continue;
+      const t = rand(0.2, 0.8), sd = Math.random() < 0.5 ? 1 : -1, nx = -(bz - az) / L * sd, nz = (bx - ax) / L * sd, x = ax + (bx - ax) * t + nx * ((r.w || 2) / 2 + 1.8), z = az + (bz - az) * t + nz * ((r.w || 2) / 2 + 1.8);
+      if (!lawn(x, z) || insideAny(map, x, z)) continue; const n = 1 + (Math.random() * 3 | 0); for (let k = 0; k < n; k++) P(x + rand(-1.2, 1.2), z + rand(-1.2, 1.2), rand(0.8, 1.3)); } }
+  const N = Math.min(out.length, 2600); if (!N) return 0;
+  const LM = leafMaterials(), im = new THREE.InstancedMesh(leafClumpGeometry(), LM.mat, N); im.customDepthMaterial = LM.depth;
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), c = new THREE.Color(), G = ['#3f7f2a', '#4a8f30', '#36702a', '#557f2c', '#2f6a2a', '#5c8f36'];
+  for (let i = 0; i < N; i++) { const [x, z, r] = out[i]; Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand(0, 6.28)); M.compose(V.set(x, r * 0.55, z), Q, S.set(r * 1.15, r * 0.75, r * 1.15)); im.setMatrixAt(i, M); im.setColorAt(i, c.set(G[(Math.random() * G.length) | 0]).offsetHSL(0, 0, rand(-0.04, 0.03))); }
+  im.castShadow = true; im.receiveShadow = true; scene.add(im); W.bushCount = N; return N;
+}
+let _fb = null;
+function insideAny(map, x, z) {
+  _fb ||= map.buildings.map(b => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [a, c] of b.p) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, c); z1 = Math.max(z1, c); } return { p: b.p, x0: x0 - 1, z0: z0 - 1, x1: x1 + 1, z1: z1 + 1 }; });
+  for (const f of _fb) { if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue; let ins = false; for (let i = 0, j = f.p.length - 1; i < f.p.length; j = i++) { const [a, b] = f.p[i], [c, d] = f.p[j]; if ((b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a) ins = !ins; } if (ins) return true; }
+  return false;
 }
