@@ -1151,6 +1151,7 @@ function buildTrees(map, scene) {
   try { ok.push(...plantEmptyFields(map, ok, (x, z) => clear(x, z) || onPath(x, z))); } catch (e) { console.warn('fields', e); } // fill the big empty lawns
   // rounded, full canopies: a few smooth blobs per tree (darker underneath), some tall pines for variety
   if (W.play) { const keep = ok.filter(q => inPlay(q[0], q[1])); ok.length = 0; ok.push(...keep); }
+  for (const f of W.forceOaks || []) { const a = [f[0], f[1]]; a.oak = true; ok.push(a); } // landmark trees that must be great oaks (Park Place's backyard)
   const n = ok.length, pines = ok.map(() => false); // no cone-shaped pines any more
   const blobG = new THREE.SphereGeometry(1, 11, 8);
   { const p = blobG.attributes.position, col = []; for (let i = 0; i < p.count; i++) { const t = (p.getY(i) + 1) / 2; col.push(0.62 + 0.45 * t, 0.7 + 0.38 * t, 0.62 + 0.3 * t); } blobG.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); }
@@ -1186,12 +1187,12 @@ function buildTrees(map, scene) {
       for (let j = 0; j < 3; j++) { const r = (2.4 - j * 0.6) * k; m.compose(v.set(x, (3.6 + j * 1.5) * k, z), q.identity(), s.set(r, r * 1.1, r)); pine.setMatrixAt(pi, m); c.set('#2f6d34').offsetHSL(rand(-0.02, 0.02), 0, j * 0.04); pine.setColorAt(pi++, c); }
       const p0 = pi - 3; addCircle(x, z, 0.45 * k, 3.5 * k).tree = { i, pines: [p0, pi], limbs: [bi, bi], leaves: [li, li], litter: -1, hp: 90, max: 90 }; return;
     }
-    if (wd > 15 && Math.random() < 0.09) { // now and then a great old white oak (user's photo): a massive mossy trunk, long crooked limbs spreading wide, a thin rusty crown
-      const k = Math.min(rand(1.0, 1.2), (wd - 2) / 13), th = 7.5 * k, tr = 3.6 * k, b0 = bi, l0 = li;
+    if (ok[i].oak || (wd > 15 && Math.random() < 0.09)) { // now and then a great old white oak (user's photo): a massive mossy trunk, long crooked limbs spreading wide, a thin rusty crown
+      const k = ok[i].oak ? 1.25 : Math.min(rand(1.0, 1.2), (wd - 2) / 13), th = 7.5 * k, tr = 3.6 * k, b0 = bi, l0 = li;
       q.setFromAxisAngle(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).normalize(), rand(0, 0.04));
       m.compose(v.set(x, th / 2, z), q, s.set(tr, th, tr)); trunk.setMatrixAt(i, m);
       const rusty = ['#8a4a2a', '#9c5a30', '#7a3e24', '#b06a3a', '#a4542c', '#6f6a2e'];
-      const pal = Math.random() < 0.5 ? rusty : greens; (W.bigOaks ||= []).push([x, z]); // half in full summer leaf, half turning
+      const pal = ok[i].oak || Math.random() < 0.5 ? rusty : greens; (W.bigOaks ||= []).push([x, z]); // half in full summer leaf, half turning
       const nl = 6 + (Math.random() < 0.5 ? 1 : 0);
       for (let l = 0; l < nl; l++) { const a = l / nl * 6.283 + rand(-0.3, 0.3), low = l % 2 === 0;
         const p0 = new THREE.Vector3(x, th * (low ? 0.7 : 0.95), z), out = rand(6.5, 9.5) * k * (low ? 1.1 : 0.8), up = rand(low ? 1.5 : 4, low ? 3 : 6.5) * k;

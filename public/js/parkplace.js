@@ -355,9 +355,8 @@ export function buildParkPlace(scene, map, b) {
     box(38, 43, y0, y0 + 2.6, -26, -22, mat('f9067444', 0x8a5a36)); for (const [cx, cz] of [[37.2, -24], [43.8, -24], [40.5, -21]]) box(cx - 0.7, cx + 0.7, y0, y0 + 2.6, cz - 0.7, cz + 0.7, blackM); }
 
   // ---------- trees, shrubs, walls, poles ----------
-  // big beech out back, copper-brown leaves, with a rope swing, a disc swing and string lights to the porch corner
-  { const bx = 6, bz = -44; cyl(bx, bz, 1.8, 0, 24, mat('bark', 0x8f877d), 10); addCircle(...P(bx, bz), 1.8 * K, 24 * K);
-    for (const [ox, oy, oz, r] of [[0, 30, 0, 14], [7, 27, 4, 9], [-7, 28, -3, 9], [3, 35, -5, 8], [-4, 26, 7, 8]]) { const me = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat('beech', C.beech)); me.position.set(bx + ox, oy, bz + oz); me.castShadow = true; g.add(me); }
+  // big tree out back (a great oak in the new tree style), with a rope swing, a disc swing and string lights to the porch corner
+  { const bx = 6, bz = -44; (W.forceOaks ||= []).push(P(bx, bz)); // the tree itself is one of the new great oaks (built with the campus trees, turning copper)
     const rope = mat('rope', 0xd7c49a); for (const dz of [-1.2, 1.2]) box(bx + 8 - 0.05, bx + 8 + 0.05, 2, 22, bz + 3 + dz - 0.05, bz + 3 + dz + 0.05, rope); box(bx + 7.2, bx + 8.8, 2, 2.2, bz + 1.6, bz + 4.4, mat('seat', 0x8a5a36));
     box(bx - 6 - 0.05, bx - 6 + 0.05, 2.5, 22, bz - 4 - 0.05, bz - 4 + 0.05, rope); cyl(bx - 6, bz - 4, 1, 2.3, 2.5, mat('disc', 0x2e6fb0), 14);
     const bulb = toon(0xfff0b0, { emissive: 0xb89a30, noCache: true }); for (let t = 0; t <= 1.001; t += 0.07) { const x = bx + (0 - bx) * t, z = bz + (-10 - bz) * t, y = 16 - Math.sin(t * Math.PI) * 4 - t * 6; const s = new THREE.Mesh(new THREE.SphereGeometry(0.25, 6, 5), bulb); s.position.set(x, y, z); g.add(s); } }
