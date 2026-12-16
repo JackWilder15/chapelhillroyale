@@ -36,7 +36,7 @@ const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 0.95; // Neutral keeps the Carolina blue and skin colours true
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0; // Neutral keeps the Carolina blue and skin colours true
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xb4dcfa, 0.0014); // soft atmospheric haze that melts distant campus into the sky
 const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 4000);
@@ -110,54 +110,59 @@ function updateStorm(dt) {
 // ---------------- the bus ----------------
 let bus = null;
 function makeBusModel() {
-  // the P2P Express: white transit bus with a blue swoosh, dark window band, amber LED destination sign,
+  // the P2P Express as a crisp cartoon transit bus: a rounded, bevelled white body with a raked front, wraparound
+  // windshield, a row of tinted side windows in black rubber, a glass entry door, the blue swoosh and name, an amber
+  // LED destination sign, chunky tyres in black wheel arches, mirrors on stalks, a rounded roof A/C pod and bumpers —
   // still hanging from its balloon so it can fly over campus
-  const root = new THREE.Group(), g = new THREE.Group(), L = 12, Wd = 2.6, H = 3.0; g.scale.setScalar(2); root.add(g); // the bus itself is twice as big
-  const side = frontRight => {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d');
-    const F = v => frontRight ? v : 1024 - v; // mirror x for the other side
-    x.fillStyle = '#f7f7f5'; x.fillRect(0, 0, 1024, 256);
-    // blue swoosh: thin at the front, sweeping up to a wide band at the back
-    x.fillStyle = '#2e6fd0'; x.beginPath(); x.moveTo(F(1024), 150); x.bezierCurveTo(F(700), 150, F(350), 150, F(120), 110); x.lineTo(F(0), 104); x.lineTo(F(0), 196); x.bezierCurveTo(F(300), 192, F(650), 172, F(1024), 166); x.closePath(); x.fill();
-    x.fillStyle = '#9cc7f2'; x.fillRect(Math.min(F(0), F(160)), 100, 160, 4);
-    // passenger windows + driver window, door
-    x.fillStyle = '#1b2026';
-    for (let k = 0; k < 8; k++) { const x0 = 60 + k * 100; x.fillRect(frontRight ? x0 : 1024 - x0 - 88, 34, 88, 62); }
-    x.fillRect(frontRight ? 900 : 24, 30, 100, 70);
-    x.fillStyle = '#d9dcdf'; x.fillRect(frontRight ? 850 : 120, 104, 54, 120); x.strokeStyle = '#9aa0a6'; x.lineWidth = 3; x.strokeRect(frontRight ? 850 : 120, 104, 54, 120);
-    // name
-    x.font = '900 italic 58px "Nunito", Arial, sans-serif'; x.textBaseline = 'middle';
-    const tx = frontRight ? 330 : 330;
-    x.fillStyle = '#2e6fd0'; x.fillText('P', tx, 138); const pw = x.measureText('P').width;
-    x.fillStyle = '#d6302f'; x.fillText('2', tx + pw, 138); const tw = x.measureText('2').width;
-    x.fillStyle = '#2e6fd0'; x.fillText('P', tx + pw + tw, 138); const p2 = x.measureText('P').width;
-    x.fillStyle = '#1f3f8f'; x.fillText(' EXPRESS', tx + pw + tw + p2, 138);
-    x.fillStyle = '#111'; x.font = '700 22px Arial'; x.fillText('91', frontRight ? 800 : 200, 110);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-  };
-  const front = () => {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 300; const x = c.getContext('2d');
-    x.fillStyle = '#f7f7f5'; x.fillRect(0, 0, 256, 300);
-    x.fillStyle = '#111'; x.fillRect(20, 10, 216, 40); x.fillStyle = '#ffb300'; x.font = '900 30px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('P2P EXPRESS', 128, 31);
-    x.fillStyle = '#1b2026'; x.fillRect(14, 58, 228, 110); x.fillStyle = '#e8e8e8'; x.fillRect(126, 58, 4, 110);
-    x.fillStyle = '#1f4fa0'; x.beginPath(); x.arc(128, 200, 10, 0, 7); x.fill();
-    for (const cx of [40, 216]) { x.fillStyle = '#ffd54f'; x.beginPath(); x.arc(cx, 215, 11, 0, 7); x.fill(); x.fillStyle = '#fff6d0'; x.beginPath(); x.arc(cx, 245, 10, 0, 7); x.fill(); }
-    x.fillStyle = '#222'; x.fillRect(10, 268, 236, 26);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  };
-  const white = toon(0xf7f7f5);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(Wd, H, L), white); g.add(body);
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(Wd / 2, Wd / 2, L - 0.1, 16, 1, false, -Math.PI / 2, Math.PI), white); roof.rotation.x = Math.PI / 2; roof.scale.set(1, 1, 0.22); roof.position.y = H / 2; g.add(roof);
-  const ac = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.35, 2.2), toon(0xe6e6e4)); ac.position.set(0, H / 2 + 0.38, 3.6); g.add(ac);
-  for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(L, H), new THREE.MeshStandardMaterial({ map: side(s > 0), roughness: 0.5 })); p.position.x = s * (Wd / 2 + 0.01); p.rotation.y = s * Math.PI / 2; g.add(p); }
-  const fp = new THREE.Mesh(new THREE.PlaneGeometry(Wd, H), new THREE.MeshStandardMaterial({ map: front(), roughness: 0.5 })); fp.position.z = -L / 2 - 0.01; fp.rotation.y = Math.PI; g.add(fp);
-  const bump = new THREE.Mesh(new THREE.BoxGeometry(Wd + 0.1, 0.35, 0.3), toon(0x222222)); bump.position.set(0, -H / 2 + 0.15, -L / 2 - 0.1); g.add(bump);
-  for (const s of [-1, 1]) { const tl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.05), toon(0xd32f2f, { emissive: 0x550000 })); tl.position.set(s * 0.95, -0.6, L / 2 + 0.03); g.add(tl); }
-  const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.25), toon(0x222222)); mirror.position.set(-Wd / 2 - 0.25, 0.6, -L / 2 + 0.2); g.add(mirror);
-  for (const [x, z] of [[-1, -3.9], [1, -3.9], [-1, 3.6], [1, 3.6]]) {
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.42, 18), toon(0x1a1a1a)); t.rotation.z = Math.PI / 2; t.position.set(x * (Wd / 2 - 0.12), -H / 2 - 0.05, z); g.add(t);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.44, 14), toon(0xd7dde2, { metalness: 0.6, roughness: 0.3 })); hub.rotation.z = Math.PI / 2; hub.position.copy(t.position); hub.position.x += x * 0.02; g.add(hub);
-  }
+  const root = new THREE.Group(), g = new THREE.Group(), L = 12, Wd = 2.6, H = 3.0; g.scale.setScalar(2); root.add(g);
+  const white = toon(0xf6f7f5, { roughness: 0.35 }), black = toon(0x1c1f23, { roughness: 0.6 }), glassM = new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.08, metalness: 0.55 });
+  const steel = toon(0xcfd5da, { metalness: 0.6, roughness: 0.3 });
+  const rr = (w, h, r) => { const s = new THREE.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; };
+  // body: side profile (z along the bus, y up) with a gently raked, rounded nose, extruded across the width with a soft bevel
+  const prof = new THREE.Shape(), zf = -L / 2, zb = L / 2, yb = -H / 2, yt = H / 2;
+  prof.moveTo(zb - 0.35, yb); prof.lineTo(zf + 0.3, yb); prof.quadraticCurveTo(zf, yb, zf, yb + 0.3); prof.lineTo(zf + 0.05, yt - 0.9); prof.quadraticCurveTo(zf + 0.12, yt - 0.1, zf + 0.75, yt);
+  prof.lineTo(zb - 0.5, yt); prof.quadraticCurveTo(zb, yt, zb, yt - 0.5); prof.lineTo(zb, yb + 0.35); prof.quadraticCurveTo(zb, yb, zb - 0.35, yb);
+  const bg = new THREE.ExtrudeGeometry(prof, { depth: Wd - 0.3, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.15, bevelSegments: 4, curveSegments: 10 });
+  bg.translate(0, 0, -(Wd - 0.3) / 2); bg.rotateY(-Math.PI / 2); bg.computeVertexNormals();
+  const body = new THREE.Mesh(bg, white); g.add(body); // shape x runs along the bus (z), the extrusion across it (x)
+  // decals: swoosh + name on each flank (transparent canvas laid just off the surface)
+  const decal = right => { const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d'), F = v => right ? v : 1024 - v;
+    x.fillStyle = '#2e6fd0'; x.beginPath(); x.moveTo(F(1024), 150); x.bezierCurveTo(F(700), 150, F(350), 150, F(120), 116); x.lineTo(F(0), 112); x.lineTo(F(0), 204); x.bezierCurveTo(F(300), 200, F(650), 178, F(1024), 172); x.closePath(); x.fill();
+    x.fillStyle = '#9cc7f2'; x.fillRect(Math.min(F(0), F(200)), 106, 200, 5);
+    x.font = '900 italic 58px Nunito, Arial, sans-serif'; x.textBaseline = 'middle'; const tx = right ? 300 : 360; let o = tx;
+    for (const [ch, col] of [['P', '#2e6fd0'], ['2', '#d6302f'], ['P', '#2e6fd0'], [' EXPRESS', '#1f3f8f']]) { x.fillStyle = col; x.fillText(ch, o, 236); o += x.measureText(ch).width; }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.7, H - 0.2), new THREE.MeshStandardMaterial({ map: decal(s > 0), transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 })); p.position.set(s * (Wd / 2 + 0.005), -0.05, 0.1); p.rotation.y = s * Math.PI / 2; g.add(p); }
+  // side windows: tinted glass in black rubber surrounds, a long row at the same height, the driver window forward
+  const win = (w, h, x, y, z, side) => { const fr = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(w + 0.12, h + 0.12, 0.16), { depth: 0.04, bevelEnabled: false }), black); const gl = new THREE.Mesh(new THREE.ShapeGeometry(rr(w, h, 0.12)), glassM);
+    for (const m of [fr, gl]) { m.rotation.y = side * Math.PI / 2; m.position.set(x + side * (m === gl ? 0.045 : 0), y, z); g.add(m); } };
+  for (const s of [1, -1]) { for (let k = 0; k < 7; k++) win(1.18, 0.95, s * (Wd / 2 - 0.02), 0.55, -2.9 + k * 1.33, s); if (s < 0) win(1.2, 1.05, s * (Wd / 2 - 0.02), 0.6, -4.95, s); } // the door side has the door up front instead of a driver window
+  // entry door (passenger side, behind the front wheel): two tall glass leaves
+  for (const dz of [-0.3, 0.3]) { const d = new THREE.Mesh(new THREE.ShapeGeometry(rr(0.55, 2.15, 0.08)), glassM); d.rotation.y = Math.PI / 2; d.position.set(Wd / 2 + 0.03, -0.25, -4.75 + dz); g.add(d); }
+  { const df = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(1.3, 2.3, 0.1), { depth: 0.03, bevelEnabled: false }), black); df.rotation.y = Math.PI / 2; df.position.set(Wd / 2 - 0.01, -0.25, -4.75); g.add(df); }
+  // wraparound windshield and the LED sign above it
+  { const ws = new THREE.Mesh(new THREE.CylinderGeometry(Wd * 0.62, Wd * 0.62, 1.35, 24, 1, true, Math.PI - 0.95, 1.9), glassM); ws.scale.set(1, 1, 0.35); ws.position.set(0, 0.55, -L / 2 + 0.75); ws.rotation.x = -0.06; g.add(ws);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 48; const x = c.getContext('2d'); x.fillStyle = '#111'; x.fillRect(0, 0, 256, 48); x.fillStyle = '#ffb300'; x.font = '900 30px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('P2P EXPRESS', 128, 25);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.34), new THREE.MeshBasicMaterial({ map: t })); sg.position.set(0, 1.25, -L / 2 - 0.13); sg.rotation.y = Math.PI; g.add(sg); }
+  // nose details: headlights, grille, bumper; tail lights and bumper at the back
+  for (const s of [-1, 1]) { const hl = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.25, 4, 10), toon(0xfff4c8, { emissive: 0x6b5a20 })); hl.rotation.z = Math.PI / 2; hl.position.set(s * 0.85, -0.75, -L / 2 - 0.12); g.add(hl);
+    const tl = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.45, 4, 10), toon(0xd32f2f, { emissive: 0x550000 })); tl.position.set(s * 1.0, -0.4, L / 2 + 0.14); g.add(tl); }
+  { const gr = new THREE.Mesh(new THREE.ShapeGeometry(rr(1.1, 0.3, 0.1)), black); gr.position.set(0, -0.8, -L / 2 - 0.16); gr.rotation.y = Math.PI; g.add(gr);
+    const logo = new THREE.Mesh(new THREE.CircleGeometry(0.13, 20), toon(0x2e6fd0)); logo.position.set(0, -0.35, -L / 2 - 0.17); logo.rotation.y = Math.PI; g.add(logo); }
+  for (const z of [-L / 2 - 0.12, L / 2 + 0.12]) { const bm = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, Wd - 0.2, 4, 12), black); bm.rotation.z = Math.PI / 2; bm.position.set(0, -H / 2 + 0.2, z); g.add(bm); }
+  // wheels: rounded tyres (lathed), silver hubs with lug ring, set in black arches
+  const tyreG = new THREE.LatheGeometry([[0.32, -0.22], [0.5, -0.22], [0.58, -0.14], [0.6, 0], [0.58, 0.14], [0.5, 0.22], [0.32, 0.22]].map(([r, y]) => new THREE.Vector2(r, y)), 22);
+  for (const [sx, z] of [[-1, -3.6], [1, -3.6], [-1, 3.3], [1, 3.3]]) {
+    const t = new THREE.Mesh(tyreG, black); t.rotation.z = Math.PI / 2; t.position.set(sx * (Wd / 2 - 0.14), -H / 2 - 0.02, z); g.add(t);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 20), steel); hub.rotation.z = Math.PI / 2; hub.position.set(sx * (Wd / 2 + 0.09), -H / 2 - 0.02, z); g.add(hub);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), steel); cap.scale.set(0.5, 1, 1); cap.position.set(sx * (Wd / 2 + 0.12), -H / 2 - 0.02, z); g.add(cap);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.07, 6, 18, Math.PI), black); arch.rotation.y = Math.PI / 2; arch.position.set(sx * (Wd / 2 + 0.06), -H / 2 - 0.02, z); g.add(arch); }
+  // mirrors on curved stalks
+  for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.03, 6, 12, Math.PI / 2), black); st.position.set(s * (Wd / 2 + 0.05), 0.9, -L / 2 + 0.25); st.rotation.set(0, s > 0 ? 0 : Math.PI, 0); g.add(st);
+    const mh = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.3, 4, 8), black); mh.position.set(s * (Wd / 2 + 0.38), 0.55, -L / 2 - 0.05); g.add(mh); }
+  // roof: rounded A/C pod and an escape hatch
+  { const ac = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(2.2, 1.7, 0.4), { depth: 0.3, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 3 }), toon(0xe9ebea)); ac.rotation.x = -Math.PI / 2; ac.position.set(0, H / 2 + 0.05, 3.4); g.add(ac);
+    const hatch = new THREE.Mesh(new THREE.ShapeGeometry(rr(0.8, 0.8, 0.12)), toon(0xd5d8da)); hatch.rotation.x = -Math.PI / 2; hatch.position.set(0, H / 2 + 0.02, -1.5); g.add(hatch); }
   // balloon + ropes
   // smaller balloon riding above the bigger bus
   const bal = new THREE.Group(); bal.position.y = 14; bal.scale.setScalar(0.8); root.add(bal); // big enough that the straps run into it
