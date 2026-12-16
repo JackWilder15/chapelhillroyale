@@ -10,7 +10,7 @@ const segD = (x, z, a, b) => { const ex = b[0] - a[0], ez = b[1] - a[1], L = ex 
 /* junctions: a point where two or more vehicular roads meet (shared vertex, or one road's end touching another) */
 export function roadJunctions(map) {
   if (W.junctions) return W.junctions;
-  const R = map.roads.filter(r => VEH[r.t] && r.w >= 4), J = [];
+  const R = map.roads.filter(r => VEH[r.t] && r.t !== 'service' && r.w >= 4), J = []; // driveways and parking-lot lanes are not intersections
   const add = (x, z, rs) => { const j = J.find(q => Math.hypot(q.x - x, q.z - z) < 6); if (j) { for (const r of rs) j.roads.add(r); return; } J.push({ x, z, roads: new Set(rs) }); };
   const key = new Map();
   const id = r => r.n || r; // pieces of one named street are one street
@@ -18,12 +18,16 @@ export function roadJunctions(map) {
   for (const [k, rs] of key) if (new Set(rs.map(i => id(R[i]))).size >= 2) { const [a, b] = k.split(',').map(Number); add(a / 2, b / 2, [...new Set(rs)].map(i => R[i])); }
   R.forEach(r => { for (const q of [r.p[0], r.p[r.p.length - 1]]) for (const o of R) { if (o === r || id(o) === id(r)) continue; for (let i = 0; i + 1 < o.p.length; i++) { const [d] = segD(q[0], q[1], o.p[i], o.p[i + 1]); if (d < o.w / 2 + 0.6) { add(q[0], q[1], [r, o]); break; } } } });
   for (const j of J) { let w = 0, main = false; for (const r of j.roads) { w = Math.max(w, r.w); if (MAIN[r.t]) main = true; } j.r = w / 2 + 2.5; j.main = main;
-    // the arms: every road leaving the junction, as a direction
-    j.arms = []; for (const r of j.roads) for (let i = 0; i + 1 < r.p.length; i++) { const [d, t] = segD(j.x, j.z, r.p[i], r.p[i + 1]); if (d > r.w / 2 + 1) continue;
-      const ex = r.p[i + 1][0] - r.p[i][0], ez = r.p[i + 1][1] - r.p[i][1], L = Math.hypot(ex, ez) || 1;
-      if (t < 0.98 || i + 2 >= r.p.length) j.arms.push({ r, dx: ex / L, dz: ez / L }); if (t > 0.02 || i === 0) j.arms.push({ r, dx: -ex / L, dz: -ez / L }); }
-    // de-duplicate arms in the same direction, and drop arms that run straight back off the end of a road
-    j.arms = j.arms.filter((a, k) => j.arms.findIndex(b => a.dx * b.dx + a.dz * b.dz > 0.9) === k).filter(a => { const r = a.r, ends = [r.p[0], r.p[r.p.length - 1]]; return !ends.some(q => Math.hypot(q[0] - j.x, q[1] - j.z) < 1.5 && (() => { const nb = q === r.p[0] ? r.p[1] : r.p[r.p.length - 2], dx = nb[0] - q[0], dz = nb[1] - q[1], L = Math.hypot(dx, dz) || 1; return (dx * a.dx + dz * a.dz) / L < -0.5; })()); }); }
+    // the arms: walk 8 m along each road away from the junction, both ways; every walk that gets clear is an arm
+    j.arms = [];
+    for (const r of j.roads) { let bi = -1, bt = 0, bd = 1e9; for (let i = 0; i + 1 < r.p.length; i++) { const [d, t] = segD(j.x, j.z, r.p[i], r.p[i + 1]); if (d < bd) { bd = d; bi = i; bt = t; } }
+      if (bi < 0 || bd > r.w / 2 + 1) continue;
+      const pt = (i, t) => [r.p[i][0] + (r.p[i + 1][0] - r.p[i][0]) * t, r.p[i][1] + (r.p[i + 1][1] - r.p[i][1]) * t];
+      for (const dir of [1, -1]) { let i = bi, [x, z] = pt(bi, bt), left = 8;
+        while (left > 0) { const nxt = dir > 0 ? r.p[i + 1] : r.p[i]; if (!nxt) break; const L = Math.hypot(nxt[0] - x, nxt[1] - z);
+          if (L >= left) { x += (nxt[0] - x) / L * left; z += (nxt[1] - z) / L * left; left = 0; break; } left -= L; x = nxt[0]; z = nxt[1]; i += dir; if (i < 0 || i + 1 >= r.p.length) break; }
+        const ax = x - j.x, az = z - j.z, L = Math.hypot(ax, az); if (L < 6) continue;
+        const a = { r, dx: ax / L, dz: az / L }; if (!j.arms.some(b => a.dx * b.dx + a.dz * b.dz > 0.9)) j.arms.push(a); } } }
   return W.junctions = J.filter(j => j.arms.length >= 3 && new Set([...j.roads].map(id)).size >= 2);
 }
 
@@ -55,8 +59,12 @@ export function buildRoadFurniture(map, scene) {
       const t = ((cx - ax) * fz - (cz - az) * fx) / den, u = ((cx - ax) * ez - (cz - az) * ex) / den; if (t < 0 || t > 1 || u < 0 || u > 1) continue;
       const x = ax + ex * t, z = az + ez * t, cosA = Math.abs(ex * fx + ez * fz) / (L * Math.hypot(fx, fz)); if (cosA > 0.6) continue; // a path running along the street is not a crossing
       if (J.some(j => Math.hypot(j.x - x, j.z - z) < j.r + 2) || near(x, z, 9, taken())) continue;
-      cross.push({ x, z, dx: ex / L, dz: ez / L, w: s.w, main: !!MAIN[s.t] }); } }
-  W.roadCross = cross.length;
+      // only a real crossing: the path carries on well past both kerbs (not a sidewalk that just meets the road)
+      const sd = q => ((q[0] - ax) * -ez + (q[1] - az) * ex) / L; let far0 = 0, far1 = 0; for (const q of f.p) { const d = sd(q); far0 = Math.min(far0, d); far1 = Math.max(far1, d); }
+      if (far0 > -(s.w / 2 + 3) || far1 < s.w / 2 + 3) continue;
+      if (cross.some(c => c.street === s.n && s.n && Math.hypot(c.x - x, c.z - z) < 45)) continue; // keep crossings on one street well apart
+      cross.push({ x, z, dx: ex / L, dz: ez / L, w: s.w, main: !!MAIN[s.t], street: s.n }); } }
+  W.roadCross = cross.length; W.crossList = cross;
   // zebra stripes: 3 m long bars along the road, spaced across it
   const bars = []; for (const c of cross) for (let o = -c.w / 2 + 0.45; o <= c.w / 2 - 0.4; o += 0.95) bars.push([c, o]);
   if (bars.length) { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.6, 0.5), new THREE.MeshStandardMaterial({ color: 0xf4f4ee, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), bars.length);

@@ -181,7 +181,7 @@ export function makeCharacter(shirt, pants = 0x2f3b52, opt = {}) {
   if (style === 'bowl') { hairCap(0.3, 0.2); for (let k = 0; k < 5; k++) blob(0.07, 0.045, 0.04, 0.7, hairM, -0.28 + k * 0.14, 0.26, -0.37, head, false); }
   else if (style === 'buzz') blob(0.47, 0.2, 0.41, 0.62, hairM, 0, 0.24, 0.05, head);
   else if (style === 'part') { hairCap(0.26, 0.21); const sw = blob(0.3, 0.09, 0.2, 0.7, hairM, 0.1, 0.36, -0.22, head); sw.rotation.z = -0.25; } // side part with a soft sweep
-  else if (style === 'curls') { hairCap(0.24, 0.24); for (let k = 0; k < 9; k++) { const t = -1.3 + k * 0.32; blob(0.1, 0.09, 0.1, 0.8, hairM, Math.sin(t) * 0.36, 0.36 + (k % 2) * 0.04, -Math.cos(t) * 0.26 + 0.04, head, false); } }
+  else if (style === 'curls') { hairCap(0.27, 0.25); } // a full, rounded crop (no row of curl balls across the front)
   else if (style === 'long') { hairCap(0.28, 0.2); blob(0.42, 0.36, 0.14, 0.7, hairM, 0, -0.18, 0.3, head); for (const sd of [-1, 1]) blob(0.09, 0.3, 0.14, 0.7, hairM, sd * 0.44, -0.16, 0.08, head); }
   else if (style === 'locs') { hairCap(); for (let k = 0; k < 12; k++) { const a = Math.PI * 0.2 + k / 11 * Math.PI * 1.6, l = P(cap(0.03, 0.18), hairM, Math.sin(a) * 0.44, -0.05, Math.cos(a) * 0.36 + 0.05, head); l.rotation.set(Math.cos(a) * 0.3, 0, -Math.sin(a) * 0.3); } }
   else if (style === 'short') { hairCap(0.2, 0.2); }
