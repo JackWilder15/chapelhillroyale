@@ -3,7 +3,7 @@
 // lettered KENAN STADIUM / CHRIS SMITH FIELD, a scoreboard over one end, and the field itself — striped turf, yard
 // lines and numbers, light-blue end zones lettered CAROLINA and TAR HEELS inside an argyle border, yellow goalposts.
 import { THREE, toon, nameText } from './core.js';
-import { W, addSeg, addStair, addPoly, insideBuilding } from './world.js';
+import { W, addSeg, addStair, addPoly, insideBuilding, insideFootprint } from './world.js';
 
 const YD = 0.9144, FL = 120 * YD, FW = 160 / 3 * YD; // full field incl. end zones, and width
 const BLUE = '#7bafd4', NAVY = '#13294b';
@@ -214,24 +214,27 @@ export function buildKenan(scene, field) {
     const Rout = Rd.map((_, i) => { let s = 0; for (let d = -3; d <= 3; d++) s += at(Rd, i + d); return s / 7 + 7; });
     const portalAng0 = [...portalI].map(i => ((i + 0.5) / M) * TAU), skip = new Array(M2).fill(false);
     for (let i = 0; i < M2; i++) { const [ca, sa] = cs[i], a = (i / M2) * TAU; if (portalAng0.some(p => { const d = Math.abs(a - p) % TAU; return Math.min(d, TAU - d) < 0.1; })) continue;
-      for (let r = Rraw[i] + 0.8; r <= Rout[i] + 1; r += 0.75) if (insideBuilding(...toW(r * ca, r * sa))) { Rout[i] = r - 1.5; break; } } // stop short of a building standing close
+      for (let r = Rraw[i] + 0.8; r <= Rout[i] + 1; r += 0.75) if (insideFootprint(...toW(r * ca, r * sa))) { Rout[i] = r - 1.5; break; } } // stop short of a real building standing close (not the stadium's own gates and plaza)
     const Ro2 = Rout.map((_, i) => Math.min(at(Rout, i - 1), at(Rout, i), at(Rout, i + 1)));
     for (let i = 0; i < M2; i++) { Rout[i] = Ro2[i]; if (Rout[i] < Rraw[i] + 3.5) skip[i] = true; } // no room: no overhang on that bit
     const portalAng = [...portalI].map(i => ((i + 0.5) / M) * TAU), angD = (a, b) => { const d = Math.abs(a - b) % TAU; return Math.min(d, TAU - d); };
     const nearPortal = (a, w) => portalAng.some(p => angD(a, p) < w);
     const northMid = (i, w) => { const [ca, sa] = cs[i]; return sa * sN > 0 && Math.abs(Rraw[i] * ca) < w; }; // the Gate 2 stair tower and its balconies
+    const PV = [], IV = []; const pv = (a, b, c2, d) => { const n = PV.length / 3; for (const p of [a, b, c2, d]) PV.push(...p); IV.push(n, n + 1, n + 2, n, n + 2, n + 3); };
     const P2 = [], C2 = [], I2 = []; const q2 = (a, b, c2, d, cl) => { const n = P2.length / 3; for (const p of [a, b, c2, d]) { P2.push(...p); C2.push(cl.r, cl.g, cl.b); } I2.push(n, n + 1, n + 2, n, n + 2, n + 3); };
     const soffit = new THREE.Color('#dcdedd'), roofC = new THREE.Color('#b3b7ba'), fasc = [new THREE.Color('#f4f5f3'), new THREE.Color('#eceeec')], reveal = new THREE.Color('#9fa5aa'), pave = new THREE.Color('#c9c7c1');
-    for (let i = 0; i < M2; i++) { const j = (i + 1) % M2; if (northMid(i, 11) || northMid(j, 11) || skip[i] || skip[j]) continue;
+    for (let i = 0; i < M2; i++) { const j = (i + 1) % M2; if (northMid(i, 4.5) || northMid(j, 4.5) || skip[i] || skip[j]) continue;
       const [ca, sa] = cs[i], [cb, sb2] = cs[j], ai = [Rin[i] * ca, Rin[i] * sa], aj = [Rin[j] * cb, Rin[j] * sb2], oi = [Rout[i] * ca, Rout[i] * sa], oj = [Rout[j] * cb, Rout[j] * sb2];
       q2([ai[0], CY0, ai[1]], [aj[0], CY0, aj[1]], [oj[0], CY0, oj[1]], [oi[0], CY0, oi[1]], soffit);                 // underside
       q2([ai[0], CY1, ai[1]], [oi[0], CY1, oi[1]], [oj[0], CY1, oj[1]], [aj[0], CY1, aj[1]], roofC);                 // top
       q2([oi[0], CY0 + 0.45, oi[1]], [oj[0], CY0 + 0.45, oj[1]], [oj[0], CY1 + 0.35, oj[1]], [oi[0], CY1 + 0.35, oi[1]], fasc[(i >> 1) & 1]); // white fascia
       q2([oi[0], CY0, oi[1]], [oj[0], CY0, oj[1]], [oj[0], CY0 + 0.45, oj[1]], [oi[0], CY0 + 0.45, oi[1]], reveal);  // shadowed reveal under it
-      q2([ai[0], 0.045, ai[1]], [aj[0], 0.045, aj[1]], [oj[0] * 1.012, 0.045, oj[1] * 1.012], [oi[0] * 1.012, 0.045, oi[1] * 1.012], pave); // concrete paving
+      pv([ai[0], 0.09, ai[1]], [aj[0], 0.09, aj[1]], [oj[0] * 1.012, 0.09, oj[1] * 1.012], [oi[0] * 1.012, 0.09, oi[1] * 1.012]); // concrete paving (own mesh, lifted clear of the ground and roads)
       addPoly([toW(ai[0], ai[1]), toW(aj[0], aj[1]), toW(oj[0], oj[1]), toW(oi[0], oi[1])], CY1 + 0.35, { y0: CY0 }); }
     const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); cg.setAttribute('color', new THREE.Float32BufferAttribute(C2, 3)); cg.setIndex(I2); cg.computeVertexNormals();
     const canopy = new THREE.Mesh(cg, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); canopy.castShadow = canopy.receiveShadow = true; g.add(canopy);
+    { const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(PV, 3)); pg.setIndex(IV); pg.computeVertexNormals();
+      const pm = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ color: 0xc9c7c1, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); pm.receiveShadow = true; pm.renderOrder = 1; g.add(pm); }
     const colM = toon(0xd8d6d0);
     for (let i = 0; i < M2; i += 6) { const a = (i / M2) * TAU; if (nearPortal(a, 0.12) || northMid(i, 14) || skip[i]) continue; const [ca, sa] = cs[i], r = Rout[i] - 1;
       const c = new THREE.Mesh(new THREE.BoxGeometry(0.9, CY0, 0.9), colM); c.position.set(r * ca, CY0 / 2, r * sa); c.rotation.y = -a; c.castShadow = true; g.add(c);

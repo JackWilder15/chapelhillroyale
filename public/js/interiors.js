@@ -2,7 +2,7 @@
 import { THREE, rand, pick } from './core.js';
 import { addSeg, addSlab, addStair, addPoly, pointInPoly } from './world.js';
 // buildings whose landmark module draws every window itself: no generic openings underneath (they only doubled up)
-export const OWN_WINDOWS = new Set(['ROTC', 'Davie Hall']);
+export const OWN_WINDOWS = new Set(['ROTC', 'Davie Hall', 'Loudermilk Center for Excellence']);
 
 const EXT_T = 0.36, INT_T = 0.2, DOOR_H = 3.0, STAIR_L = 6.6, LANE = 1.65; // roomy, game-scale doors and stairs
 

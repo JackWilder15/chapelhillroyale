@@ -9,6 +9,7 @@ import { buildSundial } from './sundial.js';
 import { buildTennis, buildDeck } from './cobb.js';
 import { buildKenan } from './kenan.js';
 import { buildLabs } from './labs.js';
+import { buildLoudermilk } from './loudermilk.js';
 import { barkMaterial, barkGeometry, leafClumpGeometry, leafMaterials, buildBladeGrass, buildBushes, foliageWind, tileInstances, farLeafGeometry, farBarkGeometry, buildGrassFlowers } from './foliage.js';
 import { buildRoadFurniture } from './roads.js';
 import { buildCarMeshes } from './cars.js';
@@ -130,6 +131,11 @@ export function ceilingAt(x, z, head) {
 export function insideBuilding(x, z) {
   let r = false;
   near(x, z, 0.1, ob => { if (!r && (ob.kind === 'fp' || (ob.kind === 'poly' && ob.y0 === 0 && ob.h > 2)) && x >= ob.x0 && x <= ob.x1 && z >= ob.z0 && z <= ob.z1 && pointInPoly(x, z, ob.p)) r = true; });
+  return r;
+}
+export function insideFootprint(x, z) { // real building outlines only (not a landmark's own solid pieces)
+  let r = false;
+  near(x, z, 0.1, ob => { if (!r && ob.kind === 'fp' && x >= ob.x0 && x <= ob.x1 && z >= ob.z0 && z <= ob.z1 && pointInPoly(x, z, ob.p)) r = true; });
   return r;
 }
 export function buildingAt(x, z) {
@@ -1703,6 +1709,7 @@ export function buildWorld(map, scene, hi) {
   try { buildManningRidge(scene, map); } catch (e) { console.warn('manning ridge', e); }
   try { buildCemetery(scene, map); } catch (e) { console.warn('cemetery', e); }
   try { buildLabs(scene, map); } catch (e) { console.warn('labs', e); }
+  try { buildLoudermilk(scene, map); } catch (e) { console.warn('loudermilk', e); }
   try { // flat ground pieces the landmarks laid (courts, sand, plazas, pitches, paving): no tall grass grows through them
     const out = [], bb = new THREE.Box3(), P = new THREE.Vector3();
     for (const r of scene.children.slice(lmStart)) { r.updateMatrixWorld(true); r.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (!b) return;
