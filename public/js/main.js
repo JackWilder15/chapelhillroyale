@@ -3,6 +3,7 @@ import { THREE, G, CAROLINA, NAVY, PLAYER_H, rand, pick, clamp, lerp, angleDiff,
 import { loadWorld, buildWorld, W, rayWorld, worldToMap, ceilingAt, updateFlag, inPlay, nearestPlay } from './world.js';
 import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBuilds, BUILD_COST, setGridAngle } from './builds.js';
 import { STORM_FRAG } from './stormfx.js';
+import { initInventory, toggleInventory, invOpen } from './inventory.js';
 import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, throwGrenade, updateGrenades, clearGrenades, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
 import { makeBots, updateBot, RMP, deptOf } from './bots.js';
 import { makeNPCs, placeNPCs, updateNPC, talkTo, onNPCKilled, quadCenter } from './npcs.js';
@@ -196,7 +197,7 @@ const controlling = () => locked || lockFailed;
 // is translated to that default before anything sees it (so the old key stops doing it).
 const ACTIONS = [['fwd', 'Move forward', 'KeyW'], ['left', 'Move left', 'KeyA'], ['back', 'Move back', 'KeyS'], ['right', 'Move right', 'KeyD'],
   ['jump', 'Jump / glider / leave the bus', 'Space'], ['sprint', 'Sprint', 'Tab'], ['interact', 'Interact / pick up', 'KeyE'], ['reload', 'Reload', 'KeyR'],
-  ['wall', 'Build wall', 'KeyZ'], ['floor', 'Build floor', 'KeyX'], ['ramp', 'Build ramp', 'KeyC'], ['unbuild', 'Leave build mode', 'KeyQ'], ['map', 'Full map', 'KeyM'],
+  ['wall', 'Build wall', 'KeyZ'], ['floor', 'Build floor', 'KeyX'], ['ramp', 'Build ramp', 'KeyC'], ['unbuild', 'Inventory', 'KeyQ'], ['map', 'Full map', 'KeyM'],
   ['pick', 'Pickaxe', 'KeyF'], ['s1', 'Slot 1 (AR)', 'Digit1'], ['s2', 'Slot 2 (shotgun)', 'Digit2'], ['s3', 'Slot 3 (SMG)', 'Digit3'], ['s4', 'Slot 4 (sniper)', 'Digit4'], ['s5', 'Slot 5 (heals)', 'Digit5']];
 const bindOf = id => (G.settings.binds || {})[id] || ACTIONS.find(a => a[0] === id)[2];
 function canonKey(code) {
@@ -227,6 +228,7 @@ addEventListener('keydown', e => {
   if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; // typing your name
   const raw = e.code, code = canonKey(raw); if (code === null) return;
   e = { code, repeat: e.repeat, raw };
+  if (e.raw === 'Escape' && invOpen()) { toggleInventory(false); return; }
   if (e.code === 'Escape' && lockFailed && (G.phase === 'play' || G.phase === 'bus') && G.player?.alive) { G.paused = !G.paused; $('pause').classList.toggle('hidden', !G.paused); }
   keys.add(e.code);
   if (G.phase !== 'bus' && G.phase !== 'play') return;
@@ -238,7 +240,7 @@ addEventListener('keydown', e => {
   if (/^Digit[1-5]$/.test(e.code)) { p.select(+e.code.slice(5)); buildMode = null; }
   if (e.code === 'KeyF') { p.select(0); buildMode = null; } // back to the pickaxe
   if (e.code === 'KeyZ') toggleBuild('wall'); if (e.code === 'KeyX') toggleBuild('floor'); if (e.code === 'KeyC') toggleBuild('ramp');
-  if (e.code === 'KeyQ') buildMode = null;
+  if (e.code === 'KeyQ' && !e.repeat) { buildMode = null; toggleInventory(); return; }
   if (e.code === 'KeyR') startReload(p);
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyM') $('mapOv').classList.toggle('hidden');
@@ -254,7 +256,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('wheel', e => { const p = G.player; if (!p || !p.alive || !controlling()) return; buildMode = null; let i = p.sel; for (let k = 0; k < 6; k++) { i = (i + (e.deltaY > 0 ? 1 : 5)) % 6; if (p.slots[i]) break; } p.select(i); }, { passive: true });
 addEventListener('mousemove', e => {
   cursorX = e.clientX / innerWidth;
-  if (!controlling() || !G.player || G.paused) return;
+  if (!controlling() || !G.player || G.paused || invOpen()) return;
   const s = 0.0022 * G.settings.sens * (aimZoom > 0.5 ? (G.player.item?.id === 'sniper' ? 0.3 : 0.6) : 1);
   G.player.yaw -= e.movementX * s; G.player.pitch = clamp(G.player.pitch - e.movementY * s, -1.35, 1.2);
 });
@@ -276,12 +278,13 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (locked) { everLocked = true; $('resumeBtn').textContent = 'Resume'; }
   if (lockFailed) return;
-  const inGame = (G.phase === 'play' || G.phase === 'bus') && G.player?.alive;
+  const inGame = (G.phase === 'play' || G.phase === 'bus') && G.player?.alive && !invOpen(); // the inventory frees the mouse on purpose
   $('pause').classList.toggle('hidden', locked || !inGame);
   G.paused = !locked && inGame;
   if (!locked) { keys.clear(); mouseL = mouseR = false; }
 });
 $('resumeBtn').onclick = () => requestLock();
+initInventory({ G, dropItem, requestLock, sfx: (n, v) => { try { sfx(n, v); } catch (e) { /* no such sound */ } } });
 $('quitBtn').onclick = () => { G.paused = false; $('pause').classList.add('hidden'); toMenu(); };
 
 let buildMode = null;
