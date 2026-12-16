@@ -100,6 +100,7 @@ export function buildBladeGrass(scene, hi = true, map = null) {
         vec3 transformed = vec3(position.x * ca - position.z * sa, position.y * hgt, position.x * sa + position.z * ca);
         float w = sin(uWind * 1.8 + wp.x * 0.33 + wp.y * 0.21) + 0.45 * sin(uWind * 3.3 + wp.x * 0.9 - wp.y * 0.6);
         transformed.x += w * 0.08 * position.y * position.y * hgt * 2.5; transformed.z += w * 0.05 * position.y * position.y * hgt * 2.5;
+        float on = step(0.02, hgt); transformed *= on; transformed.y -= (1.0 - on) * 5.0; // no lawn here: the blade vanishes entirely (not a flat sliver on the road)
         transformed.xz += wp; vShade = 0.82 + 0.3 * h1(id + 5.5);`)
       .replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb *= 0.82 + 0.3 * h1(floor((floor(uCam / uG) * uG + aOff) / uG + 0.5) + 5.5);');
   };

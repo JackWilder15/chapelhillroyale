@@ -11,6 +11,7 @@ import { buildKenan } from './kenan.js';
 import { buildLabs } from './labs.js';
 import { barkMaterial, barkGeometry, leafClumpGeometry, leafMaterials, buildBladeGrass, foliageWind } from './foliage.js';
 import { buildRoadFurniture } from './roads.js';
+import { buildCarMeshes } from './cars.js';
 import { buildUnion, buildUnionSouth, buildPaulGreen } from './union_pg.js';
 import { buildSRC } from './src.js';
 import { buildCemetery } from './cemetery.js';
@@ -1500,21 +1501,12 @@ function buildCars(map, scene) {
   }
   spots.length = Math.min(spots.length, 380);
   const n = spots.length; W.carCount = n; if (!n) return;
-  const parts = [
-    [new THREE.BoxGeometry(1.9, 0.75, 4.3), 0, 0.68, 0, 'body'], [new THREE.BoxGeometry(1.7, 0.65, 2.3), 0, 1.36, -0.2, 'cab'],
-    [new THREE.BoxGeometry(1.72, 0.5, 2.0), 0, 1.38, -0.2, 'glass'],
-    ...[[-0.92, 1.35], [0.92, 1.35], [-0.92, -1.35], [0.92, -1.35]].map(([wx, wz]) => [new THREE.CylinderGeometry(0.38, 0.38, 0.3, 14), wx, 0.38, wz, 'wheel']),
-  ];
-  const colors = ['#e53935', '#1e88e5', '#fdd835', '#ffffff', '#43a047', '#fb8c00', '#8e24aa', '#90a4ae', '#3949ab', '#d81b60'];
-  const carCol = spots.map(() => new THREE.Color(pick(colors)));
-  const M = new THREE.Matrix4(), L_ = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), rz = new THREE.Matrix4().makeRotationZ(Math.PI / 2);
-  for (const [geo, px_, py, pz, kind] of parts) {
-    const mat = kind === 'glass' ? new THREE.MeshStandardMaterial({ color: 0x2c4a63, roughness: 0.15, metalness: 0.2 }) : kind === 'wheel' ? toon(0x222222, { roughness: 0.9 }) : new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 });
-    const im = new THREE.InstancedMesh(geo, mat, n);
-    spots.forEach(([x, z, a, y = 0], i) => { M.compose(v.set(x, y, z), q.setFromAxisAngle(up, a), one); L_.makeTranslation(px_, py, pz); if (kind === 'wheel') L_.multiply(rz); im.setMatrixAt(i, M.clone().multiply(L_)); if (kind === 'body' || kind === 'cab') im.setColorAt(i, carCol[i]); });
-    im.castShadow = true; im.receiveShadow = true; scene.add(im); (W.carMeshes || (W.carMeshes = [])).push(im);
-  }
-  for (const [x, z, a, y = 0] of spots) addPoly(rotRect(x, z, a, 1.9, 4.3), y + 1.65, y ? { y0: y } : {});
+  // varied cartoon cars: mostly sedans and hatchbacks in lots, SUVs, pickups, vans and the odd coupe
+  const kinds = ['sedan', 'sedan', 'sedan', 'hatch', 'hatch', 'suv', 'suv', 'pickup', 'van', 'coupe'];
+  const built = buildCarMeshes(scene, spots, (s, i) => s[3] ? pick(['sedan', 'hatch', 'suv']) : kinds[(i * 7 + 3) % kinds.length]);
+  W.carMeshes = built.meshes;
+  for (const s of spots) { const [x, z, a, y = 0] = s, G = built.dims.get(s); addPoly(rotRect(x, z, a, G.Wd, G.L), y + G.H, y ? { y0: y } : {}); }
+
 }
 
 // "Classic" look: baked ambient occlusion on the ground. Soft dark halos where walls meet the lawn and
