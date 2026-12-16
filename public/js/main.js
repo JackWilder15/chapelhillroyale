@@ -293,7 +293,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked) { keys.clear(); mouseL = mouseR = false; }
 });
 $('resumeBtn').onclick = () => requestLock();
-setTimeout(() => { for (const it of [{ id: 'pickaxe', r: 0 }, ...['smg', 'ar', 'shotgun', 'sniper'].flatMap(id => [0, 1, 2].map(r => ({ id, r }))), { id: 'dukear', r: 3 }, ...['bandage', 'bowl', 'tea', 'bigtea', 'grenade'].map(id => ({ id })), { id: 'scooter', r: 3 }, { id: 'jordans', r: 2 }]) itemPic(it); }, 4000); // render the item pictures in the background
+setTimeout(() => { for (const it of [{ id: 'pickaxe', r: 0 }, ...['smg', 'ar', 'shotgun', 'sniper'].flatMap(id => [0, 1, 2].map(r => ({ id, r }))), { id: 'dukear', r: 3 }, ...['bandage', 'bowl', 'tea', 'bigtea', 'grenade'].map(id => ({ id })), { id: 'scooter', r: 3 }, { id: 'jordans', r: 2 }]) itemPic(it); }, 800); // render the item pictures in the background
 initInventory({ G, dropItem, requestLock: () => { quietLockUntil = performance.now() + 2000; requestLock(); }, hidePause: () => { G.paused = false; $('pause').classList.add('hidden'); }, sfx: (n, v) => { try { sfx(n, v); } catch (e) { /* no such sound */ } } });
 $('quitBtn').onclick = () => { G.paused = false; $('pause').classList.add('hidden'); toMenu(); };
 

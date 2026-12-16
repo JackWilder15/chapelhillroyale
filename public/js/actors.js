@@ -844,7 +844,7 @@ export function itemModel(it) {
 }
 function itemMesh(it) {
   const g = new THREE.Group(), m = itemModel(it);
-  m.position.y = 0.5; g.add(m); // (as before: drops sit at the same height whatever the model's own offset)
+  m.position.y = 0.5; if (!it.kind) { m.scale.multiplyScalar(1.45); m.position.y = 0.62; } g.add(m); // the same model as the item pictures, shown bigger so it reads like its icon
   const col = it.kind ? 0xffffff : new THREE.Color(RARITY[it.r ?? 0].c).getHex();
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 20), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
