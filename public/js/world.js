@@ -1098,7 +1098,7 @@ function buildTrees(map, scene) {
   const ok = pts.filter(([x, z]) => x > b[0] && x < b[2] && z > b[1] && z < b[3] && !insideBuilding(x, z) && !onPath(x, z) && !clear(x, z) && !shopClear(x, z));
   try { ok.push(...plantEmptyFields(map, ok, (x, z) => clear(x, z) || onPath(x, z))); } catch (e) { console.warn('fields', e); } // fill the big empty lawns
   // rounded, full canopies: a few smooth blobs per tree (darker underneath), some tall pines for variety
-  const n = ok.length, pines = ok.map(() => Math.random() < 0.14);
+  const n = ok.length, pines = ok.map(() => false); // no cone-shaped pines any more
   const blobG = new THREE.SphereGeometry(1, 11, 8);
   { const p = blobG.attributes.position, col = []; for (let i = 0; i < p.count; i++) { const t = (p.getY(i) + 1) / 2; col.push(0.62 + 0.45 * t, 0.7 + 0.38 * t, 0.62 + 0.3 * t); } blobG.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); }
   const coneG = new THREE.ConeGeometry(1, 1.6, 12);
@@ -1106,8 +1106,8 @@ function buildTrees(map, scene) {
   // summer greens and autumn gold / orange / red, with leaf litter underneath
   const bark = barkMaterial(), LM = leafMaterials();
   const trunk = new THREE.InstancedMesh(barkGeometry(0.5, 0.3, 12, 0.9), bark, n);
-  const limb = new THREE.InstancedMesh(barkGeometry(0.24, 0.13, 8), bark, n * 4);
-  const leaf = new THREE.InstancedMesh(leafClumpGeometry(), LM.mat, n * 9); leaf.customDepthMaterial = LM.depth; void blobG;
+  const limb = new THREE.InstancedMesh(barkGeometry(0.24, 0.13, 8), bark, n * 6);
+  const leaf = new THREE.InstancedMesh(leafClumpGeometry(), LM.mat, n * 12); leaf.customDepthMaterial = LM.depth; void blobG;
   const pine = new THREE.InstancedMesh(coneG, toon(0xffffff, { roughness: 0.9 }), n * 3);
   const litter = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), (() => { /* a soft shadow, not brown leaves: dark in the middle, fading to nothing at the rim */
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -1126,13 +1126,28 @@ function buildTrees(map, scene) {
   const hide = i => { m.makeScale(0, 0, 0); trunk.setMatrixAt(i, m); };
   ok.forEach(([x, z], i) => {
     const wd = wallDist(x, z);
-    if (!pines[i] && wd < 4.9 * 1.0 && wd >= 2.6 * 0.8) pines[i] = true; // too tight for a spreading oak: a slim pine fits
     if (pines[i]) {
       const k = Math.min(rand(1.1, 1.6), (wd - 0.3) / 2.6);
       if (k < 0.8) return hide(i);
       m.compose(v.set(x, 1.7 * k, z), q.identity(), s.set(k * 0.8, 3.4 * k, k * 0.8)); trunk.setMatrixAt(i, m);
       for (let j = 0; j < 3; j++) { const r = (2.4 - j * 0.6) * k; m.compose(v.set(x, (3.6 + j * 1.5) * k, z), q.identity(), s.set(r, r * 1.1, r)); pine.setMatrixAt(pi, m); c.set('#2f6d34').offsetHSL(rand(-0.02, 0.02), 0, j * 0.04); pine.setColorAt(pi++, c); }
       const p0 = pi - 3; addCircle(x, z, 0.45 * k, 3.5 * k).tree = { i, pines: [p0, pi], limbs: [bi, bi], leaves: [li, li], litter: -1, hp: 90, max: 90 }; return;
+    }
+    if (wd > 15 && Math.random() < 0.09) { // now and then a great old white oak (user's photo): a massive mossy trunk, long crooked limbs spreading wide, a thin rusty crown
+      const k = Math.min(rand(1.0, 1.2), (wd - 2) / 13), th = 7.5 * k, tr = 3.6 * k, b0 = bi, l0 = li;
+      q.setFromAxisAngle(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).normalize(), rand(0, 0.04));
+      m.compose(v.set(x, th / 2, z), q, s.set(tr, th, tr)); trunk.setMatrixAt(i, m);
+      const rusty = ['#8a4a2a', '#9c5a30', '#7a3e24', '#b06a3a', '#a4542c', '#6f6a2e'];
+      const nl = 6 + (Math.random() < 0.5 ? 1 : 0);
+      for (let l = 0; l < nl; l++) { const a = l / nl * 6.283 + rand(-0.3, 0.3), low = l % 2 === 0;
+        const p0 = new THREE.Vector3(x, th * (low ? 0.7 : 0.95), z), out = rand(6.5, 9.5) * k * (low ? 1.1 : 0.8), up = rand(low ? 1.5 : 4, low ? 3 : 6.5) * k;
+        const p1 = new THREE.Vector3(x + Math.cos(a) * out, p0.y + up, z + Math.sin(a) * out);
+        dir.subVectors(p1, p0); let L = dir.length(); q.setFromUnitVectors(UPv, dir.normalize()); m.compose(v.copy(p0).add(p1).multiplyScalar(0.5), q, s.set(tr * 0.55, L, tr * 0.55)); limb.setMatrixAt(bi++, m);
+        const a2 = a + rand(-0.5, 0.5), p2 = new THREE.Vector3(p1.x + Math.cos(a2) * rand(2.5, 4) * k, p1.y + rand(1.5, 3) * k, p1.z + Math.sin(a2) * rand(2.5, 4) * k); // a crooked second reach
+        dir.subVectors(p2, p1); L = dir.length(); q.setFromUnitVectors(UPv, dir.normalize()); m.compose(v.copy(p1).add(p2).multiplyScalar(0.5), q, s.set(tr * 0.3, L, tr * 0.3)); limb.setMatrixAt(bi++, m);
+        for (const [pp, r] of [[p2, rand(2.2, 2.8) * k], [p1, rand(1.6, 2.1) * k]]) { if (li >= n * 12) break; q.setFromEuler(new THREE.Euler(0, rand(0, 6.28), 0)); m.compose(v.set(pp.x, pp.y + 0.5, pp.z), q, s.set(r * 1.15, r * 0.6, r * 1.15)); leaf.setMatrixAt(li, m); c.set(pick(rusty)).offsetHSL(rand(-0.02, 0.02), rand(-0.05, 0.05), rand(-0.04, 0.04)); leaf.setColorAt(li++, c); } }
+      m.compose(v.set(x, 0.045, z), q.identity(), s.set(11 * k, 1, 11 * k)); const lit = lt; litter.setMatrixAt(lt++, m);
+      addCircle(x, z, 0.32 * tr, th).tree = { i, pines: [pi, pi], limbs: [b0, bi], leaves: [l0, li], litter: lit, hp: 400, max: 400 }; return;
     }
     const k = Math.min(rand(1.5, 2.3), (wd - 0.4) / 4.9), th = 4.2 * k, tr = rand(1.3, 1.8);
     if (k < 0.95) return hide(i);              // size, trunk height, trunk girth
@@ -1640,7 +1655,7 @@ export function buildWorld(map, scene, hi) {
   buildTrees(map, scene);
   buildProps(map, scene);
   buildCars(map, scene);
-  try { buildBladeGrass(scene, hi); } catch (e) { console.warn('blade grass', e); buildGrass(scene); }
+  try { buildBladeGrass(scene, hi, map); } catch (e) { console.warn('blade grass', e); buildGrass(scene); }
   try { buildFieldFlowers(scene); } catch (e) { console.warn('flowers', e); }
   bakeGroundAO(tex, map);
   sky(scene);

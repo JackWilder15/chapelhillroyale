@@ -65,7 +65,7 @@ export function leafMaterials() {
 }
 
 // ---------------- GPU grass ----------------
-export function buildBladeGrass(scene, hi = true) {
+export function buildBladeGrass(scene, hi = true, map = null) {
   const SIDE = hi ? 210 : 140, R = hi ? 32 : 24, G = (2 * R) / SIDE; // blades on a world-locked grid around the camera
   const SEG = 4, bp = [], bc = [], bi = [];
   for (let k = 0; k <= SEG; k++) { const t = k / SEG, w = 0.05 * (1 - t) + 0.004, bend = 0.16 * t * t, c = 0.42 + 0.58 * t; bp.push(-w, t, bend, w, t, bend); bc.push(c * 0.46, c * 0.72, c * 0.2, c * 0.5, c * 0.76, c * 0.22); }
@@ -74,7 +74,14 @@ export function buildBladeGrass(scene, hi = true) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(bp.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   const off = new Float32Array(SIDE * SIDE * 2); let n = 0; for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { off[n++] = (i - SIDE / 2) * G; off[n++] = (j - SIDE / 2) * G; }
   g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 2)); g.instanceCount = SIDE * SIDE;
-  const mask = new THREE.CanvasTexture(W.mapCanvas); mask.flipY = false; mask.colorSpace = THREE.NoColorSpace; mask.minFilter = THREE.LinearFilter; mask.generateMipmaps = false;
+  // where grass may grow: the ground map, with every road, path and paved area burnt out (plus a margin) so blades never poke onto them
+  const MC = document.createElement('canvas'); MC.width = MC.height = W.mapCanvas.width; const mx = MC.getContext('2d'), sc = MC.width / W.size, P = (x, z) => [(x + W.size / 2) * sc, (z + W.size / 2) * sc];
+  mx.drawImage(W.mapCanvas, 0, 0); mx.strokeStyle = mx.fillStyle = '#000'; mx.lineCap = mx.lineJoin = 'round';
+  if (map) { for (const r of map.roads) { if (!r.p || r.p.length < 2) continue; mx.lineWidth = ((r.w || 2) + 1.6) * sc; mx.beginPath(); r.p.forEach((q, i) => { const [u, v] = P(q[0], q[1]); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.stroke(); }
+    for (const a of map.areas || []) if (a.k !== 'grass' && a.k !== 'pitch' && a.k !== 'garden' && a.k !== 'park' && a.p) { mx.beginPath(); a.p.forEach((q, i) => { const [u, v] = P(q[0], q[1]); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); mx.lineWidth = 1.2 * sc; mx.stroke(); }
+    for (const b of map.buildings) { mx.beginPath(); b.p.forEach((q, i) => { const [u, v] = P(q[0], q[1]); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); mx.lineWidth = 1.5 * sc; mx.stroke(); } }
+  W.grassMask = MC;
+  const mask = new THREE.CanvasTexture(MC); mask.flipY = false; mask.colorSpace = THREE.NoColorSpace; mask.minFilter = mask.magFilter = THREE.NearestFilter; mask.generateMipmaps = false;
   const U = { uCam: { value: new THREE.Vector2() }, uG: { value: G }, uR: { value: R }, uMask: { value: mask }, uSize: { value: W.size }, uWind: wind };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.95 });
   mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
@@ -84,8 +91,9 @@ export function buildBladeGrass(scene, hi = true) {
       .replace('#include <begin_vertex>', `
         vec2 cell = floor(uCam / uG) * uG + aOff; vec2 id = floor(cell / uG + 0.5);
         vec2 wp = cell + (vec2(h1(id), h1(id + 17.3)) - 0.5) * uG * 1.6;
-        vec3 mc = texture2D(uMask, (wp + uSize * 0.5) / uSize).rgb;
-        float lawn = step(0.09, mc.g - mc.r) * step(0.09, mc.g - mc.b);
+        float lawn = 1.0; // every corner of the blade's footprint must be lawn
+        for (int k = 0; k < 4; k++) { vec2 o = vec2(k == 0 ? 0.45 : k == 1 ? -0.45 : 0.0, k == 2 ? 0.45 : k == 3 ? -0.45 : 0.0);
+          vec3 mc = texture2D(uMask, (wp + o + uSize * 0.5) / uSize).rgb; lawn *= step(0.09, mc.g - mc.r) * step(0.09, mc.g - mc.b); }
         float d = length(wp - uCam), fade = 1.0 - smoothstep(uR * 0.55, uR * 0.98, d);
         float hgt = (0.26 + 0.38 * h1(id + 3.1)) * lawn * fade;
         float a = h1(id + 9.7) * 6.2832, ca = cos(a), sa = sin(a);
