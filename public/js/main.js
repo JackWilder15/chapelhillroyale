@@ -55,8 +55,8 @@ addEventListener('resize', resize); resize();
 
 // ---------------- storm ----------------
 const PHASES = [
-  { wait: 55, shrink: 35, r: 330, dmg: 1 }, { wait: 40, shrink: 30, r: 190, dmg: 2 }, { wait: 35, shrink: 25, r: 105, dmg: 4 },
-  { wait: 30, shrink: 22, r: 50, dmg: 6 }, { wait: 25, shrink: 18, r: 20, dmg: 8 }, { wait: 20, shrink: 20, r: 0, dmg: 12 },
+  { wait: 55, shrink: 35, r: 470, dmg: 1 }, { wait: 40, shrink: 30, r: 290, dmg: 2 }, { wait: 35, shrink: 25, r: 160, dmg: 4 }, // same speed, but the
+  { wait: 30, shrink: 22, r: 75, dmg: 6 }, { wait: 25, shrink: 18, r: 28, dmg: 8 }, { wait: 20, shrink: 20, r: 0, dmg: 12 },          // early circles stay much bigger
 ];
 const stormMat = new THREE.ShaderMaterial({
   transparent: true, side: THREE.DoubleSide, depthWrite: false,

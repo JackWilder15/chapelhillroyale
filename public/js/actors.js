@@ -935,7 +935,9 @@ export function spawnLoot(map) {
   }
   // chests and floor loot inside rooms (every floor)
   for (const sp of W.spots) if (sp.chest) addChest(sp.x, sp.y, sp.z, rand(0, 6.28), false); // every other house room
-  const spots = W.spots.filter(sp => !sp.chest).sort(() => Math.random() - 0.5);
+  // the Study Center: a chest at every loot spot it has, plus extra ones around each
+  for (const sp of W.spots) if (!sp.chest && sp.bid && sp.bid.lm === 'battle') for (let k = 0; k < 3; k++) { const a = rand(0, 6.28) + k * 2.09, r = k ? 2.0 : 1.2; addChest(sp.x + Math.cos(a) * r, sp.y, sp.z + Math.sin(a) * r, rand(0, 6.28), false); }
+  const spots = W.spots.filter(sp => !sp.chest && !(sp.bid && sp.bid.lm === 'battle')).sort(() => Math.random() - 0.5);
   spots.slice(0, 400).forEach(sp => { const a = rand(0, 6.28); addChest(sp.x + Math.cos(a) * 1.3, sp.y, sp.z + Math.sin(a) * 1.3, rand(0, 6.28), false); });
   spots.slice(400, 540).forEach(sp => { const a = rand(0, 6.28), q = Math.random(); dropItem(q < 0.33 ? randomWeapon() : randomUse(), sp.x + Math.cos(a) * 1.2, sp.y, sp.z + Math.sin(a) * 1.2); });
   for (const c of W.fixedChests || []) addChest(c.x, c.y, c.z, c.yaw, false);
