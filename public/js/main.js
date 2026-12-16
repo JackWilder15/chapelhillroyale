@@ -989,7 +989,7 @@ function frame(now) {
     const cx = SUNX.x * a + SUNY.x * b + SUNZ.x * c, cy = SUNX.y * a + SUNY.y * b + SUNZ.y * c, cz = SUNX.z * a + SUNY.z * b + SUNZ.z * c;
     sun.target.position.set(cx, cy, cz); sun.position.set(cx + SUNZ.x * 170, cy + SUNZ.y * 170, cz + SUNZ.z * 170); }
   // furniture tiles: only the ones near the camera are drawn (from far off you can't see inside through the windows anyway)
-  if ((G.frameN = (G.frameN || 0) + 1) % 6 === 0) { const cp = camera.position;
+  if ((G.frameN = (G.frameN || 0) + 1) % 6 === 0) { const cp = camera.position; W.treeLOD?.(cp.x, cp.z);
     for (const c of (W.furnChunks || [])) { const s = c.geometry.boundingSphere, v = (s.center.x - cp.x) ** 2 + (s.center.z - cp.z) ** 2 < (110 + s.radius) ** 2; if (c.visible !== v) c.visible = v; } }
   renderer.render(scene, camera);
 }

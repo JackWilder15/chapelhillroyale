@@ -68,7 +68,7 @@ export function leafMaterials() {
 export function buildBladeGrass(scene, hi = true, map = null) {
   const SIDE = hi ? 240 : 160, R = hi ? 30 : 22, G = (2 * R) / SIDE; // blades on a world-locked grid around the camera
   const SEG = 4, bp = [], bc = [], bi = [];
-  for (let k = 0; k <= SEG; k++) { const t = k / SEG, w = 0.03 * (1 - t) + 0.003, bend = 0.12 * t * t, c = 0.42 + 0.58 * t; bp.push(-w, t, bend, w, t, bend); bc.push(c * 0.46, c * 0.72, c * 0.2, c * 0.5, c * 0.76, c * 0.22); }
+  for (let k = 0; k <= SEG; k++) { const t = k / SEG, w = 0.022 * (1 - t) + 0.002, bend = 0.1 * t * t, c = 0.42 + 0.58 * t; bp.push(-w, t, bend, w, t, bend); bc.push(c * 0.46, c * 0.72, c * 0.2, c * 0.5, c * 0.76, c * 0.22); }
   for (let k = 0; k < SEG; k++) { const a = k * 2; bi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3)); g.setIndex(bi);
   g.setAttribute('normal', new THREE.Float32BufferAttribute(bp.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -97,7 +97,7 @@ export function buildBladeGrass(scene, hi = true, map = null) {
         for (int k = 0; k < 4; k++) { vec2 o = vec2(k == 0 ? 0.45 : k == 1 ? -0.45 : 0.0, k == 2 ? 0.45 : k == 3 ? -0.45 : 0.0);
           vec3 mc = texture2D(uMask, (wp + o + uSize * 0.5) / uSize).rgb; lawn *= step(0.09, mc.g - mc.r) * step(0.09, mc.g - mc.b); }
         float d = length(wp - uCam), fade = 1.0 - smoothstep(uR * 0.55, uR * 0.98, d);
-        float hgt = (0.15 + 0.2 * h1(id + 3.1)) * lawn * fade; // short, fine lawn grass
+        float hgt = (0.11 + 0.15 * h1(id + 3.1)) * lawn * fade; // short, fine lawn grass
         float a = h1(id + 9.7) * 6.2832, ca = cos(a), sa = sin(a);
         vec3 transformed = vec3(position.x * ca - position.z * sa, position.y * hgt, position.x * sa + position.z * ca);
         float w = sin(uWind * 1.8 + wp.x * 0.33 + wp.y * 0.21) + 0.45 * sin(uWind * 3.3 + wp.x * 0.9 - wp.y * 0.6);
@@ -106,6 +106,7 @@ export function buildBladeGrass(scene, hi = true, map = null) {
         transformed.xz += wp; vShade = 0.82 + 0.3 * h1(id + 5.5);`)
       .replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb *= 0.82 + 0.3 * h1(floor((floor(uCam / uG) * uG + aOff) / uG + 0.5) + 5.5);');
   };
+  mat.userData.U = U;
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = -1;
   mesh.onBeforeRender = (r, s, cam) => { U.uCam.value.set(cam.position.x, cam.position.z); wind.value = performance.now() / 1000; };
   scene.add(mesh); W.bladeGrass = mesh;
@@ -147,4 +148,91 @@ function insideAny(map, x, z) {
   _fb ||= map.buildings.map(b => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [a, c] of b.p) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, c); z1 = Math.max(z1, c); } return { p: b.p, x0: x0 - 1, z0: z0 - 1, x1: x1 + 1, z1: z1 + 1 }; });
   for (const f of _fb) { if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue; let ins = false; for (let i = 0, j = f.p.length - 1; i < f.p.length; j = i++) { const [a, b] = f.p[i], [c, d] = f.p[j]; if ((b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a) ins = !ins; } if (ins) return true; }
   return false;
+}
+
+// ---------------- far-away trees: tiles with a near and a far version ----------------
+// Every tree part (trunk, limbs, leaf clumps) is split into 90 m tiles. Each tile has two instanced meshes over the
+// same instances: the full-detail one, drawn when the camera is near the tile, and a light one (a few triangles per
+// part, no shadows) drawn when it is far. Returns a stand-in with the InstancedMesh calls the game uses (set/get matrix
+// and colour, needsUpdate flags) so chopping trees works exactly as before.
+const TILE = 90;
+export function tileInstances(scene, src, farGeo, { near = 150, shadow = true } = {}) {
+  const n = src.count, M = new THREE.Matrix4(), C = new THREE.Color(), tiles = new Map(), where = new Int32Array(n * 2);
+  for (let i = 0; i < n; i++) { src.getMatrixAt(i, M); const x = M.elements[12], z = M.elements[14], key = Math.floor(x / TILE) + ',' + Math.floor(z / TILE);
+    let t = tiles.get(key); if (!t) tiles.set(key, t = { ids: [], cx: (Math.floor(x / TILE) + 0.5) * TILE, cz: (Math.floor(z / TILE) + 0.5) * TILE }); where[i * 2] = tiles.size - 1; t.ids.push(i); }
+  const list = [...tiles.values()];
+  list.forEach((t, ti) => { const k = t.ids.length;
+    t.nearM = new THREE.InstancedMesh(src.geometry, src.material, k); t.farM = new THREE.InstancedMesh(farGeo, src.material, k);
+    if (src.customDepthMaterial) t.nearM.customDepthMaterial = src.customDepthMaterial;
+    t.farM.instanceMatrix = t.nearM.instanceMatrix; // one shared buffer: a chopped tree disappears from both
+    t.ids.forEach((i, j) => { where[i * 2] = ti; where[i * 2 + 1] = j; src.getMatrixAt(i, M); t.nearM.setMatrixAt(j, M); if (src.instanceColor) { src.getColorAt(i, C); t.nearM.setColorAt(j, C); } });
+    if (t.nearM.instanceColor) t.farM.instanceColor = t.nearM.instanceColor;
+    t.nearM.castShadow = shadow && src.castShadow; t.nearM.receiveShadow = src.receiveShadow; t.farM.receiveShadow = src.receiveShadow; t.farM.castShadow = false;
+    t.nearM.computeBoundingSphere(); t.farM.boundingSphere = t.nearM.boundingSphere; t.farM.visible = false; scene.add(t.nearM, t.farM); });
+  scene.remove(src);
+  const dirty = { m: false, c: false };
+  const proxy = {
+    count: n, isTiled: true,
+    setMatrixAt(i, m) { const t = list[where[i * 2]]; t.nearM.setMatrixAt(where[i * 2 + 1], m); t.dirtyM = true; },
+    getMatrixAt(i, m) { const t = list[where[i * 2]]; return t.nearM.getMatrixAt(where[i * 2 + 1], m); },
+    setColorAt(i, c) { const t = list[where[i * 2]]; const had = !!t.nearM.instanceColor; t.nearM.setColorAt(where[i * 2 + 1], c); if (!had) { t.farM.instanceColor = t.nearM.instanceColor; } t.dirtyC = true; },
+    getColorAt(i, c) { const t = list[where[i * 2]]; if (!t.nearM.instanceColor) return c.set(1, 1, 1); return t.nearM.getColorAt(where[i * 2 + 1], c); },
+    instanceMatrix: { set needsUpdate(v) { for (const t of list) if (t.dirtyM) { t.nearM.instanceMatrix.needsUpdate = true; t.dirtyM = false; } } },
+    get instanceColor() { return { set needsUpdate(v) { for (const t of list) if (t.dirtyC && t.nearM.instanceColor) { t.nearM.instanceColor.needsUpdate = true; t.dirtyC = false; } } }; },
+    update(cx, cz) { for (const t of list) { const d = Math.hypot(t.cx - cx, t.cz - cz), isNear = d < near + TILE * 0.7; t.nearM.visible = isNear; t.farM.visible = !isNear; } },
+  };
+  void dirty; return proxy;
+}
+// the light versions
+export function farLeafGeometry() { const g = new THREE.IcosahedronGeometry(0.95, 0).toNonIndexed(), uv = g.attributes.uv, n = g.attributes.position.count, col = [];
+  for (let i = 0; i < n; i++) { uv.setXY(i, 0.5 + uv.getX(i) * 0.5, uv.getY(i)); const y = g.attributes.position.getY(i); const t = (y + 1) / 2; col.push(0.6 + 0.42 * t, 0.6 + 0.42 * t, 0.6 + 0.42 * t); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g; }
+export function farBarkGeometry(r0, r1) { return new THREE.CylinderGeometry(r1, r0, 1, 6, 1, true); }
+
+// ---------------- flowers mixed into the grass ----------------
+// sparse wildflowers placed on the GPU exactly like the blades (same lawn mask, same wind, same fade): a curved stem,
+// two leaves, and a soft cup of rounded petals round a yellow eye. Colour comes from a small palette per flower.
+export function buildGrassFlowers(scene, hi = true) {
+  if (!W.bladeGrass) return null;
+  const SIDE = hi ? 64 : 44, R = hi ? 30 : 22, G = (2 * R) / SIDE;
+  const P = [], N = [], Cc = [], I = []; let v = 0;
+  const quad = (a, b, c, d, col, nrm) => { for (const p of [a, b, c, d]) { P.push(...p); N.push(...nrm); Cc.push(...col); } I.push(v, v + 1, v + 2, v, v + 2, v + 3); v += 4; };
+  // stem (tag colour 0 = green)
+  for (let k = 0; k < 4; k++) { const y0 = k / 4 * 0.3, y1 = (k + 1) / 4 * 0.3, b0 = 0.03 * (k / 4) ** 2, b1 = 0.03 * ((k + 1) / 4) ** 2; quad([-0.006, y0, b0], [0.006, y0, b0], [0.006, y1, b1], [-0.006, y1, b1], [0.25, 0.55, 0.18], [0, 0, 1]); }
+  for (const s of [-1, 1]) quad([0, 0.06, 0], [s * 0.05, 0.1, 0.01], [s * 0.07, 0.14, 0.02], [0, 0.1, 0.005], [0.3, 0.62, 0.2], [0, 1, 0]); // two leaves
+  // petals: 6 rounded petals as small fans (tag colour 1 = petal, tinted per flower in the shader)
+  const cy = 0.3, cz = 0.03, PET = 6;
+  for (let p = 0; p < PET; p++) { const a0 = p / PET * Math.PI * 2, a1 = a0 + Math.PI * 2 / PET * 0.8, r = 0.055, up = 0.012;
+    const A = [0, cy, cz], B = [Math.cos(a0) * r, cy + up, cz + Math.sin(a0) * r], Cq = [Math.cos((a0 + a1) / 2) * r * 1.15, cy + up * 1.6, cz + Math.sin((a0 + a1) / 2) * r * 1.15], D = [Math.cos(a1) * r, cy + up, cz + Math.sin(a1) * r];
+    quad(A, B, Cq, D, [1, 1, 1], [0, 1, 0]); }
+  quad([-0.014, cy + 0.016, cz - 0.014], [0.014, cy + 0.016, cz - 0.014], [0.014, cy + 0.016, cz + 0.014], [-0.014, cy + 0.016, cz + 0.014], [0.97, 0.78, 0.2], [0, 1, 0]); // eye (yellow, untinted)
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.setIndex(I);
+  const off = new Float32Array(SIDE * SIDE * 2); let n = 0; for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { off[n++] = (i - SIDE / 2) * G; off[n++] = (j - SIDE / 2) * G; }
+  g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 2)); g.instanceCount = SIDE * SIDE;
+  const src = W.bladeGrass.material.userData.U, mask = src.uMask.value;
+  const U = { uCam: { value: new THREE.Vector2() }, uG: { value: G }, uR: { value: R }, uMask: { value: mask }, uSize: { value: W.size }, uWind: wind };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 });
+  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+    sh.vertexShader = `uniform vec2 uCam; uniform float uG, uR, uSize, uWind; uniform sampler2D uMask; attribute vec2 aOff;
+      float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n` + sh.vertexShader
+      .replace('#include <begin_vertex>', `
+        vec2 cell = floor(uCam / uG) * uG + aOff; vec2 id = floor(cell / uG + 0.5);
+        vec2 wp = cell + (vec2(h1(id + 41.0), h1(id + 57.3)) - 0.5) * uG * 0.9;
+        float lawn = 1.0; for (int k = 0; k < 4; k++) { vec2 o = vec2(k == 0 ? 0.4 : k == 1 ? -0.4 : 0.0, k == 2 ? 0.4 : k == 3 ? -0.4 : 0.0); vec3 mc = texture2D(uMask, (wp + o + uSize * 0.5) / uSize).rgb; lawn *= step(0.09, mc.g - mc.r) * step(0.09, mc.g - mc.b); }
+        float d = length(wp - uCam), fade = 1.0 - smoothstep(uR * 0.5, uR * 0.95, d);
+        float keep = step(h1(id + 77.7), 0.55); // about half the cells carry a flower: scattered, never in rows
+        float s = (0.8 + 0.6 * h1(id + 13.1)) * lawn * fade * keep, on = step(0.02, s);
+        float a = h1(id + 9.1) * 6.2832, ca = cos(a), sa = sin(a);
+        vec3 transformed = vec3(position.x * ca - position.z * sa, position.y, position.x * sa + position.z * ca) * s;
+        float w = sin(uWind * 1.8 + wp.x * 0.33 + wp.y * 0.21) + 0.45 * sin(uWind * 3.3 + wp.x * 0.9 - wp.y * 0.6);
+        transformed.x += w * 0.05 * position.y * position.y * 8.0 * s; transformed.z += w * 0.03 * position.y * position.y * 8.0 * s;
+        transformed *= on; transformed.y -= (1.0 - on) * 5.0; transformed.xz += wp;`)
+      .replace('#include <color_vertex>', `#include <color_vertex>
+        { vec2 id2 = floor((floor(uCam / uG) * uG + aOff) / uG + 0.5); float pk = h1(id2 + 23.9);
+          vec3 pc = pk < 0.2 ? vec3(1.0, 0.95, 0.9) : pk < 0.38 ? vec3(0.98, 0.82, 0.25) : pk < 0.55 ? vec3(0.95, 0.45, 0.6) : pk < 0.7 ? vec3(0.62, 0.5, 0.95) : pk < 0.85 ? vec3(0.95, 0.4, 0.3) : vec3(0.45, 0.65, 1.0);
+          if (color.r > 0.99 && color.g > 0.99) vColor.rgb = pc; }`);
+  };
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.receiveShadow = true;
+  mesh.onBeforeRender = (r, s, cam) => { U.uCam.value.set(cam.position.x, cam.position.z); };
+  scene.add(mesh); W.grassFlowers = mesh; return mesh;
 }

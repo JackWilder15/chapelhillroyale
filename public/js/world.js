@@ -9,7 +9,7 @@ import { buildSundial } from './sundial.js';
 import { buildTennis, buildDeck } from './cobb.js';
 import { buildKenan } from './kenan.js';
 import { buildLabs } from './labs.js';
-import { barkMaterial, barkGeometry, leafClumpGeometry, leafMaterials, buildBladeGrass, buildBushes, foliageWind } from './foliage.js';
+import { barkMaterial, barkGeometry, leafClumpGeometry, leafMaterials, buildBladeGrass, buildBushes, foliageWind, tileInstances, farLeafGeometry, farBarkGeometry, buildGrassFlowers } from './foliage.js';
 import { buildRoadFurniture } from './roads.js';
 import { buildCarMeshes } from './cars.js';
 import { buildUnion, buildUnionSouth, buildPaulGreen } from './union_pg.js';
@@ -1229,6 +1229,10 @@ function buildTrees(map, scene) {
   trunk.castShadow = leaf.castShadow = pine.castShadow = limb.castShadow = true; leaf.receiveShadow = pine.receiveShadow = true; litter.receiveShadow = true; litter.renderOrder = -1;
   scene.add(limb, litter);
   scene.add(trunk, leaf, pine);
+  try { // far trees: light geometry beyond ~150 m, full detail up close
+    const T = { trunk: tileInstances(scene, trunk, farBarkGeometry(0.5, 0.3)), limb: tileInstances(scene, limb, farBarkGeometry(0.24, 0.13), { near: 110 }), leaf: tileInstances(scene, leaf, farLeafGeometry()) };
+    W.treeMeshes = { ...W.treeMeshes, ...T }; W.treeLOD = (x, z) => { T.trunk.update(x, z); T.limb.update(x, z); T.leaf.update(x, z); };
+  } catch (e) { console.warn('tree LOD', e); }
   W.treePts = ok; W.treePine = pines;
 }
 
@@ -1717,7 +1721,7 @@ export function buildWorld(map, scene, hi) {
   buildCars(map, scene);
   try { buildBladeGrass(scene, hi, map); } catch (e) { console.warn('blade grass', e); buildGrass(scene); }
   try { buildBushes(scene, map); } catch (e) { console.warn('bushes', e); }
-  try { buildFieldFlowers(scene); } catch (e) { console.warn('flowers', e); }
+  try { buildGrassFlowers(scene, hi); } catch (e) { console.warn('grass flowers', e); } // flowers live in the grass now (the old blocky flower patches are gone)
   bakeGroundAO(tex, map);
   sky(scene);
 }

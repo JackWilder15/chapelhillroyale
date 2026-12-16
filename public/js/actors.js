@@ -655,7 +655,7 @@ export function fireWeapon(a, origin, dir, muzzle) {
     const h = castShot(origin, dir, w.range + (a.bot ? 0 : 2.5), a);
     if (h.type === 'actor') { damage(h.actor, w.dmg, a, false); }
     else if (h.type === 'build') { damagePiece(h.piece, 50); a.wood = Math.min(500, a.wood + 5); }
-    else if (h.t < w.range + (a.bot ? 0 : 2.5)) { if (h.wall) damageWall(h.wall, 85); if (h.tree) damageTree(h.tree, 55); a.wood = Math.min(500, a.wood + 8); G.fx.push({ kind: 'chip', pos: h.point, t: 0 }); if (!a.bot) sfx('build', 0.3); }
+    else if (h.t < w.range + (a.bot ? 0 : 2.5)) { const breakable = (h.wall && !h.wall.dead && h.wall.hp > 0) || (h.tree && h.tree.tree && h.tree.tree.hp > 0); if (h.wall) damageWall(h.wall, 85); if (h.tree) damageTree(h.tree, 55); if (breakable) a.wood = Math.min(500, a.wood + 8); /* wood only from things that break */ G.fx.push({ kind: 'chip', pos: h.point, t: 0 }); if (!a.bot) sfx('build', 0.3); }
     return true;
   }
   if (it.mag <= 0) { startReload(a); if (!a.bot) sfx('empty', 0.4); a.fireCd = 0.25; return false; }
