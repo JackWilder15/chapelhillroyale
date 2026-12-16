@@ -65,19 +65,23 @@ export function buildOldEast(scene, b) { // also used for Old West, its twin
   }
   attachToRoof(b, g.children.slice(R0), roofObs); // the whole roof comes down when the building's roof breaks
   // ---- the north end: a blank tan face, four tall pilasters, and the recessed dark door-and-window strip ----
-  { const z = -0.22, DW = 2.1, DOOR = 3.1, top = H - 0.35;
+  { const z = -0.22, DW = 3.4, DOOR = 3.95, top = H - 0.35;
+    // centre the opening on the building's real front door, so its frame and carved name band sit fully in the gap, outside
+    let dx = 0; { let bd = 6; const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y);
+      for (const d of b._doors || b.e || []) { const wx = d[0] - best.mx, wz = d[1] - best.mz, lx = wx * c - wz * s, lz = wx * s + wz * c; if (Math.abs(lz) < 1.5 && Math.abs(lx) < bd) { bd = Math.abs(lx); dx = lx; } } }
+    dx = Math.max(-(hw - DW / 2 - 1.9), Math.min(hw - DW / 2 - 1.9, dx));
     // blank tan face (covers the generic windows on this end); open in the middle for the doorway and strip
-    for (const sd of [-1, 1]) box(hw - DW / 2, top, 0.1, sd * (DW / 2 + (hw - DW / 2) / 2), top / 2, z, TAN);
-    for (const [x, w] of [[-hw + 0.6, 1.25], [hw - 0.6, 1.25], [-(DW / 2 + 0.6), 1.2], [DW / 2 + 0.6, 1.2]]) {
+    for (const sd of [-1, 1]) { const e0 = dx + sd * DW / 2, e1 = sd * hw, wdt = Math.abs(e1 - e0); box(wdt, top, 0.1, (e0 + e1) / 2, top / 2, z, TAN); }
+    for (const [x, w] of [[-hw + 0.6, 1.25], [hw - 0.6, 1.25], [dx - (DW / 2 + 0.6), 1.2], [dx + DW / 2 + 0.6, 1.2]]) {
       box(w, top - 0.7, 0.5, x, 0.7 + (top - 0.7) / 2, z - 0.3, TAN_D); box(w + 0.2, 0.7, 0.62, x, 0.35, z - 0.3, STONE); box(w + 0.15, 0.3, 0.6, x, top - 0.15, z - 0.3, TAN_D); }
     // dark full-height strip: glazed panels above the doorway (doorway itself stays open)
     const strip = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = 64; c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#4a2b20'; x.fillRect(0, 0, 64, 512);
       for (let y = 10; y < 500; y += 34) for (let i = 0; i < 3; i++) { x.fillStyle = '#1f2a33'; x.fillRect(6 + i * 19, y, 15, 26); } return c; })());
     strip.colorSpace = THREE.SRGBColorSpace;
-    const sp = new THREE.Mesh(new THREE.PlaneGeometry(DW, top - DOOR - 0.2), new THREE.MeshBasicMaterial({ map: strip })); sp.position.set(0, DOOR + 0.2 + (top - DOOR - 0.2) / 2, z + 0.06); sp.rotation.y = Math.PI; g.add(sp);
-    box(DW + 0.1, 0.2, 0.3, 0, DOOR + 0.1, z, DARK); for (const sd of [-1, 1]) box(0.12, DOOR, 0.3, sd * (DW / 2 + 0.02), DOOR / 2, z, DARK);
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(DW, top - DOOR - 0.2), new THREE.MeshBasicMaterial({ map: strip })); sp.position.set(dx, DOOR + 0.2 + (top - DOOR - 0.2) / 2, z + 0.06); sp.rotation.y = Math.PI; g.add(sp);
+    box(DW + 0.1, 0.2, 0.3, dx, DOOR + 0.1, z, DARK); for (const sd of [-1, 1]) box(0.12, DOOR, 0.3, dx + sd * (DW / 2 + 0.02), DOOR / 2, z, DARK);
     // stoop: two stone steps and black rails
-    for (let k = 0; k < 2; k++) box(DW + 1.2, 0.16, 0.45, 0, 0.08 + (1 - k) * 0.16, z - 0.5 - k * 0.45, STONE);
-    for (const sd of [-1, 1]) { box(0.05, 0.9, 0.05, sd * (DW / 2 + 0.5), 0.75, z - 1.3, IRON); box(0.05, 0.05, 1.2, sd * (DW / 2 + 0.5), 1.2, z - 0.75, IRON); }
+    for (let k = 0; k < 2; k++) box(DW + 1.2, 0.16, 0.45, dx, 0.08 + (1 - k) * 0.16, z - 0.5 - k * 0.45, STONE);
+    for (const sd of [-1, 1]) { box(0.05, 0.9, 0.05, dx + sd * (DW / 2 + 0.5), 0.75, z - 1.3, IRON); box(0.05, 0.05, 1.2, dx + sd * (DW / 2 + 0.5), 1.2, z - 0.75, IRON); }
   }
 }

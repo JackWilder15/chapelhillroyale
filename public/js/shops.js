@@ -133,10 +133,40 @@ function chsWord(t) { return tex(768, 128, (x, w, h) => { x.fillStyle = '#f2f2f0
 function chsDiamond() { return tex(256, 192, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#c9dcef'; x.beginPath(); x.moveTo(w / 2, 4); x.lineTo(w - 10, h / 2); x.lineTo(w / 2, h - 4); x.lineTo(10, h / 2); x.fill();
   x.fillStyle = '#fff'; x.fillRect(30, 62, w - 60, 30); x.fillStyle = '#1d3360'; x.fillRect(46, 98, w - 92, 26); x.font = 'bold 22px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CHAPEL HILL', w / 2, 78); x.fillStyle = '#fff'; x.font = 'bold 16px sans-serif'; x.fillText('SPORTSWEAR', w / 2, 112); }); }
 function varsityAlley() { return tex(512, 96, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#1d1f22'; x.fillRect(0, 0, w, h); x.fillStyle = '#d9c27a'; x.font = 'bold 50px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('VARSITY ALLEY', w / 2, h / 2 + 3); }); }
-function supSign() { return tex(1024, 224, (x, w, h) => { x.fillStyle = '#d9483b'; x.fillRect(0, 0, w, h); x.font = '900 150px "Luckiest Guy", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.lineWidth = 18; x.strokeStyle = '#ffffff'; x.strokeText('SUP DOGS', w / 2, h / 2 + 10); x.fillStyle = '#2756b8'; x.fillText('SUP DOGS', w / 2, h / 2 + 10); }); }
-function supMenu() { return tex(1024, 64, (x, w, h) => { x.fillStyle = '#f6f6f4'; x.fillRect(0, 0, w, h); x.fillStyle = '#1b1b1b'; x.font = 'bold 28px "Nunito", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('HOT DOGS · HAND-SMASHED BURGERS · BEER · CHEESY TOTS · SUP CRUSHES', w / 2, h / 2 + 2); }); }
+function supSign() { return tex(1024, 260, (x, w, h) => { x.clearRect(0, 0, w, h);
+  // chunky white letters with a blue outline and a dark drop shadow, mounted straight on the wall; the O is a cartoon dog face
+  const parts = ['S', 'U', 'P', ' ', 'D', '@', 'G', 'S'], F = '200px "Luckiest Guy", sans-serif'; x.font = F; x.textBaseline = 'middle';
+  const wOf = c => c === ' ' ? 34 : c === '@' ? 150 : x.measureText(c).width + 6;
+  let tot = 0; for (const c of parts) tot += wOf(c); let cx = (w - tot) / 2; const cy = h / 2 + 18;
+  const letter = (c, px, rot) => { x.save(); x.translate(px, cy); x.rotate(rot);
+    x.font = F; x.lineJoin = 'round';
+    x.fillStyle = '#16192a'; x.fillText(c, 9, 9);                                // shadow
+    x.lineWidth = 22; x.strokeStyle = '#1d2f6e'; x.strokeText(c, 0, 0);          // dark rim
+    x.lineWidth = 12; x.strokeStyle = '#3f74d0'; x.strokeText(c, 0, 0);          // blue outline
+    const g = x.createLinearGradient(0, -80, 0, 80); g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#f2f6fb'); g.addColorStop(1, '#a9cbee'); x.fillStyle = g; x.fillText(c, 0, 0);
+    x.restore(); };
+  const dog = (px) => { const mx = px + 75, my = cy - 4; x.save(); x.lineJoin = 'round';
+    // floppy ears
+    for (const s of [-1, 1]) { x.fillStyle = '#16192a'; x.beginPath(); x.ellipse(mx + s * 56 + 6, my + 30, 24, 62, s * 0.18, 0, 7); x.fill();
+      x.fillStyle = '#3f74d0'; x.strokeStyle = '#1d2f6e'; x.lineWidth = 7; x.beginPath(); x.ellipse(mx + s * 56, my + 24, 24, 62, s * 0.18, 0, 7); x.fill(); x.stroke(); }
+    // head
+    x.fillStyle = '#16192a'; x.beginPath(); x.ellipse(mx + 8, my + 8, 54, 82, 0, 0, 7); x.fill();
+    const g = x.createLinearGradient(0, my - 80, 0, my + 80); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#bcd6f2');
+    x.fillStyle = g; x.strokeStyle = '#1d2f6e'; x.lineWidth = 8; x.beginPath(); x.ellipse(mx, my, 54, 82, 0, 0, 7); x.fill(); x.stroke();
+    // eyes
+    for (const s of [-1, 1]) { x.fillStyle = '#fff'; x.strokeStyle = '#1d2f6e'; x.lineWidth = 5; x.beginPath(); x.ellipse(mx + s * 19, my - 30, 16, 22, 0, 0, 7); x.fill(); x.stroke();
+      x.fillStyle = '#16192a'; x.beginPath(); x.arc(mx + s * 15, my - 25, 7, 0, 7); x.fill(); }
+    // muzzle and nose
+    x.fillStyle = '#3f74d0'; x.strokeStyle = '#1d2f6e'; x.lineWidth = 5; x.beginPath(); x.ellipse(mx, my + 34, 24, 20, 0, 0, 7); x.fill(); x.stroke();
+    x.fillStyle = '#16192a'; x.beginPath(); x.ellipse(mx, my + 27, 9, 6, 0, 0, 7); x.fill();
+    x.restore(); };
+  const tilt = [-0.06, 0.04, -0.03, 0, 0.05, 0, -0.04, 0.06];
+  parts.forEach((c, n) => { const cw = wOf(c); if (c === '@') dog(cx); else if (c !== ' ') letter(c, cx, tilt[n]); cx += cw; }); }); }
+function supMenu() { return tex(2048, 96, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#eef1f4'); g.addColorStop(1, '#c9ced4'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#202432'; x.font = '900 54px "Nunito", sans-serif'; x.textBaseline = 'middle';
+  const items = ['SPECIALTY HOT DOGS', 'HAND-SMASHED BURGERS', 'BEER', 'CHEESY TOTS', 'SUP CRUSHES', 'DOOK SUCKS'];
+  const ws = items.map(t => x.measureText(t).width), gap = (w - 40 - ws.reduce((a, b) => a + b, 0)) / (items.length - 1);
+  let px = 20; items.forEach((t, n) => { x.fillText(t, px, h / 2 + 3); px += ws[n] + gap; }); }); }
 function canesSign() { return tex(1024, 176, (x, w, h) => { x.fillStyle = '#151517'; x.fillRect(0, 0, w, h); x.fillStyle = '#c8202f'; x.beginPath(); x.ellipse(110, h / 2, 90, 60, 0, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = 'italic bold 44px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Cane’s', 110, h / 2 + 2);
   x.font = '900 104px "Nunito", sans-serif'; x.textAlign = 'left'; x.fillText('RAISING CANE’S', 230, h / 2 + 6); }); }
 function canesPanel() { return tex(384, 256, (x, w, h) => { x.fillStyle = '#c8202f'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = 'italic bold 96px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Cane’s', w / 2, h / 2 - 6);
@@ -144,6 +174,11 @@ function canesPanel() { return tex(384, 256, (x, w, h) => { x.fillStyle = '#c820
 function canesBlade() { return tex(128, 448, (x, w, h) => { x.fillStyle = '#c8202f'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffe680'; x.lineWidth = 8; x.strokeRect(8, 8, w - 16, h - 16); x.fillStyle = '#fff'; x.font = 'bold 60px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   'CANE’S'.split('').forEach((c, i) => x.fillText(c, w / 2, 60 + i * 66)); }); }
 function sbuxSign() { return tex(1024, 144, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.font = '900 120px "Nunito", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('STARBUCKS', w / 2, h / 2 + 6); }); }
+// plain dark-green round badge (no emblem inside, just rings)
+function sbuxDisc() { return tex(256, 256, (x, w, h) => { x.clearRect(0, 0, w, h); const c = w / 2;
+  x.fillStyle = '#0f4d32'; x.beginPath(); x.arc(c, c, 124, 0, 7); x.fill();
+  x.strokeStyle = '#ffffff'; x.lineWidth = 7; x.beginPath(); x.arc(c, c, 104, 0, 7); x.stroke();
+  x.fillStyle = '#16603f'; x.beginPath(); x.arc(c, c, 70, 0, 7); x.fill(); x.lineWidth = 5; x.beginPath(); x.arc(c, c, 70, 0, 7); x.stroke(); }); }
 function balustrade() { return tex(1024, 96, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#efe9dc'; x.fillRect(0, 0, w, 16); x.fillRect(0, h - 14, w, 14); for (let i = 8; i < w; i += 22) { x.beginPath(); x.ellipse(i + 6, h / 2, 6, 30, 0, 0, 7); x.fill(); } for (let i = 0; i < w; i += 170) x.fillRect(i, 0, 18, h); }); }
 function tothWin() { return tex(1024, 128, (x, w, h) => { x.fillStyle = '#202124'; x.fillRect(0, 0, w, h); for (let i = 10; i < w; i += 64) { x.fillStyle = '#5d6b78'; x.fillRect(i, 12, 54, h - 24); x.fillStyle = '#e9e3d0'; x.fillRect(i + 52, 8, 6, h - 16); } }); }
 function tothSign() { return tex(1024, 72, (x, w, h) => { x.fillStyle = '#202124'; x.fillRect(0, 0, w, h); x.fillStyle = '#f1ece0'; x.font = 'bold 44px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('TOP OF THE HILL', w * 0.25, h / 2 + 2); x.fillText('TOP OF THE HILL', w * 0.75, h / 2 + 2); }); }
@@ -247,6 +282,7 @@ function customFront(look, R) {
     plane(Wb - 0.6, 1.5, new THREE.MeshBasicMaterial({ color: 0xe8f0f2, transparent: true, opacity: 0.55, side: THREE.DoubleSide }), mid, -0.95, 3.13, Math.PI); { const cp = grp.children[grp.children.length - 1]; cp.rotation.order = 'YXZ'; cp.rotation.x = -Math.PI / 2; }
     for (let k = 0; k < 6; k++) { const a = a0 + 0.5 + (Wb - 1) * k / 5; box(a - 0.03, a + 0.03, -1.7, -0.17, 3.12, 3.45, '#2a2d31', false); }
     plane(Math.min(Wb - 1, 4.2), Math.min(Wb - 1, 4.2) * 0.14, new THREE.MeshBasicMaterial({ map: T('sbx', sbuxSign), transparent: true }), mid, -0.3, 3.75, Math.PI);
+    { const r = Math.min(1.5, H ? H - GROUND - 1.2 : 1.2); if (r > 0.6) plane(r, r, new THREE.MeshBasicMaterial({ map: T('sbxD', sbuxDisc), transparent: true }), mid, -0.24, GROUND + 0.35 + r / 2, Math.PI); }
     box(a0, a1, -0.5, -0.17, GROUND - 0.3, GROUND, '#ece6d8', false);
     if (H) { const rw0 = a0 - 1.6, rw1 = a1 + 1.6;
       plane(rw1 - rw0, 0.95, new THREE.MeshBasicMaterial({ map: T('bal', balustrade), transparent: true, side: THREE.DoubleSide }), (rw0 + rw1) / 2, -0.25, H + 0.48, Math.PI);
@@ -257,6 +293,12 @@ function customFront(look, R) {
       plane(rw1 - rw0 - 1.2, 0.55, new THREE.MeshBasicMaterial({ map: T('tothS', tothSign) }), (rw0 + rw1) / 2, 0.86, H + 2.3, Math.PI);
       const [fx, fz] = at((rw0 + rw1) / 2, 2.2); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 5, 8), toon(0xf1f1ee)); pole.position.set(fx, H + 2.75 + 2.5, fz); grp.add(pole);
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.8), new THREE.MeshBasicMaterial({ map: T('flag', flagTex), side: THREE.DoubleSide })); fl.position.set(fx, H + 2.75 + 4.5, fz); fl.rotation.y = ang + Math.PI / 2; fl.translateX(0.78); grp.add(fl); }
+  } else if (look === 'sbuxbay') {
+    // the Franklin St side of the same Starbucks: matching dark canopy rail, green badge and the white name
+    box(a0 + 0.3, a1 - 0.3, -1.2, -0.17, 3.0, 3.12, '#2a2d31', false);
+    for (let k = 0; k < 4; k++) { const a = a0 + 0.5 + (Wb - 1) * k / 3; box(a - 0.03, a + 0.03, -1.2, -0.17, 3.12, 3.4, '#2a2d31', false); }
+    const sw = Math.min(Wb - 2, 3.6); plane(sw, sw * 0.14, new THREE.MeshBasicMaterial({ map: T('sbx', sbuxSign), transparent: true }), mid + 0.55, -0.3, 3.75, Math.PI);
+    plane(0.95, 0.95, new THREE.MeshBasicMaterial({ map: T('sbxD', sbuxDisc), transparent: true }), mid + 0.55 - sw / 2 - 0.6, -0.3, 3.75, Math.PI);
   } else if (look === 'amber') {
     // Amber Alley, right beside Sutton's: a narrow passage under a black arched AMBER ALLEY sign; the rest is the cream two-storey front continuing from Yaya Tea, with big windows upstairs
     const x0 = 0.15, x1 = 3.1, xm = (x0 + x1) / 2;
@@ -361,12 +403,19 @@ function customFront(look, R) {
     for (let k = 0; k < 4; k++) { const a = a0 + 2.0 + (a1 - a0 - 2.4) * k / 3; box(a - 0.06, a + 0.06, -0.26, -0.17, 0, 3.0, '#1c1c1e', false); }
     plane(0.5, 1.8, new THREE.MeshBasicMaterial({ map: T('cnb', canesBlade), side: THREE.DoubleSide }), a1 - 1.2, -0.7, GROUND + 1.2, Math.PI / 2);
   } else if (look === 'supdogs') {
-    // coral-red sign band with SUP DOGS, white menu strip under it, white cornice with gooseneck lamps
-    box(a0, a1, -0.27, -0.17, 3.0, GROUND, '#d9483b', false);
-    plane(Math.min(Wb - 0.6, 4), Math.min(Wb - 0.6, 4) * 0.22, new THREE.MeshBasicMaterial({ map: T('sd', supSign) }), mid, -0.28, 3.85, Math.PI);
-    plane(Wb - 0.2, 0.3, new THREE.MeshBasicMaterial({ map: T('sdm', supMenu) }), mid, -0.29, 3.15, Math.PI);
-    box(a0, a1, -0.45, -0.17, GROUND, GROUND + 0.3, '#f4f4f2', false);
-    for (let k = 0; k < 4; k++) { const a = a0 + Wb * (0.15 + k * 0.233); box(a - 0.02, a + 0.02, -0.65, -0.28, GROUND - 0.05, GROUND - 0.01, '#f4f4f2', false); box(a - 0.09, a + 0.09, -0.72, -0.58, GROUND - 0.18, GROUND - 0.05, '#f4f4f2', false); }
+    // from the photo: terracotta wall with the SUP DOGS letters mounted on it, a flat white canopy whose silver fascia carries the menu,
+    // and white tie rods angling up from the canopy edge to the wall
+    const top = Math.max(GROUND, 4.6);
+    box(a0, a1, -0.25, -0.17, 3.0, top, '#bf5a43', false);
+    const sw = Math.min(Wb - 0.4, 4.6); plane(sw, sw * 0.254, new THREE.MeshBasicMaterial({ map: T('sd', supSign), transparent: true }), mid, -0.27, 3.35 + sw * 0.127 + 0.05, Math.PI);
+    const CD = -1.5; box(a0 - 0.05, a1 + 0.05, CD, -0.17, 2.98, 3.06, '#f1f1ef', false);
+    plane(Wb + 0.1, 0.34, new THREE.MeshBasicMaterial({ map: T('sdm', supMenu) }), mid, CD - 0.01, 3.17, Math.PI);
+    box(a0 - 0.05, a1 + 0.05, CD + 0.02, CD + 0.06, 3.0, 3.34, '#d9dde1', false);
+    const rodM = toon(0xf4f4f2);
+    for (const k of [0.07, 0.24, 0.76, 0.93]) { const a = a0 + Wb * k, [x0, z0] = at(a, CD + 0.12), [x1, z1] = at(a + (k < 0.5 ? -0.25 : 0.25), -0.2);
+      const p0 = new THREE.Vector3(x0, 3.3, z0), p1 = new THREE.Vector3(x1, Math.min(top + 0.4, 4.9), z1), dv = p1.clone().sub(p0), len = dv.length();
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, len, 6), rodM); rod.position.copy(p0).addScaledVector(dv, 0.5); rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dv.normalize()); grp.add(rod);
+      const pl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.04), rodM); pl.position.copy(p1); pl.rotation.y = ang; grp.add(pl); }
   } else if (look === 'epilogue' || look === 'prologue') {
     // cream-painted block: arched entry with a dome awning and a white column, a sign board, dome awnings over the upstairs windows
     const ep = look === 'epilogue';
@@ -672,7 +721,7 @@ export function buildShopRow(b, row, scene, bufs, wallC, roofC) {
       if (look === 'ths' && p0 < dm) { box(p0, p1, -0.04, 0.1, 0, 0.85, '#8a4c35'); plane(p1 - p0, 1.45, darkGlass, (p0 + p1) / 2, 0, 1.6, Math.PI); { const p = at(p0, 0), q = at(p1, 0); addSeg(p[0], p[1], q[0], q[1], 0, 3.05, 0.05); } continue; }
       if (look === 'grk' && p0 < dm) { box(p0, p1, -0.04, 0.1, 0, 0.75, '#8e4f36'); plane(p1 - p0, 1.75, new THREE.MeshBasicMaterial({ map: grkPosters() }), (p0 + p1) / 2, -0.02, 1.68, Math.PI); { const p = at(p0, 0), q = at(p1, 0); addSeg(p[0], p[1], q[0], q[1], 0, 3.05, 0.05); } continue; }
       if (look === 'timeout' && p0 < dm) { wall(p0, 0, p1, 0, 0, 3.05, 0.36, wallC.getStyle(), bufs.ext); continue; } // brick pier left of the door
-      plane(p1 - p0, 2.6, s.soon ? papered : look === 'vacant' ? new THREE.MeshBasicMaterial({ map: blindsTex() }) : ['bonchon', 'fourcorners', 'hibachi', 'yaya', 'moge', 'goodf', 'wheat', 'rally', 'coldstone', 'varsity', 'epilogue', 'prologue', 'cms', 'chs', 'canes', 'starbucks', 'pulp', 'kurama', 'benjerry', 'cosmic', 'n1922', 'teamstore', 'johnny', 'ccs', 'tailgate'].includes(look) ? darkGlass : look === 'sweetgreen' ? new THREE.MeshBasicMaterial({ map: sgPoster() }) : glass, (p0 + p1) / 2, 0, 1.75, Math.PI); { const p = at(p0, 0), q = at(p1, 0); addSeg(p[0], p[1], q[0], q[1], 0, 3.05, 0.05); }
+      plane(p1 - p0, 2.6, s.soon ? papered : look === 'vacant' ? new THREE.MeshBasicMaterial({ map: blindsTex() }) : ['bonchon', 'fourcorners', 'hibachi', 'yaya', 'moge', 'goodf', 'wheat', 'rally', 'coldstone', 'varsity', 'epilogue', 'prologue', 'cms', 'chs', 'canes', 'starbucks', 'sbuxbay', 'pulp', 'kurama', 'benjerry', 'cosmic', 'n1922', 'teamstore', 'johnny', 'ccs', 'tailgate'].includes(look) ? darkGlass : look === 'sweetgreen' ? new THREE.MeshBasicMaterial({ map: sgPoster() }) : glass, (p0 + p1) / 2, 0, 1.75, Math.PI); { const p = at(p0, 0), q = at(p1, 0); addSeg(p[0], p[1], q[0], q[1], 0, 3.05, 0.05); }
       box(p0, p1, -0.06, 0.1, 0, 0.45, '#8f979e', false);
     }
     for (const a of [dm - door / 2, dm + door / 2]) box(a - 0.05, a + 0.05, -0.05, 0.07, 0, 3.05, '#5f6a72', false);

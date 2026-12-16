@@ -9,9 +9,11 @@ function tex(w, h, draw) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const STONE = 0xddd5c3, STONE_DK = 0xc9c0ad;
-const inscription = () => tex(1024, 192, (x, w, h) => {
-  x.fillStyle = '#ddd5c3'; x.fillRect(0, 0, w, h); x.fillStyle = '#6b6457'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = 'bold 64px Georgia, serif'; x.fillText('UNITED  STATES  POST  OFFICE', w / 2, 62); x.font = 'bold 56px Georgia, serif'; x.fillText('COURT  BUILDING', w / 2, 140);
+const inscription = (aspect) => tex(2048, Math.round(2048 / aspect), (x, w, h) => { // sized to the frieze so the lettering always fits
+  x.fillStyle = '#ddd5c3'; x.fillRect(0, 0, w, h); x.fillStyle = '#5f594d'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.strokeStyle = '#c4bba8'; x.lineWidth = 4; x.beginPath(); x.moveTo(30, h * 0.52); x.lineTo(w - 30, h * 0.52); x.stroke();
+  x.font = `bold ${Math.round(h * 0.3)}px Georgia, serif`; x.fillText('U N I T E D   S T A T E S   P O S T   O F F I C E', w / 2, h * 0.28, w - 90);
+  x.font = `bold ${Math.round(h * 0.26)}px Georgia, serif`; x.fillText('C O U R T   B U I L D I N G', w / 2, h * 0.76, w * 0.6);
 });
 const archDoor = () => tex(256, 512, (x, w, h) => { // white panel door under an arched multi-pane fanlight, in a stone surround
   x.fillStyle = '#d3cab7'; x.fillRect(0, 0, w, h);
@@ -49,12 +51,15 @@ export function buildPostOffice(scene, b) {
   const loc = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y); const flipU = (loc.x * ux + loc.z * uz) < 0 ? -1 : 1;
   const box = (w, h, d, x, y, z, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), toon(c)); m.position.set(x * flipU, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
   const plane = (w, h, map, x, y, z, opt = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, ...opt })); m.position.set(x * flipU, y, z); g.add(m); return m; };
-  const PW = L, wing = 2.6; // portico width; wings are set back by the jog in the outline
+  const PW = L, wing = 2.5, WL = 6.95, HT = H + 3.0; // portico width; the wings either side are the same width and set back by the jog; the centre block rises above them
+  // the taller centre block behind the portico, brick with a stone coping, and the wings' flat stone coping
+  box(PW + 0.2, HT - H, 14, 0, (H + HT) / 2, -7, 0x8e4f36); box(PW + 0.5, 0.3, 14.3, 0, HT + 0.15, -7, STONE_DK);
+  for (const sd of [-1, 1]) box(WL + 0.15, 0.28, 0.5, sd * (PW / 2 + WL / 2), H + 0.14, -wing + 0.1, STONE_DK);
   // portico: stone face, four pilasters, entablature with the inscription, pediment
   box(PW + 0.6, 6.0, 0.2, 0, 3.0, 0.1, STONE_DK);
   const dT = archDoor(); for (let i = -1; i <= 1; i++) plane(PW / 3 - 0.55, 3.6, dT, i * PW / 3, 1.8, 0.22);
   for (let i = 0; i < 4; i++) box(0.5, 6.0, 0.5, -PW / 2 + i * PW / 3, 3.0, 0.42, STONE);
-  box(PW + 1.0, 1.25, 0.75, 0, 6.6, 0.35, STONE); plane(PW + 0.6, 1.05, inscription(), 0, 6.55, 0.735);
+  box(PW + 1.0, 1.25, 0.75, 0, 6.6, 0.35, STONE); plane(PW + 0.6, 1.05, inscription((PW + 0.6) / 1.05), 0, 6.55, 0.735);
   box(PW + 1.3, 0.22, 0.95, 0, 7.33, 0.35, STONE_DK);
   { const s = new THREE.Shape(); s.moveTo(-(PW + 1.3) / 2, 0); s.lineTo((PW + 1.3) / 2, 0); s.lineTo(0, 1.5); s.lineTo(-(PW + 1.3) / 2, 0);
     const pd = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: false }), toon(STONE)); pd.position.set(0, 7.44, -0.05); pd.castShadow = true; g.add(pd);
@@ -64,20 +69,21 @@ export function buildPostOffice(scene, b) {
   // wings: arched windows, stone sills; a stone cornice band along the whole front
   const wT = archWin();
   for (const sd of [-1, 1]) {
-    const wl = sd < 0 ? 5.2 : 7.4, cx = sd * (PW / 2 + wl / 2);
-    plane(1.9, 3.0, wT, cx, 2.6, -wing + 0.23);
-    box(wl + 0.2, 0.45, 0.35, cx, H - 0.6, -wing + 0.25, STONE);
-    box(wl + 0.2, 0.3, 0.3, cx, 0.15, -wing + 0.2, STONE_DK);
+    const cx = sd * (PW / 2 + WL / 2);
+    plane(2.1, 3.3, wT, cx, 2.7, -wing + 0.23);           // one tall arched window centred in each wing, mirrored
+    box(WL + 0.2, 0.45, 0.35, cx, H - 0.6, -wing + 0.25, STONE);
+    box(WL + 0.2, 0.3, 0.3, cx, 0.15, -wing + 0.2, STONE_DK);
+    box(0.35, H - 0.9, 0.3, sd * (PW / 2 + WL - 0.1), (H - 0.9) / 2 + 0.3, -wing + 0.2, 0x8a4a33); // brick corner piers
   }
   // cupola on the roof behind the portico: square base, lantern with windows and a railing, cap and finial
   const cz = -6.5;
-  box(3.4, 1.3, 3.4, 0, H + 0.65, cz, 0xf4f3ef); box(3.7, 0.18, 3.7, 0, H + 1.38, cz, 0xe8e6e0);
-  box(2.3, 2.4, 2.3, 0, H + 2.67, cz, 0xf6f6f3); const lw = lanternWin();
+  box(3.4, 1.3, 3.4, 0, HT + 0.65, cz, 0xf4f3ef); box(3.7, 0.18, 3.7, 0, HT + 1.38, cz, 0xe8e6e0);
+  box(2.3, 2.4, 2.3, 0, HT + 2.67, cz, 0xf6f6f3); const lw = lanternWin();
   for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.9), new THREE.MeshBasicMaterial({ map: lw })); const a = k * Math.PI / 2;
-    m.position.set(Math.sin(a) * 1.16, H + 2.7, cz + Math.cos(a) * 1.16); m.rotation.y = a; g.add(m); }
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, r = box(3.2, 0.06, 0.06, Math.sin(a) * 1.6 * flipU, H + 2.1, cz + Math.cos(a) * 1.6, 0x2b2f34); r.position.x = Math.sin(a) * 1.6; r.rotation.y = a; }
-  box(2.8, 0.25, 2.8, 0, H + 4.0, cz, 0xe8e6e0); box(2.2, 0.7, 2.2, 0, H + 4.45, cz, 0xf4f3ef);
-  { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 1.4, 8), toon(0x9a9a9a)); f.position.set(0, H + 5.5, cz); g.add(f); }
+    m.position.set(Math.sin(a) * 1.16, HT + 2.7, cz + Math.cos(a) * 1.16); m.rotation.y = a; g.add(m); }
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, r = box(3.2, 0.06, 0.06, Math.sin(a) * 1.6 * flipU, HT + 2.1, cz + Math.cos(a) * 1.6, 0x2b2f34); r.position.x = Math.sin(a) * 1.6; r.rotation.y = a; }
+  box(2.8, 0.25, 2.8, 0, HT + 4.0, cz, 0xe8e6e0); box(2.2, 0.7, 2.2, 0, HT + 4.45, cz, 0xf4f3ef);
+  { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 1.4, 8), toon(0x9a9a9a)); f.position.set(0, HT + 5.5, cz); g.add(f); }
   // flagpole and flag on the plaza
   const fx = -0.8 * flipU, fz = 8.5;
   { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.12, 14, 10), toon(0xf1f1ee)); p.position.set(fx, 7, fz); p.castShadow = true; g.add(p);

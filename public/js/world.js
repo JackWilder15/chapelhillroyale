@@ -1423,10 +1423,12 @@ export function buildNewsBoxes(scene, list) {
 export function cornerSignals(scene, map, b, i) {
   const A = b.p[i], B = b.p[(i + 1) % b.p.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]); let nx = (B[1] - A[1]) / L, nz = -(B[0] - A[0]) / L;
   const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2; if (pointInPoly(mx + nx * 0.5, mz + nz * 0.5, b.p)) { nx = -nx; nz = -nz; }
-  const px = mx + nx * 4.2 - (B[0] - A[0]) / L * 2.2, pz = mz + nz * 4.2 - (B[1] - A[1]) / L * 2.2, g = new THREE.Group();
+  let px = mx + nx * 4.2 - (B[0] - A[0]) / L * 2.2, pz = mz + nz * 4.2 - (B[1] - A[1]) / L * 2.2; const g = new THREE.Group();
   const near = name => { let best = null, bd = 1e9; for (const r of map.roads) if ((r.n || '').includes(name)) for (const q of r.p) { const d = Math.hypot(q[0] - px, q[1] - pz); if (d < bd) { bd = d; best = q; } } return best && { x: best[0], z: best[1], d: bd }; };
   const cyl = (r0, r1, h, col, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 10), toon(col)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  cyl(0.13, 0.16, 6.6, 0x6c7176, px, 3.3, pz); addCircle(px, pz, 0.2, 6.6);
+  // the traffic signals here are the road furniture's full-width mast arms; this corner just adds the street-name blades to the nearest of their poles
+  { let best = null, bd = 14; for (const q of W.sigPolePos || []) { const d = Math.hypot(q[0] - px, q[1] - pz); if (d < bd) { bd = d; best = q; } } if (best) { px = best[0]; pz = best[1]; } }
+
   const lamp = c => new THREE.MeshBasicMaterial({ color: c });
   const head = (x, y, z, yaw, lit) => { const h = new THREE.Group(); const bx = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.0, 0.26), toon(0xf2c230)); h.add(bx);
     ['#c62828', '#f9a825', '#2e7d32'].forEach((c, k) => { const l = new THREE.Mesh(new THREE.CircleGeometry(0.1, 12), k === lit ? lamp(['#ff5252', '#ffd740', '#69f0ae'][k]) : toon(new THREE.Color(c).multiplyScalar(0.45).getHex())); l.position.set(0, 0.3 - k * 0.3, 0.135); h.add(l);
@@ -1441,10 +1443,7 @@ export function cornerSignals(scene, map, b, i) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.26), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); m.position.set(px + Math.cos(yaw) * 0.75, y, pz - Math.sin(yaw) * 0.75); m.rotation.y = yaw; g.add(m); };
   for (const [name, label, by] of [['Franklin', 'E Franklin St', 4.6], ['Columbia', 'N Columbia St', 4.95]]) {
     const q = near(name); if (!q) continue; const dx = q.x - px, dz = q.z - pz, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, len = Math.min(9, d + 3), yaw = Math.atan2(ux, uz);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, len, 8), toon(0x6c7176)); arm.position.set(px + ux * len / 2, 6.1, pz + uz * len / 2); arm.rotation.order = 'YXZ'; arm.rotation.y = yaw; arm.rotation.x = Math.PI / 2; g.add(arm);
-    // heads face traffic coming along the street the arm crosses
-    for (const t of [0.55, 0.95]) head(px + ux * len * t, 5.45, pz + uz * len * t, yaw + Math.PI / 2, name === 'Franklin' ? 2 : 0), head(px + ux * len * t, 5.45, pz + uz * len * t, yaw - Math.PI / 2, name === 'Franklin' ? 2 : 0);
-    walk(yaw); blade(label, yaw + Math.PI / 2, by);
+    blade(label, yaw + Math.PI / 2, by + 0.9);
   }
   // wooden utility pole a few metres along, with a crossarm and wires sagging across Franklin
   const ex = (B[0] - A[0]) / L, ez = (B[1] - A[1]) / L, ux2 = px + ex * 4.5, uz2 = pz + ez * 4.5;

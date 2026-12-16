@@ -267,6 +267,9 @@ addEventListener('mousemove', e => {
   G.player.yaw -= e.movementX * s; G.player.pitch = clamp(G.player.pitch - e.movementY * s, -1.35, 1.2);
 });
 let everLocked = false; // once the mouse has locked, a refusal is only the browser's short cool-down after Esc, never "unavailable"
+let relockPending = false; // after the inventory closes: take the mouse back at once, or on the very next key/click if the browser said "not yet"
+for (const ev of ['keydown', 'mousedown']) addEventListener(ev, () => { if (relockPending && !locked && !invOpen() && (G.phase === 'play' || G.phase === 'bus')) { try { canvas.requestPointerLock(); } catch (e) { /* tried */ } } }, true);
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas) relockPending = false; });
 let quietLockUntil = 0; // just after the inventory: a refused re-lock is not a pause (a click on the game takes the mouse again)
 function lockFallback() {
   if (invOpen() || performance.now() < quietLockUntil) { G.paused = false; $('pause').classList.add('hidden'); return; }
@@ -294,7 +297,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 $('resumeBtn').onclick = () => requestLock();
 setTimeout(() => { for (const it of [{ id: 'pickaxe', r: 0 }, ...['smg', 'ar', 'shotgun', 'sniper'].flatMap(id => [0, 1, 2].map(r => ({ id, r }))), { id: 'dukear', r: 3 }, ...['bandage', 'bowl', 'tea', 'bigtea', 'grenade'].map(id => ({ id })), { id: 'scooter', r: 3 }, { id: 'jordans', r: 2 }]) itemPic(it); }, 800); // render the item pictures in the background
-initInventory({ G, dropItem, requestLock: () => { quietLockUntil = performance.now() + 2000; requestLock(); }, hidePause: () => { G.paused = false; $('pause').classList.add('hidden'); }, sfx: (n, v) => { try { sfx(n, v); } catch (e) { /* no such sound */ } } });
+initInventory({ G, dropItem, requestLock: () => { quietLockUntil = performance.now() + 2000; relockPending = true; requestLock(); }, hidePause: () => { G.paused = false; $('pause').classList.add('hidden'); }, sfx: (n, v) => { try { sfx(n, v); } catch (e) { /* no such sound */ } } });
 $('quitBtn').onclick = () => { G.paused = false; $('pause').classList.add('hidden'); toMenu(); };
 
 let buildMode = null;
@@ -466,17 +469,31 @@ function updateFx(dt) {
           m.position.copy(f.pos).add(new THREE.Vector3(rand(-.5, .5), rand(0.5, 2), rand(-.5, .5)));
           f.parts.push({ m, v: new THREE.Vector3(rand(-4, 4), rand(2, 7), rand(-4, 4)) }); f.obj.add(m);
         }
-      } else if (f.kind === 'boom') {
-        f.obj = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.85, depthWrite: false }));
-        f.obj.position.copy(f.pos);
+      } else if (f.kind === 'boom') { // cartoon explosion: a spiky comic burst, a flash, puffy fireballs that pop out and turn to smoke, a ground ring, sparks
+        f.obj = new THREE.Group(); f.obj.position.copy(f.pos); f.mats = []; const M = (c, o = 1) => { const mt = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide }); f.mats.push(mt); return mt; };
+        const star = (r0, r1, n) => { const s = new THREE.Shape(); for (let k = 0; k <= n * 2; k++) { const a = k / (n * 2) * Math.PI * 2, r = (k % 2 ? r0 : r1) * (0.85 + 0.3 * Math.random()); k ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ShapeGeometry(s); };
+        f.burst = new THREE.Group(); f.burst.add(new THREE.Mesh(star(0.55, 1.15, 11), M(0xff5a1a))); { const inner = new THREE.Mesh(star(0.35, 0.8, 9), M(0xffe14d)); inner.position.z = 0.02; f.burst.add(inner); } f.obj.add(f.burst);
+        f.flash = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M(0xfffbe0, 0.95)); f.obj.add(f.flash);
+        f.balls = []; for (let k = 0; k < 9; k++) { const d = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8 + 0.1, Math.random() - 0.5).normalize(), b = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), M(0xffa01f)); b.userData = { d, s: 0.45 + Math.random() * 0.4, sp: 0.5 + Math.random() * 0.5 }; f.obj.add(b); f.balls.push(b); }
+        f.ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40), M(0xfff1c2, 0.8)); f.ring.rotation.x = -Math.PI / 2; f.ring.position.y = -0.06; f.obj.add(f.ring);
+        f.sparks = []; for (let k = 0; k < 12; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.5), M(0xffe14d)); s.userData.v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 + 0.2, Math.random() - 0.5).normalize().multiplyScalar(9 + Math.random() * 6); f.obj.add(s); f.sparks.push(s); }
       } else { f.obj = new THREE.Mesh(puffGeo, puffMat); f.obj.position.copy(f.pos); }
       fxGroup.add(f.obj);
     }
-    const life = { tracer: 0.07, puff: 0.3, chip: 0.25, poof: 0.9, debris: 0.7, boom: 0.45, shards: 0.8 }[f.kind];
-    if (f.kind === 'boom') { const k = f.t / 0.45; f.obj.scale.setScalar(0.5 + k * f.r); f.obj.material.opacity = 0.85 * (1 - k); f.obj.material.color.setHSL(0.08 - k * 0.06, 1, 0.6 - k * 0.3); }
+    const life = { tracer: 0.07, puff: 0.3, chip: 0.25, poof: 0.9, debris: 0.7, boom: 1.1, shards: 0.8 }[f.kind];
+    if (f.kind === 'boom') { const t = f.t, R = f.r, pop = x => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2); // ease-out with a springy overshoot
+      // comic burst: snaps open, wobbles, faces the camera, then shrinks away
+      const bk = Math.min(1, t / 0.12), bs = t < 0.12 ? pop(bk) : Math.max(0, 1 - (t - 0.3) / 0.25); f.burst.scale.setScalar(R * 0.55 * Math.max(0, bs) * (1 + 0.06 * Math.sin(t * 60)));
+      f.burst.quaternion.copy(camera.quaternion); f.burst.rotateZ(t * 1.5); f.burst.visible = bs > 0.01;
+      f.flash.scale.setScalar(R * 0.35 * Math.min(1, t / 0.05) * Math.max(0, 1 - t / 0.18)); f.flash.visible = t < 0.18;
+      for (const b of f.balls) { const u = b.userData, k = Math.min(1, t / (0.22 * u.sp + 0.08)), grow = pop(k), fade = Math.max(0, 1 - Math.max(0, t - 0.35) / 0.7);
+        b.position.copy(u.d).multiplyScalar(R * 0.42 * grow); b.position.y += t * t * 1.5; b.scale.setScalar(R * 0.2 * u.s * (0.4 + 0.6 * grow) * (0.55 + 0.45 * fade) * (t > 0.35 ? 1 + (t - 0.35) * 0.6 : 1));
+        const c = Math.min(1, t / 0.45); b.material.color.setRGB(1 - c * 0.62, 0.63 - c * 0.28 + (t < 0.1 ? 0.3 : 0), 0.12 + c * 0.2); b.material.opacity = fade; } // yellow-orange fire, cooling to grey smoke
+      { const k = Math.min(1, t / 0.45); f.ring.scale.setScalar(0.3 + R * 1.1 * (1 - Math.pow(1 - k, 3))); f.ring.material.opacity = 0.8 * (1 - k); }
+      for (const s of f.sparks) { const v = s.userData.v; v.y -= 20 * dt; s.position.addScaledVector(v, dt); s.lookAt(s.position.clone().add(v).add(f.obj.position)); s.visible = t < 0.6; } }
     if (f.kind === 'puff' || f.kind === 'chip') f.obj.scale.setScalar(1 + f.t * 6);
     if (f.parts) for (const q of f.parts) { q.v.y -= 18 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.x += dt * 5; }
-    if (f.t > life) { fxGroup.remove(f.obj); if (f.kind === 'tracer' || f.kind === 'boom') { f.obj.geometry.dispose(); f.obj.material.dispose(); } G.fx.splice(i, 1); }
+    if (f.t > life) { fxGroup.remove(f.obj); if (f.kind === 'tracer') { f.obj.geometry.dispose(); f.obj.material.dispose(); } if (f.kind === 'boom') { f.obj.traverse(o => o.geometry?.dispose()); f.mats.forEach(mt => mt.dispose()); } G.fx.splice(i, 1); }
   }
 }
 // damage numbers

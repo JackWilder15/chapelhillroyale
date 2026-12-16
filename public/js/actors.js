@@ -62,7 +62,7 @@ export function makeCharacter(shirt, pants = 0x2f3b52, opt = {}) {
   const casual = !of && !suit && !devil && !vest && (opt.noCap || opt.bald || opt.longHair);
   const grad = !devil && !suit && !vest && !hoop && !frat && !coach && !soro && !casual; // bots and the Graduate: cap and gown
   const skin = opt.skin ?? pick(SKIN), skinM = TM(skin), skinDk = TM(new THREE.Color(skin).multiplyScalar(0.82).getHex());
-  const hairC = frat ? 0x9a6a3a : coach ? 0x9c9c9a : soro ? 0xe8c977 : opt.hair ?? pick(HAIR), hairM = TM(hairC);
+  const hairC = frat ? 0x9a6a3a : coach ? 0x9c9c9a : soro ? (skin === SKIN_TONES.medium || skin === SKIN_TONES.dark ? 0x17130f : 0xe8c977) /* blonde on the light tone, black on the two darker ones */ : opt.hair ?? pick(HAIR), hairM = TM(hairC);
   if (hoop) { shirt = CAROLINA; pants = CAROLINA; }
   if (frat) pants = 0xc9b48a;
   if (coach) { shirt = 0xf4f4f2; pants = 0x8ccbf0; } // white cut-sleeve hoodie, light-blue gym shorts
@@ -178,7 +178,7 @@ export function makeCharacter(shirt, pants = 0x2f3b52, opt = {}) {
   const fem = (!!opt.female || soro) && !frat && !coach && !devil;
   const style = fem ? (opt.femHair || (hoop || soro ? 'pony' : 'flow')) /* female hair is set by outfit: Hooper ponytail, everyone else long */ : opt.bald ? 'none' : opt.longHair ? 'long' : opt.locs ? 'locs' : frat ? 'fluff' : coach ? 'part' : (opt.beanie || grad) ? 'short' : opt.hairStyle || HAIR_STYLES[Math.floor(Math.random() * HAIR_STYLES.length)];
   const hairCap = (ry = 0.24, y = 0.22) => blob(0.475, ry, 0.41, 0.62, hairM, 0, y, 0.07, head);
-  if (style === 'bowl') { hairCap(0.3, 0.2); for (let k = 0; k < 5; k++) blob(0.07, 0.045, 0.04, 0.7, hairM, -0.28 + k * 0.14, 0.26, -0.37, head, false); }
+  if (style === 'bowl') { hairCap(0.3, 0.2); } // smooth bowl cut: no row of little balls along the fringe
   else if (style === 'buzz') blob(0.47, 0.2, 0.41, 0.62, hairM, 0, 0.24, 0.05, head);
   else if (style === 'part') { hairCap(0.26, 0.21); const sw = blob(0.3, 0.09, 0.2, 0.7, hairM, 0.1, 0.36, -0.22, head); sw.rotation.z = -0.25; } // side part with a soft sweep
   else if (style === 'curls') { hairCap(0.27, 0.25); } // a full, rounded crop (no row of curl balls across the front)
@@ -606,15 +606,16 @@ export function animate(a, dt) {
     if (kL) { const kb = (0.55 + run * 0.65) * gt; // the knee folds while that leg swings through, and stays soft on landing
       kL.rotation.x = -(kb * Math.max(0, c1) + 0.12 * gt); kR.rotation.x = -(kb * Math.max(0, -c1) + 0.12 * gt); }
     m.position.y += (Math.cos(2 * ph) * (0.035 + run * 0.035) - 0.03 - run * 0.03) * gt + (1 - gt) * Math.sin(G.time * 2.2) * 0.008; // bounce (idle: breathing)
-    m.rotation.x = -(0.06 + run * 0.14) * gt; m.rotation.z = s1 * 0.04 * gt; // lean into the stride, sway over the planted foot
-    ud.head.rotation.z = -s1 * 0.035 * gt; }
+    m.rotation.x = -(0.06 + run * 0.14) * gt; m.rotation.z = s1 * (0.1 - run * 0.03) * gt; // lean into the stride, a waddle side to side over the planted foot
+    ud.head.rotation.z = -s1 * 0.07 * gt; }
   if (a.state === 'glide') return;
   const holding = a.item && a.item.id !== 'pickaxe' && WEAPONS[a.item.id];
   a.swing = Math.max(0, a.swing - dt * 4);
   const aw = sw * (0.85 + run * 0.35); // arms swing opposite their legs
   ud.armR.rotation.x = holding ? 1.45 + a.pitch * 0.8 + Math.cos(2 * ph) * 0.03 * gt : a.item?.id === 'pickaxe' ? Math.max(0.4, 0.6 + aw * 0.3) + Math.sin(a.swing * Math.PI) * 1.6 : aw; /* the pickaxe arm barely swings, and never back far enough to put the head through your own */
   ud.armL.rotation.x = riding ? 1.1 : holding ? 1.3 + a.pitch * 0.8 + Math.cos(2 * ph) * 0.03 * gt : -aw;
-  if (!holding && !riding) { ud.armL.rotation.z = -0.07 - 0.08 * gt - 0.03 * Math.sin(G.time * 2.2) * (1 - gt); ud.armR.rotation.z = 0.07 + 0.08 * gt + 0.03 * Math.sin(G.time * 2.2) * (1 - gt); } // relaxed, a little out from the body
+  if (!holding && !riding) { ud.armL.rotation.z = -0.07 - 0.08 * gt - 0.03 * Math.sin(G.time * 2.2) * (1 - gt); ud.armR.rotation.z = 0.07 + 0.08 * gt + 0.03 * Math.sin(G.time * 2.2) * (1 - gt);
+    ud.armR.rotation.z -= Math.max(0, aw) * 0.42; ud.armL.rotation.z += Math.max(0, -aw) * 0.42; } // each hand crosses in toward the belly as it swings forward // relaxed, a little out from the body
   if (riding) ud.armR.rotation.x = 1.1; // both hands on the handlebar
   if (a.shakeT > 0) { a.shakeT -= dt; ud.armR.rotation.x = 1.25 + Math.sin(G.time * 18) * 0.12; } // handshake
   ud.armL.rotation.y = holding ? 0.5 : 0;
@@ -1047,13 +1048,16 @@ export function updateLoot(dt) {
 // ---------------- grenades ----------------
 const nades = [];
 const nadeGeo = new THREE.SphereGeometry(0.13, 10, 8), nadeMat = toon(0x4f6b3a);
+// glowing orange trail left behind a thrown grenade: a ring of little puffs that shrink away
+const trailGeo = new THREE.SphereGeometry(1, 8, 6), trailMat = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85, depthWrite: false }), trailCore = new THREE.MeshBasicMaterial({ color: 0xffc04a, transparent: true, opacity: 0.9, depthWrite: false });
 export function throwGrenade(a, dir, power = 1) {
   const it = a.item, T = it && THROWS[it.id]; if (!T || a.fireCd > 0) return false;
   a.fireCd = 1 / T.rate; a.swing = 1;
   const m = new THREE.Mesh(nadeGeo, nadeMat); m.castShadow = true; G.scene.add(m);
   const pos = a.pos.clone().add(new THREE.Vector3(0, 1.6, 0)).addScaledVector(dir, 0.6);
   const vel = dir.clone().multiplyScalar(33 * power); vel.y += 8.5 * power; // ~3x the old throw distance
-  nades.push({ m, pos, vel, t: 0, fuse: T.fuse, by: a, T });
+  const trail = []; for (let q = 0; q < 22; q++) { const s = new THREE.Mesh(trailGeo, q % 3 ? trailMat : trailCore); s.visible = false; s.userData.age = 9; G.scene.add(s); trail.push(s); }
+  nades.push({ m, pos, vel, t: 0, fuse: T.fuse, by: a, T, trail, ti: 0, tAcc: 0 });
   it.n--; if (it.n <= 0) a.slots[a.sel] = null;
   sfx('swing', 0.4, a.bot ? a.pos : null);
   return true;
@@ -1076,7 +1080,11 @@ export function updateGrenades(dt) {
       if (n.pos.y < fl + 0.13) { n.pos.y = fl + 0.13; if (n.vel.y < 0) n.vel.y *= -0.4; n.vel.x *= 0.92; n.vel.z *= 0.92; }
     }
     n.m.position.copy(n.pos); n.m.rotation.x += dt * 8;
-    if (n.t >= n.fuse) { explode(n); G.scene.remove(n.m); nades.splice(i, 1); }
+    // trail: drop a puff every ~25 ms while it's moving, age the rest
+    n.tAcc += dt; const moving = n.vel.lengthSq() > 4;
+    while (n.tAcc > 0.025) { n.tAcc -= 0.025; if (!moving) continue; const s = n.trail[n.ti++ % n.trail.length]; s.position.copy(n.pos); s.userData.age = 0; s.visible = true; }
+    for (const s of n.trail) { if (!s.visible) continue; s.userData.age += dt; const k = 1 - s.userData.age / 0.5; if (k <= 0) { s.visible = false; continue; } s.scale.setScalar(0.03 + 0.12 * k); }
+    if (n.t >= n.fuse) { explode(n); G.scene.remove(n.m); for (const s of n.trail) G.scene.remove(s); nades.splice(i, 1); }
   }
 }
 function explode(n) {
@@ -1093,4 +1101,4 @@ function explode(n) {
     const bh = rayBuilds(pos, d, T.radius * 0.6); if (bh) damagePiece(bh.piece, 120);
   }
 }
-export function clearGrenades() { for (const n of nades) G.scene.remove(n.m); nades.length = 0; }
+export function clearGrenades() { for (const n of nades) { G.scene.remove(n.m); for (const s of n.trail || []) G.scene.remove(s); } nades.length = 0; }

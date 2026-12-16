@@ -82,20 +82,26 @@ export function buildRoadFurniture(map, scene) {
     g.add(new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.25, 0.35), headM)); const back = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.45, 0.05), blackM); back.position.z = -0.2; g.add(back);
     [[0.38, go ? amber : red], [0, amber], [-0.38, go ? green : amber]].forEach(([dy, m]) => { const l = new THREE.Mesh(new THREE.CircleGeometry(0.13, 14), m); l.position.set(0, dy, 0.18); g.add(l); const v = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.2), blackM); v.position.set(0, dy + 0.16, 0.26); g.add(v); }); };
   const sideOK = (x, z) => !insideBuilding(x, z);
-  // pedestrian signals at both ends of every crosswalk on a main road or at a signalled junction
-  for (const c of cross) { if (!c.main) continue; const nx = -c.dz, nz = c.dx;
-    for (const s of [-1, 1]) { const x = c.x + nx * s * (c.w / 2 + 1.3) + c.dx * 1.9, z = c.z + nz * s * (c.w / 2 + 1.3) + c.dz * 1.9; if (!sideOK(x, z)) continue;
-      if (pole(x, z, 3.1, 3)) pedHead(x, z, 2.6, -nx * s, -nz * s, (Math.round(c.x) & 1) === 0); } }
+  // (no free-standing pedestrian posts: the walk signals ride on the signal poles below)
   // traffic signals on the main-road junctions: a pole on the near-right corner of each arm with a mast arm over its lanes
+  // traffic signals on the main-road junctions: a pole on the near-right corner of each arm with a mast arm reaching right across
+  // the street, a signal head over every lane, and the walk signals for both crosswalks at that corner fixed to the same pole
+  W.sigPolePos = [];
   for (const j of J) { if (!j.main) continue;
-    for (const a of j.arms) { const nx = -a.dz, nz = a.dx, d = j.r + 3.4, off = a.r.w / 2 + 1.6;
+    for (const a of j.arms) { const nx = -a.dz, nz = a.dx, d = j.r + 3.4, w = a.r.w || 7, off = w / 2 + 1.6;
       // traffic on this arm approaches the junction travelling -a; drivers keep right, so their right-hand kerb is at -n
       const x = j.x + a.dx * d - nx * off, z = j.z + a.dz * d - nz * off; if (!sideOK(x, z)) continue;
-      if (!pole(x, z, 6.2, 9)) continue; const armL = Math.min(a.r.w * 0.75, 8), arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, armL, 8), poleM);
-      arm.rotation.z = Math.PI / 2; arm.rotation.y = -Math.atan2(nz, nx); arm.position.set(x + nx * armL / 2, 6.0, z + nz * armL / 2); G.add(arm);
-      const go = Math.abs(a.dx) > Math.abs(a.dz);
-      for (const t of [0.45, 0.9]) sigHead(x + nx * armL * t, 5.2, z + nz * armL * t, a.dx, a.dz, go); // faces the oncoming drivers
-      sigHead(x, 3.6, z, a.dx, a.dz, go); } }
+      if (!pole(x, z, 6.4, 5)) continue; W.sigPolePos.push([x, z]);
+      const armL = off + w / 2 - 0.5, arm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, armL, 8), poleM);
+      arm.rotation.z = Math.PI / 2; arm.rotation.y = -Math.atan2(nz, nx); arm.position.set(x + nx * armL / 2, 6.1, z + nz * armL / 2); G.add(arm);
+      const go = Math.abs(a.dx) > Math.abs(a.dz), nH = Math.max(2, Math.min(4, Math.round(w / 3.4)));
+      for (let k = 0; k < nH; k++) { const t = (off - 0.2 + (w - 1.2) * (k + 0.5) / nH - w / 2 + 0.2) / armL; sigHead(x + nx * armL * t, 5.3, z + nz * armL * t, a.dx, a.dz, go); } // faces the oncoming drivers
+      // walk signals: one aimed across this arm, one across the neighbouring street the corner also faces
+      pedHead(x + nx * 0.3, z + nz * 0.3, 2.75, nx, nz, !go); pedHead(x - a.dx * 0.3, z - a.dz * 0.3, 2.75, -a.dx, -a.dz, go); } }
+  // a few free-standing walk posts only where a main-road crosswalk is well away from any signal pole (mid-block crossings)
+  for (const c of cross) { if (!c.main || W.sigPolePos.some(q => Math.hypot(q[0] - c.x, q[1] - c.z) < 30)) continue; const nx = -c.dz, nz = c.dx;
+    for (const s of [-1, 1]) { const x = c.x + nx * s * (c.w / 2 + 1.3) + c.dx * 1.9, z = c.z + nz * s * (c.w / 2 + 1.3) + c.dz * 1.9; if (!sideOK(x, z)) continue;
+      if (pole(x, z, 3.1, 3)) pedHead(x, z, 2.6, -nx * s, -nz * s, (Math.round(c.x) & 1) === 0); } }
   W.signalPoles = poles;
   try { mergeStatic(scene, [G]); } catch (e) { /* stays unmerged */ }
   return cross.length;
