@@ -25,7 +25,8 @@ export const USES = {
 };
 export const THROWS = { grenade: { name: 'Grenade', dmg: 70, radius: 6, fuse: 3.2, stack: 4, pick: 3, rate: 1.1 } };
 export const SPECIALS = { scooter: { name: 'Athlete Scooter of Death', speed: 23.4 }, jordans: { name: 'Air Jordans', jump: 2 } };
-export const itemName = it => WEAPONS[it.id]?.name || USES[it.id]?.name || THROWS[it.id]?.name || SPECIALS[it.id]?.name || it.id;
+export const AMMO_KIND = { smg: ['Light Ammo', 0xf2d06b, 3, 36], ar: ['Medium Ammo', 0xe8b640, 2, 30], shotgun: ['Shells', 0xd6433a, 2, 10], sniper: ['Heavy Ammo', 0xcfa13a, 1, 6], dukear: ['Duke AR Ammo', 0x7fa8e8, 2, 30] }; // name, colour, bullets drawn, amount a chest gives
+export const itemName = it => it.kind === 'ammo' ? `${AMMO_KIND[it.id]?.[0] || 'Ammo'} ×${it.n}` : it.kind === 'wood' ? `Wood ×${it.n}` : WEAPONS[it.id]?.name || USES[it.id]?.name || THROWS[it.id]?.name || SPECIALS[it.id]?.name || it.id;
 const dmgOf = (w, r) => Array.isArray(w.dmg) ? w.dmg[Math.min(r ?? 0, w.dmg.length - 1)] : w.dmg;
 
 // ---------------- character model ----------------
@@ -677,6 +678,7 @@ export function fireWeapon(a, origin, dir, muzzle) {
     else if (h.wall) damageWall(h.wall, base * falloff * 0.25); // bullets chip building walls slowly — the pickaxe is the real wall-breaker
     if (i < 3 && h.t < w.range) G.fx.push({ kind: 'tracer', a: muzzle.clone(), b: h.point, t: 0, mine: !a.bot });
     if (h.type !== 'actor' && h.t < w.range && i < 4) G.fx.push({ kind: 'puff', pos: h.point, t: 0 });
+    if (h.type !== 'actor' && h.t < w.range) bulletHole(h.point, d, h.normal);
   }
   if (it.mag <= 0 && (a.ammo[it.id] || 0) > 0) startReload(a);
   return true;
@@ -824,7 +826,14 @@ function blueCup(s = 1) {
 // just the item's own model (no ground ring or light beam): used for drops and for the pictures on the Items page
 export function itemModel(it) {
   let m;
-  if (it.kind === 'ammo') m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.35), toon(0x5d7a3a));
+  if (it.kind === 'ammo') { // the inventory's ammo picture made solid: upright cartridges in the ammo type's colour with copper tips, on a little dark tray
+    m = new THREE.Group(); const [, col, nb] = AMMO_KIND[it.id] || ['', 0xe8b640, 2], shell = it.id === 'shotgun', caseM = toon(col), tipM = toon(0xc9893a), rimM = toon(0x8a6a2a);
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.2 + nb * 0.16, 0.06, 0.24), toon(0x2b2e33)); tray.position.y = -0.2; m.add(tray);
+    for (let i = 0; i < nb; i++) { const x = (i - (nb - 1) / 2) * 0.16;
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.3, 14), caseM); c.position.set(x, -0.02, 0); m.add(c);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 14), rimM); rim.position.set(x, -0.16, 0); m.add(rim);
+      const tip = shell ? new THREE.Mesh(new THREE.CylinderGeometry(0.057, 0.057, 0.08, 14), rimM) : new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 14), tipM); tip.position.set(x, shell ? 0.17 : 0.21, 0); m.add(tip); }
+    m.position.y = 0.05; }
   else if (it.kind === 'wood') m = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.15, 0.35), toon(0xc8955b));
   else if (THROWS[it.id]) { // a proper frag grenade: ribbed olive body, steel fuse cap, spoon lever and pull ring
     m = new THREE.Group(); const ol = toon(0x55703a), st = new THREE.MeshStandardMaterial({ color: 0xb8bec4, metalness: 0.6, roughness: 0.35 });
@@ -845,7 +854,7 @@ export function itemModel(it) {
 }
 function itemMesh(it) {
   const g = new THREE.Group(), m = itemModel(it);
-  m.position.y = 0.5; if (!it.kind) { m.scale.multiplyScalar(1.45); m.position.y = 0.62; } g.add(m); // the same model as the item pictures, shown bigger so it reads like its icon
+  m.position.y = 0.5; if (!it.kind) { const gun = !!WEAPONS[it.id]; m.scale.multiplyScalar(gun ? 1.45 : 1.45 * 0.75); m.position.y = gun ? 0.62 : 0.5; } /* everything but guns sits a quarter smaller */ g.add(m); // the same model as the item pictures, shown bigger so it reads like its icon
   const col = it.kind ? 0xffffff : new THREE.Color(RARITY[it.r ?? 0].c).getHex();
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 20), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
@@ -872,6 +881,8 @@ function dropAll(a) {
   const list = [];
   for (let i = 1; i < 6; i++) if (a.slots[i]) list.push(a.slots[i]);
   if (a.wood > 0) list.push({ kind: 'wood', n: a.wood });
+  for (const [id, n] of Object.entries(a.ammo || {})) if (n > 0) list.push({ kind: 'ammo', id, n }); // every bit of ammo they carried
+  if (a.ammo) for (const id in a.ammo) a.ammo[id] = 0;
   list.forEach((it, i) => scatter(a, it, i, list.length));
   a.slots = [{ id: 'pickaxe', r: 0 }, null, null, null, null, null];
 }
@@ -907,8 +918,8 @@ function chestMesh() {
 }
 export function openChest(c, by) {
   if (c.open) return; c.open = true; c.openT = 0;
-  const it = [randomWeapon(1), ...(Math.random() < 0.4 ? [randomUse()] : []), { kind: 'wood', n: 30 }]; // a heal/shield only sometimes
-  if (by) for (const s of by.slots) if (s && WEAPONS[s.id] && !WEAPONS[s.id].melee) by.ammo[s.id] = (by.ammo[s.id] || 0) + 30; // ammo goes straight into your guns
+  const gun = randomWeapon(1), am = AMMO_KIND[gun.id];
+  const it = [gun, ...(am ? [{ kind: 'ammo', id: gun.id, n: am[3] }] : []), ...(Math.random() < 0.4 ? [randomUse()] : []), { kind: 'wood', n: 30 }]; // the gun comes with its own ammo; a heal/shield only sometimes
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), n = it.length;
   it.forEach((q, i) => { const off = (i - (n - 1) / 2) * 1.0, e = dropItem(q, c.pos.x + fx * 1.5 + off * fz, c.pos.y, c.pos.z + fz * 1.5 - off * fx);
     e.fly = { fx: c.pos.x, fy: c.pos.y + 0.55, fz: c.pos.z, tx: e.pos.x, ty: e.pos.y, tz: e.pos.z, t: -0.12 - i * 0.09 }; e.pos.set(c.pos.x, c.pos.y + 0.55, c.pos.z); e.mesh.scale.setScalar(0.01); }); // they burst out of the chest one after another
@@ -1050,6 +1061,29 @@ const nades = [];
 const nadeGeo = new THREE.SphereGeometry(0.13, 10, 8), nadeMat = toon(0x4f6b3a);
 // glowing orange trail left behind a thrown grenade: a ring of little puffs that shrink away
 const trailGeo = new THREE.SphereGeometry(1, 8, 6), trailMat = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85, depthWrite: false }), trailCore = new THREE.MeshBasicMaterial({ color: 0xffc04a, transparent: true, opacity: 0.9, depthWrite: false });
+// ---- bullet holes: small dark marks where shots land, which fade (shrink) away after a few seconds ----
+const HOLES = 220, holeLife = 4;
+let holeMesh = null, holeI = 0; const holeT = new Float32Array(HOLES).fill(1e9), holeM = [];
+function holeTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(12,12,14,1)'); g.addColorStop(0.35, 'rgba(25,24,26,0.95)'); g.addColorStop(0.55, 'rgba(60,58,56,0.55)'); g.addColorStop(1, 'rgba(60,58,56,0)');
+  x.fillStyle = g; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+export function bulletHole(p, d, nrm) {
+  if (!holeMesh) { holeMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ map: holeTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), HOLES);
+    holeMesh.frustumCulled = false; holeMesh.renderOrder = 3; const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < HOLES; i++) holeMesh.setMatrixAt(i, z); G.scene.add(holeMesh); }
+  if (holeMesh.parent !== G.scene) G.scene.add(holeMesh);
+  // face: the surface normal if we have one; the floor if it hit low; otherwise back toward the shooter
+  const n = nrm ? nrm.clone() : p.y < 0.2 ? new THREE.Vector3(0, 1, 0) : d.clone().negate().setY(0).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6.3));
+  const i = holeI++ % HOLES; holeM[i] = { pos: p.clone().addScaledVector(n, 0.015), q, s: 0.8 + Math.random() * 0.5 }; holeT[i] = 0;
+  holeMesh.setMatrixAt(i, new THREE.Matrix4().compose(holeM[i].pos, q, new THREE.Vector3(holeM[i].s, holeM[i].s, 1))); holeMesh.instanceMatrix.needsUpdate = true;
+}
+const _hm = new THREE.Matrix4(), _hs = new THREE.Vector3();
+export function tickHoles(dt) {
+  if (!holeMesh) return; let ch = false;
+  for (let i = 0; i < HOLES; i++) { if (holeT[i] > holeLife + 1) continue; holeT[i] += dt; const k = holeT[i] < holeLife - 1.2 ? 1 : Math.max(0, (holeLife - holeT[i]) / 1.2); // fades over the last second or so
+    const h = holeM[i]; _hs.set(h.s * k, h.s * k, 1); _hm.compose(h.pos, h.q, _hs); holeMesh.setMatrixAt(i, _hm); ch = true; }
+  if (ch) holeMesh.instanceMatrix.needsUpdate = true;
+}
 export function throwGrenade(a, dir, power = 1) {
   const it = a.item, T = it && THROWS[it.id]; if (!T || a.fireCd > 0) return false;
   a.fireCd = 1 / T.rate; a.swing = 1;

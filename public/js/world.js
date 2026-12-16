@@ -23,6 +23,7 @@ import { buildSASB, buildKouryPergola, buildManningRidge, hipRoofPoly } from './
 import { buildBoshamer, buildKarenShelton, buildPracticeFields, buildVolleyball } from './fields2.js';
 import { buildDorrance, buildHooker } from './fields.js';
 import { buildOldEast } from './oldeast.js';
+import { buildHintonCourts } from './courts.js';
 import { buildMemorial } from './memorial.js';
 import { buildPhillips } from './phillips.js';
 import { buildPeabody } from './peabody.js';
@@ -786,7 +787,7 @@ function buildBuildings(map, scene) {
       put(entS, new THREE.BoxGeometry(2.96, 0.16, 0.14), darkC, 0, 2.92, 0.05, frame); // top bar meets the brick lintel (the opening is 3.0 m tall): no gap above it
       void glassC;
       put(entS, new THREE.BoxGeometry(3.0, 0.1, 0.8), new THREE.Color('#bdb8ae'), 0, 0.05, 0.45, frame);  // step
-      if (sg.n && sg.n !== 'UNC Student Stores') { // engraved name band over every door of the building
+      if (sg.n && sg.n !== 'UNC Student Stores' && sg.n !== 'Franklin Street Post Office') { /* the post office has its carved frieze instead */ // engraved name band over every door of the building
         // the engraved stone name band (same lettering as the carved entries), set over the door frame
         const nm = sg.n.replace('Louis Round ', '').replace('Walter Royal ', '').toUpperCase();
         if (!nameTex.has('p:' + nm)) nameTex.set('p:' + nm, engraved(nm));
@@ -1149,6 +1150,7 @@ function buildTrees(map, scene) {
   const ok = pts.filter(([x, z]) => x > b[0] && x < b[2] && z > b[1] && z < b[3] && !insideBuilding(x, z) && !onPath(x, z) && !clear(x, z) && !shopClear(x, z));
   try { ok.push(...plantEmptyFields(map, ok, (x, z) => clear(x, z) || onPath(x, z))); } catch (e) { console.warn('fields', e); } // fill the big empty lawns
   // rounded, full canopies: a few smooth blobs per tree (darker underneath), some tall pines for variety
+  if (W.play) { const keep = ok.filter(q => inPlay(q[0], q[1])); ok.length = 0; ok.push(...keep); }
   const n = ok.length, pines = ok.map(() => false); // no cone-shaped pines any more
   const blobG = new THREE.SphereGeometry(1, 11, 8);
   { const p = blobG.attributes.position, col = []; for (let i = 0; i < p.count; i++) { const t = (p.getY(i) + 1) / 2; col.push(0.62 + 0.45 * t, 0.7 + 0.38 * t, 0.62 + 0.3 * t); } blobG.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); }
@@ -1366,7 +1368,10 @@ function buildProps(map, scene) {
   // newspaper boxes: every old red box (hydrant spot) plus one beside every other bench
   const news = [];
   map.props.forEach(([k, x, z, a], i) => { if (k === 'hydrant') news.push([x, z, a]); else if (k === 'bench' && i % 2 === 0) { const b = a - Math.PI / 2; news.push([x + Math.cos(b) * 1.5, z - Math.sin(b) * 1.5, b]); } });
-  buildNewsBoxes(scene, news.filter(([x, z]) => !insideBuilding(x, z) && x > W.bounds[0] && x < W.bounds[2] && z > W.bounds[1] && z < W.bounds[3]));
+  // never on a street: keep clear of every road's paved width (plus a little kerb), and of parking areas
+  const offRoad = (x, z) => { for (const r of map.roads) { if (!r.w || /footway|path|pedestrian|steps|cycleway/.test(r.t || '')) continue; for (let k = 1; k < r.p.length; k++) { const [ax, az] = r.p[k - 1], [bx, bz] = r.p[k], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); if (Math.hypot(x - ax - t * dx, z - az - t * dz) < r.w / 2 + 0.6) return false; } }
+    return !map.areas.some(a => (a.k === 'parking' || a.t === 'parking') && pointInPoly(x, z, a.p)); };
+  buildNewsBoxes(scene, news.filter(([x, z]) => offRoad(x, z) && !insideBuilding(x, z) && x > W.bounds[0] && x < W.bounds[2] && z > W.bounds[1] && z < W.bounds[3]));
   // no lamp posts inside Kenan's bowl (on the field or in the stands)
   const kf = map.areas.find(a => a.k === 'pitch' && a.p.length >= 4 && Math.abs(a.p.reduce((s, q) => s + q[0], 0) / a.p.length - 273) < 4 && Math.abs(a.p.reduce((s, q) => s + q[1], 0) / a.p.length - 574) < 4);
   let inBowl = () => false;
@@ -1646,15 +1651,67 @@ function stadiumParking(map, scene) {
   return stalls;
 }
 
+// the world ends at the play area: everything wholly outside it is dropped, roads are cut off at the edge, and
+// anything that only pokes over the edge is pulled back onto it (the land drops away there as a cliff to water)
+function cropToPlay(map) {
+  if (!W.play) return;
+  const cen = p => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length], inP = (x, z) => inPlay(x, z);
+  const fit = p => p.map(([x, z]) => inP(x, z) ? [x, z] : nearestPlay(x, z));
+  map.buildings = map.buildings.filter(b => { const out = b.p.filter(([x, z]) => !inP(x, z)).length; return out === 0 || (inP(...cen(b.p)) && out / b.p.length < 0.3); });
+  for (const b of map.buildings) if (b.p.some(([x, z]) => !inP(x, z))) b.p = fit(b.p);
+  map.areas = map.areas.filter(a => a.k === 'grass' ? true : inP(...cen(a.p))); for (const a of map.areas) if (a.p.some(([x, z]) => !inP(x, z))) a.p = fit(a.p);
+  map.areas = map.areas.filter(a => a.p.some(([x, z]) => inP(x, z)));
+  const roads = [];
+  for (const r of map.roads) { let run = [];
+    const flush = () => { if (run.length >= 2) roads.push({ ...r, p: run }); run = []; };
+    for (let i = 0; i < r.p.length; i++) { const q = r.p[i], qi = inP(q[0], q[1]);
+      if (i > 0) { const a = r.p[i - 1], ai = inP(a[0], a[1]);
+        if (ai !== qi) { let lo = 0, hi = 1; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2, x = a[0] + (q[0] - a[0]) * m, z = a[1] + (q[1] - a[1]) * m; (inP(x, z) === ai) ? lo = m : hi = m; } // the crossing point on the edge
+          const t = ai ? lo : hi, e = [a[0] + (q[0] - a[0]) * t, a[1] + (q[1] - a[1]) * t]; if (ai) { run.push(e); flush(); } else run.push(e); } }
+      if (qi) run.push(q); }
+    flush(); }
+  map.roads = roads;
+  map.trees = map.trees.filter(([x, z]) => inP(x, z)); map.props = map.props.filter(q => inP(q[1], q[2]));
+  map.cars = (map.cars || []).filter(([x, z]) => inP(x, z)); map.shops = map.shops.filter(s => inP(s.x, s.z));
+}
+// sheer rock cliff along the edge of the play area, dropping to water far below
+function buildCliffs(scene) {
+  const DROP = 70, P = [], C = [], I = [], rock = [new THREE.Color('#8a7a66'), new THREE.Color('#7a6b59'), new THREE.Color('#968671'), new THREE.Color('#6c5e4f')];
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rows = [0.05, -1.2, -5, -12, -24, -40, -DROP], outAt = [0, 0.6, 1.8, 3.2, 5.5, 8, 12];
+  for (const poly of W.play) for (let i = 0; i < poly.length; i++) {
+    const A = poly[i], B = poly[(i + 1) % poly.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 0.5) continue;
+    const n = Math.max(1, Math.ceil(L / 6)), ex = (B[0] - A[0]) / L, ez = (B[1] - A[1]) / L; let nx = ez, nz = -ex;
+    const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2; if (inPlay(mx + nx * 1.5, mz + nz * 1.5)) { nx = -nx; nz = -nz; }
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n, t1 = (k + 1) / n, x0 = A[0] + (B[0] - A[0]) * t0, z0 = A[1] + (B[1] - A[1]) * t0, x1 = A[0] + (B[0] - A[0]) * t1, z1 = A[1] + (B[1] - A[1]) * t1;
+      const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2; if (inPlay(xm + nx * 1.5, zm + nz * 1.5)) continue; // a shared edge inside the other play area: no cliff
+      const jit = (x, z, r) => { const h = Math.sin(x * 12.9898 + z * 78.233 + r * 37.7) * 43758.5453; return h - Math.floor(h); }; // stable per-corner bumps so pieces join up
+      const base = P.length / 3;
+      for (let r = 0; r < rows.length; r++) for (const [x, z] of [[x0, z0], [x1, z1]]) { const o = outAt[r] * (0.6 + 0.8 * jit(x, z, r)) * (r ? 1 : 0), y = rows[r] + (r && r < rows.length - 1 ? (jit(z, x, r) - 0.5) * 2 : 0);
+        P.push(x + nx * (o - 0.12), y, z + nz * (o - 0.12)); /* the face splays out a little toward its foot, so you see the rock from the edge */ const c = r === 0 ? new THREE.Color('#5e7d3a') : rock[(r + Math.floor(jit(x, z, 9) * 4)) % 4]; C.push(c.r, c.g, c.b); }
+      for (let r = 0; r + 1 < rows.length; r++) { const a = base + r * 2, b = a + 1, c = a + 2, d = a + 3; I.push(a, c, b, b, c, d); }
+    } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m);
+  // the sea far below, with a pale foam band where it meets the rock
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: 0x2f7fb0, roughness: 0.35, metalness: 0.1 })); sea.rotation.x = -Math.PI / 2; sea.position.y = -DROP + 6; scene.add(sea);
+  W.sea = sea;
+}
 export function buildWorld(map, scene, hi) {
+  cropToPlay(map);
   enlargeStudyCenter(map, 1.4);
   const tex = new THREE.CanvasTexture(macroCanvas(map, 2048, PAL, drawPoly));
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = G.renderer.capabilities.getMaxAnisotropy();
   const gm = toon(0xffffff, { map: tex, roughness: 0.95, noCache: true }); groundDetail(gm);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W.size, W.size), gm);
+  let gGeo = new THREE.PlaneGeometry(W.size, W.size);
+  if (W.play) { const parts = W.play.map(p => { const sg = new THREE.ShapeGeometry(new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, -z)))); const ps = sg.attributes.position, uv = sg.attributes.uv;
+      for (let i = 0; i < ps.count; i++) uv.setXY(i, (ps.getX(i) + W.size / 2) / W.size, (ps.getY(i) + W.size / 2) / W.size); return sg; });
+    gGeo = parts[0]; for (const q of parts.slice(1)) { const extra = new THREE.Mesh(q, gm); extra.rotation.x = -Math.PI / 2; extra.receiveShadow = true; extra.renderOrder = -20; scene.add(extra); } } // the land stops at the edge of the play area
+  const ground = new THREE.Mesh(gGeo, gm);
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = -20; scene.add(ground);
   buildCrispGround(map, scene, gm);
-  const outer = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), toon(0x5a9f3a, { roughness: 0.95 })); outer.rotation.x = -Math.PI / 2; outer.position.y = -0.4; outer.renderOrder = -21; scene.add(outer);
+  if (W.play) buildCliffs(scene); else { const outer = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), toon(0x5a9f3a, { roughness: 0.95 })); outer.rotation.x = -Math.PI / 2; outer.position.y = -0.4; outer.renderOrder = -21; scene.add(outer); }
   W.mapCanvas = makeGroundCanvas(map, 2048, true);
   /* double-sided walls cast shadows from both faces, which speckles them with self-shadow (the flicker at tower walls and
      building corners): cast from the back faces only */
@@ -1709,6 +1766,7 @@ export function buildWorld(map, scene, hi) {
   try { buildCemetery(scene, map); } catch (e) { console.warn('cemetery', e); }
   try { buildLabs(scene, map); } catch (e) { console.warn('labs', e); }
   try { buildLoudermilk(scene, map); } catch (e) { console.warn('loudermilk', e); }
+  try { buildHintonCourts(scene); } catch (e) { console.warn('hinton courts', e); }
   try { // flat ground pieces the landmarks laid (courts, sand, plazas, pitches, paving): no tall grass grows through them
     const out = [], bb = new THREE.Box3(), P = new THREE.Vector3();
     for (const r of scene.children.slice(lmStart)) { r.updateMatrixWorld(true); r.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (!b) return;

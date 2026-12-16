@@ -5,7 +5,7 @@ import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBui
 import { STORM_FRAG } from './stormfx.js';
 import { initInventory, toggleInventory, invOpen } from './inventory.js';
 import { itemPic } from './itempics.js';
-import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, throwGrenade, updateGrenades, clearGrenades, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
+import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, throwGrenade, updateGrenades, clearGrenades, tickHoles, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
 import { makeBots, updateBot, RMP, deptOf } from './bots.js';
 import { makeNPCs, placeNPCs, updateNPC, talkTo, onNPCKilled, quadCenter } from './npcs.js';
 // side-view item icons for the hotbar (original simple silhouettes)
@@ -453,6 +453,7 @@ const fxGroup = new THREE.Group(); scene.add(fxGroup);
 const puffGeo = new THREE.SphereGeometry(0.25, 6, 4), cubeGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3);
 const puffMat = new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0.8 });
 function updateFx(dt) {
+  tickHoles(dt);
   for (let i = G.fx.length - 1; i >= 0; i--) {
     const f = G.fx[i]; f.t += dt;
     if (!f.obj) {

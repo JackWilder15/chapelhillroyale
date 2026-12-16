@@ -137,7 +137,8 @@ function supSign() { return tex(1024, 260, (x, w, h) => { x.clearRect(0, 0, w, h
   // chunky white letters with a blue outline and a dark drop shadow, mounted straight on the wall; the O is a cartoon dog face
   const parts = ['S', 'U', 'P', ' ', 'D', '@', 'G', 'S'], F = '200px "Luckiest Guy", sans-serif'; x.font = F; x.textBaseline = 'middle';
   const wOf = c => c === ' ' ? 34 : c === '@' ? 150 : x.measureText(c).width + 6;
-  let tot = 0; for (const c of parts) tot += wOf(c); let cx = (w - tot) / 2; const cy = h / 2 + 18;
+  let tot = 0; for (const c of parts) tot += wOf(c); const fitS = Math.min(1, (w - 50) / tot); x.translate(w / 2, h / 2); x.scale(fitS, fitS); x.translate(-w / 2, -h / 2); // shrink to fit the board
+  let cx = (w - tot) / 2; const cy = h / 2 + 18;
   const letter = (c, px, rot) => { x.save(); x.translate(px, cy); x.rotate(rot);
     x.font = F; x.lineJoin = 'round';
     x.fillStyle = '#16192a'; x.fillText(c, 9, 9);                                // shadow
@@ -162,9 +163,11 @@ function supSign() { return tex(1024, 260, (x, w, h) => { x.clearRect(0, 0, w, h
     x.restore(); };
   const tilt = [-0.06, 0.04, -0.03, 0, 0.05, 0, -0.04, 0.06];
   parts.forEach((c, n) => { const cw = wOf(c); if (c === '@') dog(cx); else if (c !== ' ') letter(c, cx, tilt[n]); cx += cw; }); }); }
-function supMenu() { return tex(2048, 96, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#eef1f4'); g.addColorStop(1, '#c9ced4'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-  x.fillStyle = '#202432'; x.font = '900 54px "Nunito", sans-serif'; x.textBaseline = 'middle';
+function supMenu(asp = 9) { return tex(2048, Math.max(64, Math.round(2048 / asp)), (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#eef1f4'); g.addColorStop(1, '#c9ced4'); x.fillStyle = g; x.fillRect(0, 0, w, h);
   const items = ['SPECIALTY HOT DOGS', 'HAND-SMASHED BURGERS', 'BEER', 'CHEESY TOTS', 'SUP CRUSHES', 'DOOK SUCKS'];
+  x.font = '900 100px "Nunito", sans-serif'; const sum = items.reduce((a, t) => a + x.measureText(t).width, 0), gapMin = 40;
+  const fs = Math.min(h * 0.6, 100 * (w - 40 - gapMin * (items.length - 1)) / sum); // the whole menu always fits on one line
+  x.font = `900 ${fs.toFixed(1)}px "Nunito", sans-serif`; x.fillStyle = '#202432'; x.textBaseline = 'middle';
   const ws = items.map(t => x.measureText(t).width), gap = (w - 40 - ws.reduce((a, b) => a + b, 0)) / (items.length - 1);
   let px = 20; items.forEach((t, n) => { x.fillText(t, px, h / 2 + 3); px += ws[n] + gap; }); }); }
 function canesSign() { return tex(1024, 176, (x, w, h) => { x.fillStyle = '#151517'; x.fillRect(0, 0, w, h); x.fillStyle = '#c8202f'; x.beginPath(); x.ellipse(110, h / 2, 90, 60, 0, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = 'italic bold 44px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Cane’s', 110, h / 2 + 2);
@@ -409,7 +412,7 @@ function customFront(look, R) {
     box(a0, a1, -0.25, -0.17, 3.0, top, '#bf5a43', false);
     const sw = Math.min(Wb - 0.4, 4.6); plane(sw, sw * 0.254, new THREE.MeshBasicMaterial({ map: T('sd', supSign), transparent: true }), mid, -0.27, 3.35 + sw * 0.127 + 0.05, Math.PI);
     const CD = -1.5; box(a0 - 0.05, a1 + 0.05, CD, -0.17, 2.98, 3.06, '#f1f1ef', false);
-    plane(Wb + 0.1, 0.34, new THREE.MeshBasicMaterial({ map: T('sdm', supMenu) }), mid, CD - 0.01, 3.17, Math.PI);
+    plane(Wb + 0.1, 0.34, new THREE.MeshBasicMaterial({ map: T('sdm', () => supMenu((Wb + 0.1) / 0.34)) }), mid, CD - 0.01, 3.17, Math.PI);
     box(a0 - 0.05, a1 + 0.05, CD + 0.02, CD + 0.06, 3.0, 3.34, '#d9dde1', false);
     const rodM = toon(0xf4f4f2);
     for (const k of [0.07, 0.24, 0.76, 0.93]) { const a = a0 + Wb * k, [x0, z0] = at(a, CD + 0.12), [x1, z1] = at(a + (k < 0.5 ? -0.25 : 0.25), -0.2);

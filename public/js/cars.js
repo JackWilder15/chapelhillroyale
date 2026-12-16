@@ -39,11 +39,10 @@ function kindGeoms(k) {
     // rocker strip and mirror
     trim.push(box(0.04, 0.1, K.L * 0.62, s * (hw + 0.005), 0.42, 0)); trim.push(box(0.2, 0.12, 0.16, s * (hw + 0.1), K.belt + 0.1, cab[3][0] - 0.15));
     if (K.slider) trim.push(box(0.012, 0.04, 2.2, s * (hw + 0.005), K.belt + 0.92, -0.4)); }
-  // wheels in arches
+  // wheels (no arch trim over them)
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const x = sx * (hw - 0.12), z = sz * K.wz, y = 0.38 * tyreS;
     const t = tyreG.clone(); t.scale(1, tyreS, tyreS); t.translate(x, y, z); trim.push(t);
-    const hub = new THREE.CylinderGeometry(0.2 * tyreS, 0.2 * tyreS, 0.04, 14); hub.rotateZ(Math.PI / 2); hub.translate(x + sx * 0.14, y, z); chrome.push(hub);
-    const arch = new THREE.TorusGeometry(0.48 * tyreS, 0.05, 5, 14, Math.PI); arch.rotateY(Math.PI / 2); arch.translate(sx * (hw + 0.02), y, z); trim.push(arch); }
+    const hub = new THREE.CylinderGeometry(0.2 * tyreS, 0.2 * tyreS, 0.04, 14); hub.rotateZ(Math.PI / 2); hub.translate(x + sx * 0.14, y, z); chrome.push(hub); }
   // nose and tail
   const zf = K.low.reduce((m, p) => Math.max(m, p[0]), -9), zt = K.low.reduce((m, p) => Math.min(m, p[0]), 9), yb = K.low[0][1];
   (K.chromeBumper ? chrome : trim).push(new THREE.CapsuleGeometry(0.1, K.Wd - 0.25, 3, 8).rotateZ(Math.PI / 2).translate(0, yb + 0.12, zf + 0.06), new THREE.CapsuleGeometry(0.1, K.Wd - 0.25, 3, 8).rotateZ(Math.PI / 2).translate(0, yb + 0.12, zt - 0.06));

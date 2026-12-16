@@ -82,6 +82,7 @@ export function buildBladeGrass(scene, hi = true, map = null) {
     for (const b of map.buildings) { mx.beginPath(); b.p.forEach((q, i) => { const [u, v] = P(q[0], q[1]); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); mx.lineWidth = 1.5 * sc; mx.stroke(); } }
   for (const q of W.flatGround || []) { mx.beginPath(); q.forEach(([x, z], i) => { const [u, v] = P(x, z); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); mx.lineWidth = 0.8 * sc; mx.stroke(); } // courts, sand, paving the landmarks laid
   if (W.kenanPave) { mx.beginPath(); W.kenanPave.forEach(([x, z], i) => { const [u, v] = P(x, z); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); }
+  if (W.play) { const pc = document.createElement('canvas'); pc.width = pc.height = MC.width; const px = pc.getContext('2d'); px.fillStyle = '#fff'; for (const p of W.play) { px.beginPath(); p.forEach(([x, z], i) => { const [u, v] = P(x, z); i ? px.lineTo(u, v) : px.moveTo(u, v); }); px.closePath(); px.fill(); } mx.globalCompositeOperation = 'destination-in'; mx.drawImage(pc, 0, 0); mx.globalCompositeOperation = 'source-over'; } // nothing grows past the cliff edge
   W.grassMask = MC;
   const mask = new THREE.CanvasTexture(MC); mask.flipY = false; mask.colorSpace = THREE.NoColorSpace; mask.minFilter = mask.magFilter = THREE.NearestFilter; mask.generateMipmaps = false;
   const U = { uCam: { value: new THREE.Vector2() }, uG: { value: G }, uR: { value: R }, uMask: { value: mask }, uSize: { value: W.size }, uWind: wind };
