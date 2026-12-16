@@ -2,8 +2,9 @@
 // row of big rarity-coloured cards, with the hovered item's name, rarity and type along the bottom. The mouse is freed
 // while it is open: drag a card onto another to swap them, drag it out of the panel to drop it on the ground.
 import { RARITY, WEAPONS, USES, itemName } from './actors.js';
+import { itemPic } from './itempics.js';
 
-let ctx = null, open = false, pics = {}, art = null, drag = null, hoverI = -1;
+let ctx = null, open = false, drag = null, hoverI = -1;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const AMMO = [['smg', 'Light'], ['ar', 'Medium'], ['shotgun', 'Shells'], ['sniper', 'Heavy'], ['dukear', 'Duke AR']];
@@ -43,9 +44,8 @@ const css = `
 #inv.dragging #invDrop{display:flex}`;
 
 function pic(it, el) {
-  const k = it.id + ':' + (it.r ?? '');
-  if (pics[k]) { el.innerHTML = `<img src="${pics[k]}" alt="">`; return; }
-  (art ||= import('./art.js')).then(m => { try { pics[k] = m.itemPicture(it, 160); el.innerHTML = `<img src="${pics[k]}" alt="">`; } catch (e) { el.textContent = itemName(it); } });
+  const u = itemPic(it); if (u) { el.innerHTML = `<img src="${u}" alt="">`; return; }
+  const t = setInterval(() => { const v = itemPic(it); if (v !== null) { clearInterval(t); if (v) el.innerHTML = `<img src="${v}" alt="">`; else el.textContent = itemName(it); } }, 150);
 }
 const cardCol = it => it.r !== undefined && WEAPONS[it.id] ? CARD[1 + Math.min(it.r, 3)] : CARD[0];
 const stars = it => '★'.repeat(it.r !== undefined ? it.r + 1 : 1);

@@ -825,7 +825,13 @@ export function itemModel(it) {
   let m;
   if (it.kind === 'ammo') m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.35), toon(0x5d7a3a));
   else if (it.kind === 'wood') m = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.15, 0.35), toon(0xc8955b));
-  else if (THROWS[it.id]) { m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), toon(0x4f6b3a)); }
+  else if (THROWS[it.id]) { // a proper frag grenade: ribbed olive body, steel fuse cap, spoon lever and pull ring
+    m = new THREE.Group(); const ol = toon(0x55703a), st = new THREE.MeshStandardMaterial({ color: 0xb8bec4, metalness: 0.6, roughness: 0.35 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), ol); body.scale.set(1, 1.15, 1); m.add(body);
+    for (let k = -1; k <= 1; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.2 * Math.cos(k * 0.45) + 0.005, 0.014, 6, 24), toon(0x46602e)); r.rotation.x = Math.PI / 2; r.position.y = Math.sin(k * 0.45) * 0.23; m.add(r); }
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.1, 14), st); cap.position.y = 0.26; m.add(cap);
+    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 0.03), st); lever.position.set(0.12, 0.17, 0); lever.rotation.z = -0.35; m.add(lever);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 18), st); ring.position.set(-0.1, 0.3, 0); ring.rotation.y = Math.PI / 2; m.add(ring); }
   else if (it.id === 'jordans') { m = new THREE.Group(); for (const s of [-1, 1]) { const k = sneakerMesh(1.6); k.position.set(s * 0.22, -0.3, 0); k.rotation.y = s * 0.2; m.add(k); } }
   else if (SPECIALS[it.id]) { m = scooterMesh(1.1); m.position.y = -0.3; }
   else if (it.id === 'bowl') { m = purpleBowl(1.1); m.position.y = -0.2; }

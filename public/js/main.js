@@ -4,6 +4,7 @@ import { loadWorld, buildWorld, W, rayWorld, worldToMap, ceilingAt, updateFlag, 
 import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBuilds, BUILD_COST, setGridAngle } from './builds.js';
 import { STORM_FRAG } from './stormfx.js';
 import { initInventory, toggleInventory, invOpen } from './inventory.js';
+import { itemPic } from './itempics.js';
 import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, throwGrenade, updateGrenades, clearGrenades, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
 import { makeBots, updateBot, RMP, deptOf } from './bots.js';
 import { makeNPCs, placeNPCs, updateNPC, talkTo, onNPCKilled, quadCenter } from './npcs.js';
@@ -284,6 +285,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked) { keys.clear(); mouseL = mouseR = false; }
 });
 $('resumeBtn').onclick = () => requestLock();
+setTimeout(() => { for (const it of [{ id: 'pickaxe', r: 0 }, ...['smg', 'ar', 'shotgun', 'sniper'].flatMap(id => [0, 1, 2].map(r => ({ id, r }))), { id: 'dukear', r: 3 }, ...['bandage', 'bowl', 'tea', 'bigtea', 'grenade'].map(id => ({ id })), { id: 'scooter', r: 3 }, { id: 'jordans', r: 2 }]) itemPic(it); }, 4000); // render the item pictures in the background
 initInventory({ G, dropItem, requestLock, sfx: (n, v) => { try { sfx(n, v); } catch (e) { /* no such sound */ } } });
 $('quitBtn').onclick = () => { G.paused = false; $('pause').classList.add('hidden'); toMenu(); };
 
@@ -622,11 +624,11 @@ function updateHud(dt) {
   }
   $('shB').firstChild.style.width = p.shield + '%'; $('shB').lastChild.textContent = Math.ceil(p.shield);
   $('hpB').firstChild.style.width = p.hp + '%'; $('hpB').lastChild.textContent = Math.ceil(p.hp);
-  $('hot').innerHTML = p.slots.map((it, i) => {
+  { const hot = p.slots.map((it, i) => {
     const on = i === p.sel && !buildMode, col = it && it.r !== undefined ? RARITY[it.r].c : it ? '#fff' : 'transparent';
     const label = it ? (it.id === 'pickaxe' ? 'Pickaxe' : itemName(it)) : '';
-    return `<div class="sl${on ? ' on' : ''}${i ? '' : ' pk'}" style="${it && it.r ? `background:linear-gradient(180deg,rgba(19,41,75,.7),${col}66)` : ''}"><span class="k">${i ? i : 'F'}</span>${it && ICONS[it.id] ? ICONS[it.id] + `<span class="lb">${esc(label)}</span>` : esc(label)}${it?.n ? `<span class="n">${it.n}</span>` : ''}${it && it.id !== 'pickaxe' ? `<span class="rb" style="background:${col}"></span>` : ''}</div>`;
-  }).join('');
+    return `<div class="sl${on ? ' on' : ''}${i ? '' : ' pk'}" style="${it && it.r ? `background:linear-gradient(180deg,rgba(19,41,75,.7),${col}66)` : ''}"><span class="k">${i ? i : 'F'}</span>${it && itemPic(it) ? `<img class="ip" src="${itemPic(it)}" alt=""><span class="lb">${esc(label)}</span>` : it && ICONS[it.id] ? ICONS[it.id] + `<span class="lb">${esc(label)}</span>` : esc(label)}${it?.n ? `<span class="n">${it.n}</span>` : ''}${it && it.id !== 'pickaxe' ? `<span class="rb" style="background:${col}"></span>` : ''}</div>`;
+  }).join(''); if (hot !== $('hot')._h) { $('hot')._h = hot; $('hot').innerHTML = hot; } } // only touch the DOM when a slot changes (no image reloads every frame)
   const it = p.item;
   $('ammo').innerHTML = p.sprint && !buildMode ? `<span style="font-size:24px">Sprinting</span>` : buildMode ? `<span style="font-size:28px">Building: ${buildMode}</span>` : it && WEAPONS[it.id] && !WEAPONS[it.id].melee ? `${p.reloadT > 0 ? '<span style="font-size:24px">Reloading…</span>' : it.mag} <small>/ ${p.ammo[it.id] || 0}</small>` : '';
   $('woodN').textContent = p.wood;
