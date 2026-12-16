@@ -1188,7 +1188,7 @@ function buildTrees(map, scene) {
           c.set(pick(pal)).offsetHSL(rand(-0.02, 0.02), rand(-0.05, 0.05), rand(-0.04, 0.04) + ring * 0.03); leaf.setColorAt(li++, c); } }
       if (li < n * 13) { const r = 4.6 * k; m.compose(v.set(x, crownY + 4.2 * k, z), q.identity(), s.set(r * 1.2, r * 0.7, r * 1.2)); leaf.setMatrixAt(li, m); c.set(pick(pal)).offsetHSL(0, 0, 0.04); leaf.setColorAt(li++, c); }
       m.compose(v.set(x, 0.045, z), q.identity(), s.set(11 * k, 1, 11 * k)); const lit = lt; litter.setMatrixAt(lt++, m);
-      addCircle(x, z, 0.32 * tr, th).tree = { i, pines: [pi, pi], limbs: [b0, bi], leaves: [l0, li], litter: lit, hp: 400, max: 400 }; return;
+      addCircle(x, z, 0.5 * tr, th).tree = { i, pines: [pi, pi], limbs: [b0, bi], leaves: [l0, li], litter: lit, hp: 400, max: 400 }; return;
     }
     const k = Math.min(rand(1.5, 2.3), (wd - 0.4) / 4.9), th = 4.2 * k, tr = rand(1.3, 1.8);
     if (k < 0.95) return hide(i);              // size, trunk height, trunk girth
@@ -1211,7 +1211,7 @@ function buildTrees(map, scene) {
       c.set(Math.random() < 0.25 ? pick(greens) : pick(pal)).offsetHSL(rand(-0.02, 0.02), rand(-0.05, 0.05), rand(-0.04, 0.04)); leaf.setColorAt(li++, c);
     }
     let lit = -1; if (fall) { m.compose(v.set(x, 0.045, z), q.identity(), s.set(5.5 * k * 0.8, 1, 5.5 * k * 0.8)); lit = lt; litter.setMatrixAt(lt++, m); }
-    addCircle(x, z, 0.32 * tr, th).tree = { i, pines: [pi, pi], limbs: [b0, bi], leaves: [l0, li], litter: lit, hp: 160, max: 160 };
+    addCircle(x, z, 0.5 * tr, th).tree = { i, pines: [pi, pi], limbs: [b0, bi], leaves: [l0, li], litter: lit, hp: 160, max: 160 };
   });
   leaf.count = li; pine.count = pi; limb.count = bi; litter.count = lt; W.treeMeshes = { trunk, limb, leaf, pine, litter };
   trunk.castShadow = leaf.castShadow = pine.castShadow = limb.castShadow = true; leaf.receiveShadow = pine.receiveShadow = true; litter.receiveShadow = true; litter.renderOrder = -1;
@@ -1345,8 +1345,15 @@ function buildProps(map, scene) {
   const news = [];
   map.props.forEach(([k, x, z, a], i) => { if (k === 'hydrant') news.push([x, z, a]); else if (k === 'bench' && i % 2 === 0) { const b = a - Math.PI / 2; news.push([x + Math.cos(b) * 1.5, z - Math.sin(b) * 1.5, b]); } });
   buildNewsBoxes(scene, news.filter(([x, z]) => !insideBuilding(x, z) && x > W.bounds[0] && x < W.bounds[2] && z > W.bounds[1] && z < W.bounds[3]));
+  // no lamp posts inside Kenan's bowl (on the field or in the stands)
+  const kf = map.areas.find(a => a.k === 'pitch' && a.p.length >= 4 && Math.abs(a.p.reduce((s, q) => s + q[0], 0) / a.p.length - 273) < 4 && Math.abs(a.p.reduce((s, q) => s + q[1], 0) / a.p.length - 574) < 4);
+  let inBowl = () => false;
+  if (kf) { const P = kf.p.slice(0, 4); let L = 0, ux = 1, uz = 0; for (let i = 0; i < 4; i++) { const A = P[i], Bq = P[(i + 1) % 4], l = Math.hypot(Bq[0] - A[0], Bq[1] - A[1]); if (l > L) { L = l; ux = (Bq[0] - A[0]) / l; uz = (Bq[1] - A[1]) / l; } }
+    const cx = P.reduce((s, q) => s + q[0], 0) / 4, cz = P.reduce((s, q) => s + q[1], 0) / 4;
+    inBowl = (x, z) => { const u = (x - cx) * ux + (z - cz) * uz, v = -(x - cx) * uz + (z - cz) * ux; return Math.pow(Math.abs(u) / 97, 4.2) + Math.pow(Math.abs(v) / 82, 4.2) < 1; }; }
   for (const [k, x, z, a] of map.props) {
-    if (k === 'hydrant' || k === 'vend') continue; /* no red boxes anywhere: only the blue Daily Tar Heel boxes */
+    if (k === 'hydrant' || k === 'vend') continue;
+    if (k === 'lamp' && inBowl(x, z)) continue; /* no red boxes anywhere: only the blue Daily Tar Heel boxes */
     if (!PARTS[k] || insideBuilding(x, z) || x < W.bounds[0] || x > W.bounds[2] || z < W.bounds[1] || z > W.bounds[3]) continue;
     (groups[k] ||= []).push([x, z, k === 'bench' || k === 'bikes' || k === 'vend' ? a - Math.PI / 2 : a]);
     if (k === 'lamp') addCircle(x, z, 0.16, 4.6);

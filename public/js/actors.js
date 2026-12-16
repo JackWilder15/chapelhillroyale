@@ -950,6 +950,7 @@ export function spawnLoot(map) {
     for (let k = 0; k < 8; k++) { const a = a0 + k * 0.785, x = sp.x + Math.cos(a) * 1.3, z = sp.z + Math.sin(a) * 1.3;
       if ([[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].every(([dx, dz]) => pointInPoly(x + dx, z + dz, P))) return [x, z]; }
     return [sp.x, sp.z]; }
+  if (W.kenan && W.kenan.ux !== undefined) for (const u of [-25, 0, 25]) addChest(W.kenan.x + W.kenan.ux * u, 0, W.kenan.z + W.kenan.uz * u, Math.atan2(W.kenan.ux, W.kenan.uz), true); // three chests on Kenan's field: both 25-yard lines and midfield
   const byB = new Map(); for (const sp of W.spots) if (!sp.chest && !(sp.bid && sp.bid.lm === 'battle')) { const k = sp.bid || sp; (byB.get(k) || byB.set(k, []).get(k)).push(sp); }
   const rest = [];
   for (const list of byB.values()) { list.sort(() => Math.random() - 0.5); list.sort((p, q) => (p.level || 0) - (q.level || 0) === 0 ? 0 : Math.random() - 0.5);

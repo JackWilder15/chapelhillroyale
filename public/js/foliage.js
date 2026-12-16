@@ -66,9 +66,9 @@ export function leafMaterials() {
 
 // ---------------- GPU grass ----------------
 export function buildBladeGrass(scene, hi = true, map = null) {
-  const SIDE = hi ? 210 : 140, R = hi ? 32 : 24, G = (2 * R) / SIDE; // blades on a world-locked grid around the camera
+  const SIDE = hi ? 240 : 160, R = hi ? 30 : 22, G = (2 * R) / SIDE; // blades on a world-locked grid around the camera
   const SEG = 4, bp = [], bc = [], bi = [];
-  for (let k = 0; k <= SEG; k++) { const t = k / SEG, w = 0.05 * (1 - t) + 0.004, bend = 0.16 * t * t, c = 0.42 + 0.58 * t; bp.push(-w, t, bend, w, t, bend); bc.push(c * 0.46, c * 0.72, c * 0.2, c * 0.5, c * 0.76, c * 0.22); }
+  for (let k = 0; k <= SEG; k++) { const t = k / SEG, w = 0.03 * (1 - t) + 0.003, bend = 0.12 * t * t, c = 0.42 + 0.58 * t; bp.push(-w, t, bend, w, t, bend); bc.push(c * 0.46, c * 0.72, c * 0.2, c * 0.5, c * 0.76, c * 0.22); }
   for (let k = 0; k < SEG; k++) { const a = k * 2; bi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3)); g.setIndex(bi);
   g.setAttribute('normal', new THREE.Float32BufferAttribute(bp.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -81,6 +81,7 @@ export function buildBladeGrass(scene, hi = true, map = null) {
     for (const a of map.areas || []) if (a.k !== 'grass' && a.k !== 'pitch' && a.k !== 'garden' && a.k !== 'park' && a.p) { mx.beginPath(); a.p.forEach((q, i) => { const [u, v] = P(q[0], q[1]); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); mx.lineWidth = 1.2 * sc; mx.stroke(); }
     for (const b of map.buildings) { mx.beginPath(); b.p.forEach((q, i) => { const [u, v] = P(q[0], q[1]); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); mx.lineWidth = 1.5 * sc; mx.stroke(); } }
   for (const q of W.flatGround || []) { mx.beginPath(); q.forEach(([x, z], i) => { const [u, v] = P(x, z); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); mx.lineWidth = 0.8 * sc; mx.stroke(); } // courts, sand, paving the landmarks laid
+  if (W.kenanPave) { mx.beginPath(); W.kenanPave.forEach(([x, z], i) => { const [u, v] = P(x, z); i ? mx.lineTo(u, v) : mx.moveTo(u, v); }); mx.closePath(); mx.fill(); }
   W.grassMask = MC;
   const mask = new THREE.CanvasTexture(MC); mask.flipY = false; mask.colorSpace = THREE.NoColorSpace; mask.minFilter = mask.magFilter = THREE.NearestFilter; mask.generateMipmaps = false;
   const U = { uCam: { value: new THREE.Vector2() }, uG: { value: G }, uR: { value: R }, uMask: { value: mask }, uSize: { value: W.size }, uWind: wind };
@@ -96,7 +97,7 @@ export function buildBladeGrass(scene, hi = true, map = null) {
         for (int k = 0; k < 4; k++) { vec2 o = vec2(k == 0 ? 0.45 : k == 1 ? -0.45 : 0.0, k == 2 ? 0.45 : k == 3 ? -0.45 : 0.0);
           vec3 mc = texture2D(uMask, (wp + o + uSize * 0.5) / uSize).rgb; lawn *= step(0.09, mc.g - mc.r) * step(0.09, mc.g - mc.b); }
         float d = length(wp - uCam), fade = 1.0 - smoothstep(uR * 0.55, uR * 0.98, d);
-        float hgt = (0.26 + 0.38 * h1(id + 3.1)) * lawn * fade;
+        float hgt = (0.15 + 0.2 * h1(id + 3.1)) * lawn * fade; // short, fine lawn grass
         float a = h1(id + 9.7) * 6.2832, ca = cos(a), sa = sin(a);
         vec3 transformed = vec3(position.x * ca - position.z * sa, position.y * hgt, position.x * sa + position.z * ca);
         float w = sin(uWind * 1.8 + wp.x * 0.33 + wp.y * 0.21) + 0.45 * sin(uWind * 3.3 + wp.x * 0.9 - wp.y * 0.6);
