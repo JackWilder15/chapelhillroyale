@@ -344,7 +344,14 @@ const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
 export function damageTree(ob, amt) {
   const t = ob && ob.tree; if (!t || t.hp <= 0) return false;
   t.hp -= amt; const M = W.treeMeshes; if (!M) return false;
-  if (t.hp > 0) { const k = 0.55 + 0.45 * t.hp / t.max, c = new THREE.Color(); for (let j = t.leaves[0]; j < t.leaves[1]; j++) { M.leaf.getColorAt(j, c); M.leaf.setColorAt(j, c.multiplyScalar(0.985 + 0.015 * k)); } if (M.leaf.instanceColor) M.leaf.instanceColor.needsUpdate = true; return false; }
+  if (t.hp > 0) { // like walls and builds: the tree reddens as it is chopped (leaves, trunk and limbs)
+    const k = Math.max(0, t.hp / t.max), tint = new THREE.Color(1, 0.5 + 0.5 * k, 0.45 + 0.55 * k), c = new THREE.Color();
+    if (!t.leafBase) { t.leafBase = []; for (let j = t.leaves[0]; j < t.leaves[1]; j++) { M.leaf.getColorAt(j, c); t.leafBase.push(c.clone()); } }
+    for (let j = t.leaves[0]; j < t.leaves[1]; j++) M.leaf.setColorAt(j, c.copy(t.leafBase[j - t.leaves[0]]).multiply(tint).lerp(tint, 0.25 * (1 - k)));
+    if (M.leaf.instanceColor) M.leaf.instanceColor.needsUpdate = true;
+    for (const [mesh, a, b] of [[M.trunk, t.i, t.i + 1], [M.limb, t.limbs[0], t.limbs[1]]]) { if (!mesh.instanceColor) { for (let j = 0; j < mesh.count; j++) mesh.setColorAt(j, c.set(1, 1, 1)); }
+      for (let j = a; j < b; j++) mesh.setColorAt(j, tint); mesh.instanceColor.needsUpdate = true; }
+    return false; }
   M.trunk.setMatrixAt(t.i, _zero); M.trunk.instanceMatrix.needsUpdate = true;
   for (const [mesh, r] of [[M.limb, t.limbs], [M.leaf, t.leaves], [M.pine, t.pines]]) { for (let j = r[0]; j < r[1]; j++) mesh.setMatrixAt(j, _zero); mesh.instanceMatrix.needsUpdate = true; }
   if (t.litter >= 0) { M.litter.setMatrixAt(t.litter, _zero); M.litter.instanceMatrix.needsUpdate = true; }
@@ -769,9 +776,9 @@ function buildBuildings(map, scene) {
       const frame = M4.clone().compose(V.set(sg.x - sg.nx * 0.02, 0, sg.z - sg.nz * 0.02), Q.setFromAxisAngle(UP, Math.atan2(sg.nx, sg.nz)), S1);
       const darkC = new THREE.Color('#3c4248'), glassC = new THREE.Color('#9fc4dc');
       // the frame lines the edges of the 2.8 m wall opening: nothing (no sidelights, no glass) stands in the doorway itself
-      for (const s of [-1, 1]) put(entS, new THREE.BoxGeometry(0.12, 2.75, 0.14), darkC, s * 1.42, 1.375, 0.05, frame);
-      put(entS, new THREE.BoxGeometry(2.96, 0.14, 0.14), darkC, 0, 2.75, 0.05, frame);
-      put(entG, new THREE.BoxGeometry(2.72, 0.36, 0.04), glassC, 0, 3.0, 0.03, frame);
+      for (const s of [-1, 1]) put(entS, new THREE.BoxGeometry(0.12, 3.0, 0.14), darkC, s * 1.42, 1.5, 0.05, frame);
+      put(entS, new THREE.BoxGeometry(2.96, 0.16, 0.14), darkC, 0, 2.92, 0.05, frame); // top bar meets the brick lintel (the opening is 3.0 m tall): no gap above it
+      void glassC;
       put(entS, new THREE.BoxGeometry(3.0, 0.1, 0.8), new THREE.Color('#bdb8ae'), 0, 0.05, 0.45, frame);  // step
       if (sg.n && sg.n !== 'UNC Student Stores') { // engraved name band over every door of the building
         // the engraved stone name band (same lettering as the carved entries), set over the door frame
