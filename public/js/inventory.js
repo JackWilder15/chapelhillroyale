@@ -47,7 +47,7 @@ function pic(it, el) {
   const u = itemPic(it); if (u) { el.innerHTML = `<img src="${u}" alt="">`; return; }
   const t = setInterval(() => { const v = itemPic(it); if (v !== null) { clearInterval(t); if (v) el.innerHTML = `<img src="${v}" alt="">`; else el.textContent = itemName(it); } }, 150);
 }
-const cardCol = it => it.r !== undefined && WEAPONS[it.id] ? CARD[1 + Math.min(it.r, 3)] : CARD[0];
+export const cardCol = it => it.r !== undefined && WEAPONS[it.id] ? CARD[1 + Math.min(it.r, 3)] : CARD[0];
 const stars = it => '★'.repeat(it.r !== undefined ? it.r + 1 : 1);
 const countOf = it => WEAPONS[it.id] && !WEAPONS[it.id].melee ? `${it.mag} <span style="font-size:13px;opacity:.85">▮▮</span>` : it.n ? it.n : '';
 const kindOf = it => WEAPONS[it.id] ? 'Weapon' : USES[it.id] ? 'Consumable' : 'Item';
