@@ -863,7 +863,7 @@ function itemMesh(it) {
 }
 export function dropItem(it, x, y, z) {
   const mesh = itemMesh(it); mesh.position.set(x, y, z); lootGroup.add(mesh);
-  const e = { it, pos: mesh.position, mesh, spin: rand(0, 6) }; loot.items.push(e); return e;
+  const e = { it, pos: mesh.position, mesh, spin: rand(0, 6), indoor: y > 0.3 || insideBuilding(x, z) }; loot.items.push(e); return e;
 }
 export function removeItem(e) { lootGroup.remove(e.mesh); const i = loot.items.indexOf(e); if (i >= 0) loot.items.splice(i, 1); }
 function scatter(a, it, i, n) { const ang = i / Math.max(1, n) * Math.PI * 2; dropItem(it, a.pos.x + Math.cos(ang) * 1.4, a.pos.y, a.pos.z + Math.sin(ang) * 1.4); }
@@ -920,7 +920,7 @@ export function spawnLoot(map) {
   const free = (x, z) => x > b[0] + 2 && x < b[2] - 2 && z > b[1] + 2 && z < b[3] - 2 && inPlay(x, z) && !insideBuilding(x, z) && !nearTree(x, z);
   const addChest = (x, y, z, yaw, botOk = true) => {
     const mesh = chestMesh(); mesh.position.set(x, y, z); mesh.rotation.y = yaw; lootGroup.add(mesh);
-    loot.chests.push({ pos: mesh.position, mesh, open: false, yaw, botOk });
+    loot.chests.push({ pos: mesh.position, mesh, open: false, yaw, botOk, indoor: y > 0.3 || insideBuilding(x, z) });
   };
   // chests beside building walls
   const polys = [...W.footprints, ...W.polys.filter(p => p.y0 === 0 && p.h > 3.5)];
@@ -943,9 +943,15 @@ export function spawnLoot(map) {
   for (const sp of W.spots) if (sp.chest) addChest(sp.x, sp.y, sp.z, rand(0, 6.28), false); // every other house room
   // the Study Center: a chest at every loot spot it has, plus extra ones around each
   for (const sp of W.spots) if (!sp.chest && sp.bid && sp.bid.lm === 'battle') for (let k = 0; k < 3; k++) { const a = rand(0, 6.28) + k * 2.09, r = k ? 2.0 : 1.2; addChest(sp.x + Math.cos(a) * r, sp.y, sp.z + Math.sin(a) * r, rand(0, 6.28), false); }
-  const spots = W.spots.filter(sp => !sp.chest && !(sp.bid && sp.bid.lm === 'battle')).sort(() => Math.random() - 0.5);
-  spots.slice(0, 400).forEach(sp => { const a = rand(0, 6.28); addChest(sp.x + Math.cos(a) * 1.3, sp.y, sp.z + Math.sin(a) * 1.3, rand(0, 6.28), false); });
-  spots.slice(400, 540).forEach(sp => { const a = rand(0, 6.28), q = Math.random(); dropItem(q < 0.33 ? randomWeapon() : randomUse(), sp.x + Math.cos(a) * 1.2, sp.y, sp.z + Math.sin(a) * 1.2); });
+  // Fortnite-style: chest spawn points in the rooms of every building, each with about a 50% chance; every building gets
+  // at least two (in different rooms, on different floors where it has them), at most seven
+  const byB = new Map(); for (const sp of W.spots) if (!sp.chest && !(sp.bid && sp.bid.lm === 'battle')) { const k = sp.bid || sp; (byB.get(k) || byB.set(k, []).get(k)).push(sp); }
+  const rest = [];
+  for (const list of byB.values()) { list.sort(() => Math.random() - 0.5); list.sort((p, q) => (p.level || 0) - (q.level || 0) === 0 ? 0 : Math.random() - 0.5);
+    let n = 0; for (const sp of list) { const want = n < 2 || (n < 7 && Math.random() < 0.5);
+      if (want && !loot.chests.some(c => Math.abs(c.pos.y - sp.y) < 2 && Math.hypot(c.pos.x - sp.x, c.pos.z - sp.z) < 4)) { const a = rand(0, 6.28); addChest(sp.x + Math.cos(a) * 1.3, sp.y, sp.z + Math.sin(a) * 1.3, rand(0, 6.28), false); n++; } else rest.push(sp); } }
+  const spots = rest.sort(() => Math.random() - 0.5);
+  spots.slice(0, 200).forEach(sp => { const a = rand(0, 6.28), q = Math.random(); dropItem(q < 0.33 ? randomWeapon() : randomUse(), sp.x + Math.cos(a) * 1.2, sp.y, sp.z + Math.sin(a) * 1.2); });
   for (const c of W.fixedChests || []) addChest(c.x, c.y, c.z, c.yaw, false);
   // a random Gold gun always sits on top of the Old Well
   if (W.wellTop) { const id = pick(['ar', 'shotgun', 'smg', 'sniper']); dropItem({ id, r: 2, mag: WEAPONS[id].mag }, W.wellTop.x, W.wellTop.y, W.wellTop.z); }
@@ -1028,8 +1034,8 @@ export function updateLoot(dt) {
   }
   // only draw loot near the camera
   const cp = G.camera.position;
-  for (const e of loot.items) e.mesh.visible = Math.abs(e.pos.x - cp.x) < 140 && Math.abs(e.pos.z - cp.z) < 140;
-  for (const c of loot.chests) c.mesh.visible = Math.abs(c.pos.x - cp.x) < 150 && Math.abs(c.pos.z - cp.z) < 150;
+  for (const e of loot.items) { const r = e.indoor ? 40 : 110; e.mesh.visible = Math.abs(e.pos.x - cp.x) < r && Math.abs(e.pos.z - cp.z) < r && (!e.indoor || Math.abs(e.pos.y - cp.y) < 14); }
+  for (const c of loot.chests) { const r = c.indoor ? 40 : 150; c.mesh.visible = Math.abs(c.pos.x - cp.x) < r && Math.abs(c.pos.z - cp.z) < r && (!c.indoor || Math.abs(c.pos.y - cp.y) < 14); } // chests inside buildings only draw when you are close
 }
 
 // ---------------- grenades ----------------
