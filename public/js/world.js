@@ -244,6 +244,36 @@ export function addRealWindow(scene, ax, az, bx, bz, y0, y1, { frame = 0xf4f1ea,
 }
 
 
+
+/* facade tidy-up: signs, plaques, banners and trim that landmark modules hang on a wall often sit in the same plane as a
+   generic window (flicker) or cut through its frame. Every thin upright piece that overlaps a window opening is pushed out
+   so it hangs clear in front of the frame instead of fighting with it. */
+function declutterFacades(roots) {
+  const wins = W._wins || []; if (!wins.length) return 0;
+  const grid = new Map(), K = 8, key = (i, j) => i + ',' + j;
+  wins.forEach(w => { const L = Math.hypot(w.bx - w.ax, w.bz - w.az) || 1; w._d = [(w.bx - w.ax) / L, (w.bz - w.az) / L]; w._n = [-w._d[1], w._d[0]]; w._L = L;
+    const i = Math.floor((w.ax + w.bx) / 2 / K), j = Math.floor((w.az + w.bz) / 2 / K); (grid.get(key(i, j)) || grid.set(key(i, j), []).get(key(i, j))).push(w); });
+  const V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), ax = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; let moved = 0;
+  for (const root of roots) { root.updateMatrixWorld(true); root.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !o.parent || o.userData.isOutline) return; const gp = o.geometry.parameters || {}; let w, h, t;
+    if (o.geometry.type === 'PlaneGeometry') { w = gp.width; h = gp.height; t = 0; } else if (o.geometry.type === 'BoxGeometry') { w = gp.width; h = gp.height; t = gp.depth; } else return;
+    o.matrixWorld.decompose(V, Q, S); ax[0].set(1, 0, 0).applyQuaternion(Q); ax[1].set(0, 1, 0).applyQuaternion(Q); ax[2].set(0, 0, 1).applyQuaternion(Q);
+    const dims = [w * S.x, h * S.y, (t || 0) * S.z]; let up = -1; for (let i = 0; i < 3; i++) if (Math.abs(ax[i].y) > 0.95) up = i; if (up < 0) return;
+    const hor = [0, 1, 2].filter(i => i !== up); let wi = hor[0], ti = hor[1]; if (dims[wi] < dims[ti]) { wi = hor[1]; ti = hor[0]; }
+    const Wd = dims[wi], Hd = dims[up], T = dims[ti]; if (T > 0.5 || Wd > 12 || Hd > 8 || Wd < 0.25) return;
+    const n = ax[ti], ci = Math.floor(V.x / K), cj = Math.floor(V.z / K);
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const wn of grid.get(key(ci + di, cj + dj)) || []) {
+      if (Math.abs(n.x * wn._n[0] + n.z * wn._n[1]) < 0.95) continue;
+      const dist = (V.x - wn.ax) * wn._n[0] + (V.z - wn.az) * wn._n[1]; if (Math.abs(dist) > 0.45) continue;
+      const s = (V.x - wn.ax) * wn._d[0] + (V.z - wn.az) * wn._d[1]; if (s + Wd / 2 < 0.05 || s - Wd / 2 > wn._L - 0.05) continue;
+      if (V.y + Hd / 2 < wn.y0 + 0.05 || V.y - Hd / 2 > wn.y1 - 0.05) continue;
+      const sg = dist >= 0 ? 1 : -1, want = 0.24 + T / 2; if (Math.abs(dist) >= want) continue;
+      const push = (want - Math.abs(dist)) * sg, wp = V.clone().add(new THREE.Vector3(wn._n[0] * push, 0, wn._n[1] * push));
+      o.parent.updateMatrixWorld(true); o.position.copy(o.parent.worldToLocal(wp)); o.updateMatrixWorld(true); V.copy(wp); moved++; }
+  }); }
+  return moved;
+}
+
 function finishRealPanes(scene) {
   const P = W.realPanes || []; if (!P.length) return;
   const mat = W.paneMat || new THREE.MeshStandardMaterial({ color: 0x3f5f78, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
@@ -1642,6 +1672,7 @@ export function buildWorld(map, scene, hi) {
   try { buildManningRidge(scene, map); } catch (e) { console.warn('manning ridge', e); }
   try { buildCemetery(scene, map); } catch (e) { console.warn('cemetery', e); }
   try { buildLabs(scene, map); } catch (e) { console.warn('labs', e); }
+  try { W.facadeMoved = declutterFacades(scene.children.slice(lmStart)); } catch (e) { console.warn('declutter', e); }
   try { W.windowsMade = realizeFakeWindows(scene, scene.children.slice(lmStart), map); } catch (e) { console.warn('windows', e); }
   finishRealPanes(scene);
   try { W.mergedSaved = mergeStatic(scene, scene.children.slice(lmStart)); } catch (e) { console.warn('merge', e); }
