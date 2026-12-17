@@ -3,9 +3,9 @@
 // progress is untouched and comes straight back when you change the name.
 export const CHALLENGES = [
   { skin: 'frat',  who: 'Frat Boy',      title: 'RAGGHHHH',          desc: 'Drink 10 BORGs',                                           stat: 'borgs',      goal: 10, unit: 'BORGs', msg: "You've unlocked Frat Boy! RAGGHHHH!" },
-  { skin: 'coach', who: 'Coach',         title: 'Lombardi Trophy',   desc: 'Find a special item at a little known lookout spot',       stat: 'trophy',     goal: 1, msg: "You've unlocked Coach! Enjoy the view!" },
   { skin: 'soro',  who: 'Sorority Girl', title: 'Expensive Taste',   desc: 'Equip all four golden rarity weapons',                     stat: 'goldHeld',   goal: 4, unit: 'gold weapons at once', msg: "You've unlocked Sorority Girl! Gold looks good on you!" },
-  { skin: 'hoop',  who: 'Hooper',        title: 'Jordan Flu Game',   desc: 'Win a Chapel Hill Royale wearing the Special Air Jordans', stat: 'jordanWins', goal: 1, msg: "You've unlocked Hooper! A Flu Game for the ages!" },
+  { skin: 'coach', who: 'Coach',         title: 'Lombardi Trophy',   desc: 'Find a special item at a little known lookout spot',       stat: 'trophy',     goal: 1, msg: "You've unlocked Coach! Enjoy the view!" },
+  { skin: 'hoop',  who: 'Hooper',        title: 'Jordan Flu Game',   desc: 'Win a Chapel Hill Royale wearing the Special Air Jordans', stat: 'jordanWins', goal: 1, msg: "You've unlocked Hooper! You're the GOAT!" },
 ];
 const KEY = 'chr-progress';
 let P = {}; try { P = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { P = {}; }
