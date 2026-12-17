@@ -57,7 +57,10 @@ function mouthGeo(kind) {
     return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: false, curveSegments: 16 }); });
 }
 const HAIR_STYLES = ['bowl', 'buzz', 'part', 'curls'];
+// game server: no visible models, just an empty group whose named parts (head, arms, lid, ...) appear on first use
+function headlessModel() { const g = new THREE.Group(); g.userData = new Proxy({}, { get: (t, k) => { if (typeof k !== 'string') return undefined; if (!(k in t)) { const o = new THREE.Group(); g.add(o); t[k] = o; } return t[k]; }, set: (t, k, v) => { t[k] = v; return true; } }); return g; }
 export function makeCharacter(shirt, pants = 0x2f3b52, opt = {}) {
+  if (globalThis.HEADLESS) return headlessModel();
   const g = new THREE.Group(), outl = [], LINE = true;
   const of = opt.outfit, devil = !!opt.devil, hoop = of === 'hoop', frat = of === 'frat', coach = of === 'coach', soro = of === 'soro', suit = !!opt.suit && !devil, vest = !!opt.vest;
   const casual = !of && !suit && !devil && !vest && (opt.noCap || opt.bald || opt.longHair);
@@ -740,6 +743,7 @@ export function kill(t, src, cause) {
 
 // ---------------- loot ----------------
 export const loot = { items: [], chests: [] };
+let lootSeq = 0; // stable ids, so the game server and the browsers can name the same item or chest
 export const lootGroup = new THREE.Group();
 function weightedRarity(bias = 0, w = [70, 28, 2]) {
   let r = Math.random() * 100, i = 0; // gold (legendary) is very rare: 2% off the floor
@@ -853,6 +857,7 @@ export function itemModel(it) {
   return m;
 }
 function itemMesh(it) {
+  if (globalThis.HEADLESS) { const g = headlessModel(); g.userData.it = it; return g; }
   const g = new THREE.Group(), m = itemModel(it);
   m.position.y = 0.5; if (!it.kind) { const gun = !!WEAPONS[it.id]; m.scale.multiplyScalar(gun ? 1.45 : 1.45 * 0.75); m.position.y = gun ? 0.62 : 0.5; } /* everything but guns sits a quarter smaller */ g.add(m); // the same model as the item pictures, shown bigger so it reads like its icon
   const col = it.kind ? 0xffffff : new THREE.Color(RARITY[it.r ?? 0].c).getHex();
@@ -873,7 +878,7 @@ function itemMesh(it) {
 }
 export function dropItem(it, x, y, z) {
   const mesh = itemMesh(it); mesh.position.set(x, y, z); lootGroup.add(mesh);
-  const e = { it, pos: mesh.position, mesh, spin: rand(0, 6), indoor: y > 0.3 || insideBuilding(x, z) }; loot.items.push(e); return e;
+  const e = { id: ++lootSeq, it, pos: mesh.position, mesh, spin: rand(0, 6), indoor: y > 0.3 || insideBuilding(x, z) }; loot.items.push(e); return e;
 }
 export function removeItem(e) { lootGroup.remove(e.mesh); const i = loot.items.indexOf(e); if (i >= 0) loot.items.splice(i, 1); }
 function scatter(a, it, i, n) { const ang = i / Math.max(1, n) * Math.PI * 2; dropItem(it, a.pos.x + Math.cos(ang) * 1.4, a.pos.y, a.pos.z + Math.sin(ang) * 1.4); }
@@ -901,6 +906,7 @@ const chestMats = { wood: new THREE.MeshStandardMaterial({ color: 0x8d5a2b, roug
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 }); })(),
   spark: new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }) };
 function chestMesh() {
+  if (globalThis.HEADLESS) return headlessModel();
   const g = new THREE.Group(), box = (w, h, d, m, x, y, z, parent = g, line = true) => { const me = new THREE.Mesh(cgeo(`cb${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)), m); me.position.set(x, y, z); me.castShadow = true; parent.add(me);
     if (line) { const o = new THREE.Mesh(me.geometry, OUTLINE); o.scale.set(1 + 0.05 / w, 1 + 0.05 / h, 1 + 0.05 / d); me.add(o); } return me; };
   box(1.1, 0.58, 0.7, chestMats.wood, 0, 0.29, 0);
@@ -932,7 +938,7 @@ export function spawnLoot(map) {
   const free = (x, z) => x > b[0] + 2 && x < b[2] - 2 && z > b[1] + 2 && z < b[3] - 2 && inPlay(x, z) && !insideBuilding(x, z) && !nearTree(x, z);
   const addChest = (x, y, z, yaw, botOk = true) => {
     const mesh = chestMesh(); mesh.position.set(x, y, z); mesh.rotation.y = yaw; lootGroup.add(mesh);
-    loot.chests.push({ pos: mesh.position, mesh, open: false, yaw, botOk, indoor: y > 0.3 || insideBuilding(x, z) });
+    loot.chests.push({ id: ++lootSeq, pos: mesh.position, mesh, open: false, yaw, botOk, indoor: y > 0.3 || insideBuilding(x, z) });
   };
   // chests beside building walls
   const polys = [...W.footprints, ...W.polys.filter(p => p.y0 === 0 && p.h > 3.5)];

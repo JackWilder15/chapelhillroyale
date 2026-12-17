@@ -22,12 +22,12 @@ export function bump(k, n = 1) { const b = P[k] || 0; P[k] = b + n; changed(k, b
 export function setMax(k, v) { const b = P[k] || 0; if (v <= b) return; P[k] = v; changed(k, b); }
 
 // the Challenges tab: one card per skin, hardest last, with a progress bar
-export function renderChallenges(el) {
+export function renderChallenges(el, pics = {}) {
   el.innerHTML = '';
   const cw = cheat(); if (cw) { const n = document.createElement('p'); n.className = 'chcheat'; n.textContent = 'Every skin is unlocked while you play as "poop". Change your name to go back to your own progress.'; el.append(n); }
   CHALLENGES.forEach((c, i) => {
     const have = Math.min(c.goal, P[c.stat] || 0), done = have >= c.goal, card = document.createElement('div'); card.className = 'chcard' + (done ? ' done' : '');
-    card.innerHTML = `<div class="chtop"><b>${c.title}</b><span class="chskin">${c.who}</span></div>
+    card.innerHTML = `<div class="chtop">${pics[c.skin] ? `<img class="chpic" src="${pics[c.skin]}" alt="">` : ''}<b>${c.title}</b><span class="chskin">${c.who}</span></div>
       <p>${c.desc}</p><div class="chbar"><i style="width:${Math.round(have / c.goal * 100)}%"></i></div>
       <small>${done ? '✓ Unlocked' : `${have} / ${c.goal}${c.unit ? ' ' + c.unit : ''}`}</small>`;
     el.append(card);
