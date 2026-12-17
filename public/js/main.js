@@ -9,7 +9,6 @@ import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeap
 import { makeBots, updateBot, RMP, deptOf } from './bots.js';
 import { PHASES, newStorm as newStormRules, stepStorm, newBus, busPos as busPosR, busOverMap as busOverMapR, leaveBus } from './match.js';
 import { initChallenges, isUnlocked, bump, setMax, renderChallenges, cheat, earnedSkin } from './challenges.js';
-const SKIN_PICS = {}; // skin headshots, drawn with the cast portraits
 import { makeNPCs, placeNPCs, updateNPC, talkTo, onNPCKilled, quadCenter } from './npcs.js';
 // side-view item icons for the hotbar (original simple silhouettes)
 const SV = (body, vb = '0 0 64 32') => `<svg class="ic" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
@@ -885,9 +884,6 @@ function npcPortraits() {
     for (const [id, shirt, opt] of [['boss', 0x0b2a6f, { devil: true, horns: true, bald: true, skin: 0x3d74d9 }], ['marta', 0x2e7d32, { skin: 0xc68642, hair: 0x1f140e, longHair: true, noCap: true }], ['madison', 0x13294b, { bald: true, skin: 0xffdbac }], ['chancellor', 0x2b2f38, { suit: 0x2b2f38, tie: 0x4b9cd3, noCap: true, hair: 0x9a9a9a, skin: 0xffdbac }], ['whiz', 0x26282d, { suit: 0x1f2125, vest: true, noCap: true, skin: 0x8d5524, locs: true, hair: 0x1a1410 }], ['rita', 0x26282d, { suit: 0x1f2125, vest: true, noCap: true, skin: 0x8d5524, female: true, femHair: 'pony', hair: 0x111111 }]]) {
       const ch = makeCharacter(shirt, undefined, opt); sc.add(ch); r.render(sc, cam); $('pic-' + id).src = r.domElement.toDataURL(); sc.remove(ch);
     }
-    // headshots of the unlockable skins for the Challenges page
-    for (const [o2, shirt] of [['frat', 0xf48fb1], ['soro', 0xb9bcc0], ['coach', 0xf4f4f2], ['hoop', CAROLINA]]) {
-      const ch = makeCharacter(shirt, undefined, { outfit: o2, skin: SKIN_TONES.medium, hair: 0x2b1d14, female: o2 === 'soro' }); sc.add(ch); r.render(sc, cam); SKIN_PICS[o2] = r.domElement.toDataURL(); sc.remove(ch); }
     r.dispose(); r.forceContextLoss?.();
   } catch (e) { console.warn('portraits', e); }
 }
@@ -957,7 +953,7 @@ document.querySelectorAll('#outfitPick button').forEach(b => b.onclick = () => {
   G.settings.outfit = b.dataset.v; saveSettings(); showSkin(); lobbyChar(); });
 G.onStat = k => { if (k === 'borg' && !cheat()) bump('borgs'); };
 initChallenges({ name: () => G.settings.name, onUnlock: c => { banner(c.msg, `${c.title} complete`); refreshLocks(); } });
-document.querySelector('[data-open="chalModal"]')?.addEventListener('click', () => renderChallenges($('chalList'), SKIN_PICS));
+document.querySelector('[data-open="chalModal"]')?.addEventListener('click', () => renderChallenges($('chalList'), Object.fromEntries([...document.querySelectorAll('#outfitPick button')].map(b => [b.dataset.v, b.querySelector('b')?.getAttribute('style') || '']))));
 refreshLocks();
 document.querySelectorAll('#bodyPick button').forEach(b => b.onclick = () => { if (b.disabled) return; G.settings.body = b.dataset.v; saveSettings(); showSkin(); lobbyChar(); });
 document.querySelectorAll('#skinPick button').forEach(b => b.onclick = () => { G.settings.skin = b.dataset.v; saveSettings(); showSkin(); lobbyChar(); });
