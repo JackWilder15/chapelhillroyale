@@ -98,6 +98,11 @@ export function damagePiece(p, dmg) {
   const k = Math.max(0.35, p.hp / BUILD_HP); p.m.material.color.setRGB(1, k * 0.9 + 0.1, k * 0.8 + 0.2);
   if (p.hp <= 0) removePiece(p);
 }
+// every build piece within r of a point (blast damage): distance is measured to the nearest point of the piece, not its centre
+const _bb = new THREE.Box3();
+export function blastBuilds(pos, r, dmg) {
+  for (const p of [...pieces.values()]) { _bb.setFromObject(p.m); const d = _bb.distanceToPoint(pos); if (d <= r) damagePiece(p, dmg * (1 - 0.5 * d / r)); }
+}
 export function removePiece(p) {
   pieces.delete(p.key); buildGroup.remove(p.g); p.m.material.dispose();
   for (const c of p.cells) { const l = cells.get(c); if (l) { const i = l.indexOf(p); if (i >= 0) l.splice(i, 1); } }

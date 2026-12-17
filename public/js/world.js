@@ -24,6 +24,7 @@ import { buildBoshamer, buildKarenShelton, buildPracticeFields, buildVolleyball 
 import { buildDorrance, buildHooker } from './fields.js';
 import { buildOldEast } from './oldeast.js';
 import { buildHintonCourts } from './courts.js';
+import { buildCarroll } from './carroll.js';
 import { buildMemorial } from './memorial.js';
 import { buildPhillips } from './phillips.js';
 import { buildPeabody } from './peabody.js';
@@ -1768,6 +1769,9 @@ export function buildWorld(map, scene, hi) {
   try { buildLabs(scene, map); } catch (e) { console.warn('labs', e); }
   try { buildLoudermilk(scene, map); } catch (e) { console.warn('loudermilk', e); }
   try { buildHintonCourts(scene); } catch (e) { console.warn('hinton courts', e); }
+  // Carroll Hall and its twin Manning Hall, porticoes facing each other across Polk Place
+  { const cb = map.buildings.find(b => b.n === 'Carroll Hall'); if (cb) try { buildCarroll(scene, cb, [-64.1, 174.4], [-45.3, 215.7], [0.9101, -0.4143]); } catch (e) { console.warn('carroll', e); }
+    const mb = map.buildings.find(b => b.n === 'Manning Hall'); if (mb) try { buildCarroll(scene, mb, [138.3, 78.1], [153.4, 111.3], [-0.9101, 0.4143], 18.25 - 8.85, 18.25 + 8.85, 'M A N N I N G   H A L L'); } catch (e) { console.warn('manning', e); } }
   try { // flat ground pieces the landmarks laid (courts, sand, plazas, pitches, paving): no tall grass grows through them
     const out = [], bb = new THREE.Box3(), P = new THREE.Vector3();
     for (const r of scene.children.slice(lmStart)) { r.updateMatrixWorld(true); r.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (!b) return;

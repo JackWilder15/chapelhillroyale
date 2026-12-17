@@ -1,7 +1,7 @@
 // Inventory (Q): a full-screen panel in the style of the reference — RESOURCES (wood and each ammo type) above a LOADOUT
 // row of big rarity-coloured cards, with the hovered item's name, rarity and type along the bottom. The mouse is freed
 // while it is open: drag a card onto another to swap them, drag it out of the panel to drop it on the ground.
-import { RARITY, WEAPONS, USES, itemName } from './actors.js';
+import { RARITY, WEAPONS, USES, itemName, SPECIALS } from './actors.js';
 import { itemPic } from './itempics.js';
 
 let ctx = null, open = false, drag = null, hoverI = -1;
@@ -47,7 +47,7 @@ function pic(it, el) {
   const u = itemPic(it); if (u) { el.innerHTML = `<img src="${u}" alt="">`; return; }
   const t = setInterval(() => { const v = itemPic(it); if (v !== null) { clearInterval(t); if (v) el.innerHTML = `<img src="${v}" alt="">`; else el.textContent = itemName(it); } }, 150);
 }
-export const cardCol = it => it.r !== undefined && WEAPONS[it.id] ? CARD[1 + Math.min(it.r, 3)] : CARD[0];
+export const cardCol = it => SPECIALS[it.id] ? CARD[4] /* Air Jordans + the scooter: the same red card as the Duke AR */ : it.r !== undefined && WEAPONS[it.id] ? CARD[1 + Math.min(it.r, 3)] : CARD[0];
 const stars = it => '★'.repeat(it.r !== undefined ? it.r + 1 : 1);
 const countOf = it => WEAPONS[it.id] && !WEAPONS[it.id].melee ? `${it.mag} <span style="font-size:13px;opacity:.85">▮▮</span>` : it.n ? it.n : '';
 const kindOf = it => WEAPONS[it.id] ? 'Weapon' : USES[it.id] ? 'Consumable' : 'Item';

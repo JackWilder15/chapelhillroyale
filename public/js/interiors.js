@@ -23,8 +23,9 @@ export class GeoBuf {
     const P = (s, side, y) => [ax + dx * s + nx * side, y, az + dz * s + nz * side];
     const u1 = u0 + L, inn = opts.inner;
     // two long faces
-    (inn && inn.sign === 1 ? inn.buf : this).quad(P(0, 1, y0), P(L, 1, y0), P(L, 1, y1), P(0, 1, y1), [-dz, 0, dx], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], inn && inn.sign === 1 ? inn.col : col);
-    (inn && inn.sign === -1 ? inn.buf : this).quad(P(L, -1, y0), P(0, -1, y0), P(0, -1, y1), P(L, -1, y1), [dz, 0, -dx], [[u1, v0], [u0, v0], [u0, v1], [u1, v1]], inn && inn.sign === -1 ? inn.col : col);
+    const in1 = inn && (inn.sign === 1 || inn.both), in2 = inn && (inn.sign === -1 || inn.both);
+    (in1 ? inn.buf : this).quad(P(0, 1, y0), P(L, 1, y0), P(L, 1, y1), P(0, 1, y1), [-dz, 0, dx], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], in1 ? inn.col : col);
+    (in2 ? inn.buf : this).quad(P(L, -1, y0), P(0, -1, y0), P(0, -1, y1), P(L, -1, y1), [dz, 0, -dx], [[u1, v0], [u0, v0], [u0, v1], [u1, v1]], in2 ? inn.col : col);
     // ends and top
     /* end caps carry on the face's own texture mapping, so brick wraps round corners (no thin squeezed mortar strip that shimmers white) */
     this.quad(P(0, -1, y0), P(0, 1, y0), P(0, 1, y1), P(0, -1, y1), [-dx, 0, -dz], [[u0 - t, v0], [u0, v0], [u0, v1], [u0 - t, v1]], col);
@@ -225,7 +226,9 @@ const FLOORS = ['#b98b5e', '#c9b48f', '#a8a196', '#bfae94', '#9c8a74']; // wood,
 const ROOMWALLS = ['#efe6d6', '#e6eef5', '#f3e3d3', '#e8f0e0', '#f0e6f2'];
 
 // Build one hollow building into the shared buffers. Returns loot spots [{x,y,z}]
+let curBName = ''; // the building being furnished (a few rooms are laid out per building)
 export function buildHollow(b, bufs, indoor) {
+  curBName = b.n || '';
   const P = b.p, f = frame(P), PL = P.map(f.toL);
   const n = (b.lib || b.use === 'hall' || b.use === 'gym' || b.use === 'weights' || b.use === 'memorial') ? 1 : Math.max(1, Math.floor(b.h / 4.3)), H = b.h / n; // auditoriums, churches and gyms are one tall room // floors at least ~4.3 m tall
   const wallC = bufs.wallC, segs = [];
@@ -321,8 +324,10 @@ export function buildHollow(b, bufs, indoor) {
       // which long face points inside? (+1 = the face on the left of a->c)
       const lnx = -(c[1] - a[1]) / Ls, lnz = (c[0] - a[0]) / Ls, mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
       const sign = pointInPoly(mx + lnx * 0.5, mz + lnz * 0.5, P) ? 1 : -1;
+      // a wall whose outside is actually inside a neighbouring building (shared or overlapping footprints): plaster on both faces, never brick indoors
+      const ox = mx - lnx * sign * 0.6, oz = mz - lnz * sign * 0.6, shared = (bufs.blockers || []).some(q => q !== b.p && pointInPoly(ox, oz, q));
       wallWithGaps(bufs.ext, segs, a, c, y0, y1 + (i % 3) * 0.004, EXT_T + (i % 3) * 0.012, wallC, gaps, uo,
-        { vs: 1 / H, windows: bufs.windows, inner: bufs.extInner ? { buf: bufs.extInner, col: bufs.innerC, sign } : null }); uo += Ls; // offsets stop corner flicker
+        { vs: 1 / H, windows: bufs.windows, inner: bufs.extInner ? { buf: bufs.extInner, col: bufs.innerC, sign, both: shared } : null }); uo += Ls; // offsets stop corner flicker
     }
     // interior walls (the mapped floor plans replace the generated ones)
     const lvLines = indoor ? (indoor[L] || []) : lines;
@@ -532,23 +537,39 @@ function furnishRoom(bufs, f, sp, y0, use, extDoors = []) {
     }
     return;
   }
-  if (use === 'gym') { // hardwood court with lines, hoops at both ends, a run of bleachers
-    // courts (full size if they fit, else smaller), as central as possible; big gyms get two
-    /* pack the floor: full-size courts first, row by row with a 2 m run-off between them, then smaller courts in what's left */
+  if (use === 'gym') { // hardwood courts with white lines, hoops at both ends, a run of bleachers
+    /* pack the floor: full-size courts first, row by row with a 2 m run-off between them, then smaller courts in what's left.
+       Woollen runs its courts the other way (across the hall), two side by side */
+    const rot = /Woollen/.test(curBName || '');
     const courts = [], hit = (a0, a1, b0, b1) => courts.some(c => a0 < c[1] + 2 && a1 > c[0] - 2 && b0 < c[3] + 2 && b1 > c[2] - 2);
-    for (const [CW, CD] of [[28, 15], [22, 12], [15, 9]]) {
+    for (const [L0, D0] of [[28, 15], [22, 12], [15, 9]]) { const CW = rot ? D0 : L0, CD = rot ? L0 : D0;
       for (let tv = v0 + 1.5; tv + CD < v1 - 1.2; tv += 1) for (let tu = u0 + 1.5; tu + CW < u1 - 1.2; tu += 1) {
         if (courts.length >= 24) break;
         if (hit(tu, tu + CW, tv, tv + CD) || !ok(tu - 0.8, tu + CW + 0.8, tv - 0.8, tv + CD + 0.8, 0.2) || nearDoor(tu, tu + CW, tv, tv + CD, 0.6)) continue;
         courts.push([tu, tu + CW, tv, tv + CD]); tu += CW + 2 - 1; } }
-    const dense = courts.length > 2;
-    const found = courts.length > 0;
-    for (const [cu0, cu1, cv0, cv1] of courts) { const vm = (cv0 + cv1) / 2, cm = (cu0 + cu1) / 2;
-      B(cu0, cu1, cv0, cv1, 0.02, 0.06, '#d2a46a'); { const LW = Math.min(4.9, (cv1 - cv0) * 0.33), LD = Math.min(5.8, (cu1 - cu0) * 0.21); for (const [a, b] of [[cu0, cu0 + LD], [cu1 - LD, cu1]]) B(a, b, vm - LW / 2, vm + LW / 2, 0.06, 0.065, '#2f6fb0'); B(cm - 1.8, cm + 1.8, vm - 1.8, vm + 1.8, 0.06, 0.065, '#2f6fb0'); } // painted keys and centre
-      for (const [a0, a1, c0, c1] of [[cu0, cu1, cv0, cv0 + 0.08], [cu0, cu1, cv1 - 0.08, cv1], [cu0, cu0 + 0.08, cv0, cv1], [cu1 - 0.08, cu1, cv0, cv1], [cm - 0.04, cm + 0.04, cv0, cv1]]) B(a0, a1, c0, c1, 0.06, 0.07, '#ffffff');
-      for (const [eu, s] of [[cu0 + 0.3, 1], [cu1 - 0.3, -1]]) { B(eu - 0.08, eu + 0.08, vm - 0.08, vm + 0.08, 0, 3.4, '#4a4f55'); const bu = eu + s * 0.5; B(Math.min(bu, bu + s * 0.05), Math.max(bu, bu + s * 0.05), vm - 0.9, vm + 0.9, 2.9, 3.95, '#f5f5f2'); B(Math.min(eu, bu), Math.max(eu, bu), vm - 0.05, vm + 0.05, 3.3, 3.38, '#4a4f55');
-        const ru = bu + s * 0.3; B(ru - 0.25, ru + 0.25, vm - 0.25, vm + 0.25, 3.03, 3.06, '#e2622b'); }
-      if (!dense) for (let k = 0; k < 4; k++) { const c0 = cv1 + 0.6 + k * 0.7; if (!nearDoor(cu0 + 2, cu1 - 2, c0, c0 + 0.7, 1.5)) B(cu0 + 2, cu1 - 2, c0, c0 + 0.7, 0, 0.45 + k * 0.45, k % 2 ? '#9aa3ad' : '#b7bec5'); } // bleachers (walk-through)
+    if (rot && courts.length) { // centre the set of courts in the hall
+      const mu0 = Math.min(...courts.map(c => c[0])), mu1 = Math.max(...courts.map(c => c[1])), mv0 = Math.min(...courts.map(c => c[2])), mv1 = Math.max(...courts.map(c => c[3]));
+      const du = ((u0 + u1) / 2 - (mu0 + mu1) / 2), dv = ((v0 + v1) / 2 - (mv0 + mv1) / 2);
+      if (courts.every(c => ok(c[0] + du - 0.8, c[1] + du + 0.8, c[2] + dv - 0.8, c[3] + dv + 0.8, 0.2))) for (const c of courts) { c[0] += du; c[1] += du; c[2] += dv; c[3] += dv; } }
+    const dense = courts.length > 2, found = courts.length > 0, W_ = '#ffffff';
+    for (const [cu0, cu1, cv0, cv1] of courts) {
+      const along = (cu1 - cu0) < (cv1 - cv0); // true: the court's length runs along v
+      // R(a0, a1, c0, c1, ...): a box in court coordinates (a along the length from one baseline, c across from one sideline)
+      const R = (a0, a1, c0, c1, y0, y1, col) => along ? B(cu0 + c0, cu0 + c1, cv0 + a0, cv0 + a1, y0, y1, col) : B(cu0 + a0, cu0 + a1, cv0 + c0, cv0 + c1, y0, y1, col);
+      const CL = along ? cv1 - cv0 : cu1 - cu0, CWd = along ? cu1 - cu0 : cv1 - cv0, cm = CL / 2, vm = CWd / 2, t = 0.08;
+      B(cu0, cu1, cv0, cv1, 0.02, 0.06, '#d2a46a');
+      const line = (a0, a1, c0, c1) => R(a0, a1, c0, c1, 0.06, 0.07, W_);
+      line(0, CL, 0, t); line(0, CL, CWd - t, CWd); line(0, t, 0, CWd); line(CL - t, CL, 0, CWd); line(cm - t / 2, cm + t / 2, 0, CWd); // boundary + half-court
+      const LW = Math.min(4.9, CWd * 0.33), LD = Math.min(5.8, CL * 0.21);
+      for (const [a, d] of [[0, 1], [CL, -1]]) { const a1 = a + d * LD, lo = Math.min(a, a1), hi = Math.max(a, a1);
+        line(lo, hi, vm - LW / 2, vm - LW / 2 + t); line(lo, hi, vm + LW / 2 - t, vm + LW / 2); line(Math.min(a1, a1 - d * t), Math.max(a1, a1 - d * t), vm - LW / 2, vm + LW / 2); // the key, outlined
+        for (let k = 0; k < 14; k++) { const q = Math.PI * (k / 13 - 0.5), x = a1 + d * Math.cos(q) * 1.8, y = vm + Math.sin(q) * 1.8; line(x - 0.07, x + 0.07, y - 0.07, y + 0.07); } } // free-throw half-circle
+      for (let k = 0; k < 24; k++) { const q = k / 24 * Math.PI * 2, x = cm + Math.cos(q) * 1.8, y = vm + Math.sin(q) * 1.8; line(x - 0.07, x + 0.07, y - 0.07, y + 0.07); } // centre circle
+      for (const [ea, sg] of [[0.3, 1], [CL - 0.3, -1]]) { R(ea - 0.08, ea + 0.08, vm - 0.08, vm + 0.08, 0, 3.4, '#4a4f55'); const ba = ea + sg * 0.5;
+        R(Math.min(ba, ba + sg * 0.05), Math.max(ba, ba + sg * 0.05), vm - 0.9, vm + 0.9, 2.9, 3.95, '#f5f5f2'); R(Math.min(ea, ba), Math.max(ea, ba), vm - 0.05, vm + 0.05, 3.3, 3.38, '#4a4f55');
+        const ra = ba + sg * 0.3; R(ra - 0.25, ra + 0.25, vm - 0.25, vm + 0.25, 3.03, 3.06, '#e2622b'); }
+      if (!dense) for (let k = 0; k < 4; k++) { const c0 = CWd + 0.6 + k * 0.7; const [x0, x1, z0, z1] = along ? [cu0 + c0, cu0 + c0 + 0.7, cv0 + 2, cv1 - 2] : [cu0 + 2, cu1 - 2, cv0 + c0, cv0 + c0 + 0.7];
+        if (!nearDoor(x0, x1, z0, z1, 1.5) && ok(x0, x1, z0, z1, 0.2)) B(x0, x1, z0, z1, 0, 0.45 + k * 0.45, k % 2 ? '#9aa3ad' : '#b7bec5'); } // bleachers (walk-through)
     }
     if (!found) for (let u = u0 + 1; u < u1 - 2; u += 4) for (let v = v0 + 1; v < v1 - 1.5; v += 3) { B(u, u + 1.6, v, v + 0.5, 0, 0.5, '#3a4048'); B(u + 2.2, u + 2.5, v, v + 0.9, 0, 1.4, '#55606b'); } // benches + weight racks
     return;

@@ -1,7 +1,7 @@
 // Players & bots: models, movement physics, weapons, damage, loot
 import { THREE, G, toon, textTexture, CAROLINA, NAVY, GRAVITY, PLAYER_R, PLAYER_H, rand, randi, pick, clamp, sfx } from './core.js';
 import { W, collide, surfaceAt, ceilingAt, rayWorld, insideBuilding, pointInPoly, breakGlass, breakGlassNear, damageWall, damageWallsNear, damageTree, inPlay } from './world.js';
-import { buildSurface, collideBuilds, buildCeiling, rayBuilds, damagePiece } from './builds.js';
+import { buildSurface, collideBuilds, buildCeiling, rayBuilds, damagePiece, blastBuilds } from './builds.js';
 
 // three rarities; damage climbs ~6-10% per step and reloads get a little faster (small edges, not one-shot upgrades)
 export const RARITY = [
@@ -1130,9 +1130,6 @@ function explode(n) {
     const dir = c.clone().sub(pos).normalize(); if (rayWorld(pos, dir, d) < d - 0.3) continue; // walls block the blast
     damage(a, T.dmg * (1 - 0.6 * d / T.radius), by, false);
   }
-  for (let k = 0; k < 16; k++) { // blast wrecks nearby builds
-    const d = new THREE.Vector3(Math.cos(k * 0.785), k < 8 ? 0.15 : -0.6, Math.sin(k * 0.785)).normalize();
-    const bh = rayBuilds(pos, d, T.radius * 0.6); if (bh) damagePiece(bh.piece, 120);
-  }
+  blastBuilds(pos, T.radius, 160); // the blast damages every build piece around it (more up close), not just the ones a few rays happen to hit
 }
 export function clearGrenades() { for (const n of nades) { G.scene.remove(n.m); for (const s of n.trail || []) G.scene.remove(s); } nades.length = 0; }

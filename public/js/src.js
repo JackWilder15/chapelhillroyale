@@ -13,7 +13,12 @@ export function buildSRC(scene, b, A, B) {
   const glass = new THREE.MeshStandardMaterial({ color: 0x1b2630, roughness: 0.1, metalness: 0.55 }), metal = 0x4a5157, BRICK = 0x8f4a38, LIME = 0xd6cfc0;
   // dark glass curtain wall across the middle of the front, two storeys, with black mullions
   const hw = Math.min(9, L / 2 - 2.6), g0 = L / 2 - hw, g1 = L / 2 + hw, GH = 8.5;
-  bx(g0, g1, 0.05, GH, 0.3, 0.38, glass);
+  // the curtain wall stops at the two doorways (open, with clear glass door leaves you can see through), dark glass everywhere else
+  const doors = [L / 2 - 4.6, L / 2 + 4.6], DH = 2.75;
+  bx(g0, g1, DH, GH, 0.3, 0.38, glass);
+  { let s0 = g0; for (const d of doors) { if (d - 1.3 > s0) bx(s0, d - 1.3, 0.05, DH, 0.3, 0.38, glass); s0 = d + 1.3; } if (g1 > s0) bx(s0, g1, 0.05, DH, 0.3, 0.38, glass); }
+  { const clear = new THREE.MeshStandardMaterial({ color: 0xcfe6f2, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.2, depthWrite: false });
+    for (const d of doors) for (const sd of [-1, 1]) { const m = bx(d + sd * 1.25, d + sd * 0.08, 0.05, 2.6, 0.4, 0.43, clear); m.castShadow = false; m.renderOrder = 2; } } // clear glass door leaves in each doorway (walk-through, just glass to look at)
   for (let s = g0; s <= g1 + 0.01; s += 1.5) bx(s - 0.05, s + 0.05, 0.05, GH, 0.36, 0.48, 0x15191c);
   for (const y of [3.2, 5.9, GH]) bx(g0, g1, y - 0.05, y + 0.05, 0.36, 0.48, 0x15191c);
   // brick piers framing it, standing proud of the wall
