@@ -240,19 +240,23 @@ function lockFallback() {
   if (invOpen() || performance.now() < quietLockUntil) { G.paused = false; $('pause').classList.add('hidden'); return; }
   // the browser refuses a re-lock for about a second after Esc: stay paused and let the player click Resume again
   if (everLocked) { if (!locked && (G.phase === 'play' || G.phase === 'bus') && G.player?.alive) { G.paused = true; $('pause').classList.remove('hidden'); const b = $('resumeBtn'); b.textContent = 'Click to resume'; } return; }
-  // pointer lock refused (e.g. inside a sandboxed frame): steer with plain mouse movement + screen edges
+  // Safari (and others) only lock the mouse straight after a click, and a match can start seconds after Play was pressed:
+  // on a normal page that's never "unavailable", just ask for one click
+  if (!IN_FRAME) { if (!locked && (G.phase === 'play' || G.phase === 'bus') && G.player?.alive) { G.paused = true; $('pause').classList.remove('hidden'); $('resumeBtn').textContent = 'Click to play'; } return; }
+  // pointer lock refused inside an embedded frame (e.g. a preview): steer with plain mouse movement + screen edges
   if (lockFailed) return; lockFailed = true; G.paused = false; $('pause').classList.add('hidden');
   if (G.phase === 'play' || G.phase === 'bus') banner('Mouse lock unavailable', 'Move the mouse to aim · push it to the screen edge to keep turning · Esc pauses');
 }
+let IN_FRAME = true; try { IN_FRAME = window.self !== window.top; } catch (e) { }
 function requestLock() {
   if (lockFailed) { G.paused = false; $('pause').classList.add('hidden'); return; }
   try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(lockFallback); } catch (e) { lockFallback(); }
-  setTimeout(() => { if (!locked && (G.phase === 'play' || G.phase === 'bus')) lockFallback(); }, 700);
+  setTimeout(() => { if (!locked && (G.phase === 'play' || G.phase === 'bus')) lockFallback(); }, 1500); // Safari can take a moment to grant it
 }
 document.addEventListener('pointerlockerror', lockFallback);
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
-  if (locked) { everLocked = true; $('resumeBtn').textContent = 'Resume'; }
+  if (locked) { everLocked = true; lockFailed = false; $('resumeBtn').textContent = 'Resume'; } // a lock that arrives late still wins
   if (lockFailed) return;
   const inGame = (G.phase === 'play' || G.phase === 'bus') && G.player?.alive && !invOpen(); // the inventory frees the mouse on purpose
   const quiet = performance.now() < quietLockUntil;
@@ -995,7 +999,7 @@ $('playBtn').onclick = async () => {
   refreshLocks(); audioInit();
   if (inParty()) { if (isLeader()) partyPlay(); else { const el = $('partyHint'); el.textContent = 'Waiting for the leader to press Play'; } return; } // a party starts together, when the leader says
   if (G.settings.difficulty !== 'peaceful' && !G.net && await onlineAvailable()) return startOnline(); // a game server is here: play online
-  newMatch(); requestLock();
+  requestLock(); newMatch(); // ask for the mouse first, while the Play click still counts (Safari is strict about that)
 };
 $('homeInput').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.settings.input = b.dataset.v; saveSettings(); inputHints(); });
 for (const id of ['diff', 'shad', 'inputMode']) $(id).addEventListener('click', e => {
