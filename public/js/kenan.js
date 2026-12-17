@@ -149,7 +149,11 @@ export function buildKenan(scene, field) {
     const yaw = Math.atan2(-tu, -tv) /* face the field centre */, bd = new THREE.Group(); bd.position.set(tu, th + 7.5, tv); bd.rotation.y = yaw + Math.PI; g.add(bd);
     const frame = new THREE.Mesh(new THREE.BoxGeometry(24, 13, 1.6), toon(0x13294b)); bd.add(frame);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(22.6, 11.3), new THREE.MeshBasicMaterial({ map: boardTex })); scr.position.z = -0.81; scr.rotation.y = Math.PI; bd.add(scr);
-    for (const x of [-7, 7]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), toon(0x55595e)); leg.position.set(x, -7.4, 0); bd.add(leg); } }
+    for (const x of [-7, 7]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), toon(0x55595e)); leg.position.set(x, -7.4, 0); bd.add(leg); }
+    // the top of the board is solid (you can land / build up onto it); the west board's top is where the Lombardi Trophy waits
+    { const a = yaw + Math.PI, ax = [Math.cos(a), -Math.sin(a)], az = [Math.sin(a), Math.cos(a)], C = (p, q) => toW(tu + ax[0] * p + az[0] * q, tv + ax[1] * p + az[1] * q), ty = th + 14;
+      addPoly([C(-12, -0.8), C(12, -0.8), C(12, 0.8), C(-12, 0.8)], ty, { y0: th + 1.5 });
+      if (s < 0) { const [x, z] = toW(tu, tv); W.kenanBoardTop = { x, y: ty, z }; } } }
   // ---- the Stadium Drive (north) front, Gate 2 (user's photo): grey precast skin with lattice panels, the boxy glazed press
   // block cantilevered over the middle, a lettered band on a stair tower with an arched glass stair window and blue balcony rails,
   // an open concourse behind square columns, and two gate piers with hipped caps in a grey fence across a brick-and-concrete plaza

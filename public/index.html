@@ -156,6 +156,20 @@ input[type=range]{accent-color:var(--cb);width:170px;height:28px}
 kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-radius:6px;padding:2px 7px;box-shadow:0 2px 0 #9bb;white-space:nowrap}
 .fine{font-size:12.5px;opacity:.75;margin-top:16px;max-width:36em}
 .notes li{margin:6px 0}
+#outfitPick button.locked{filter:brightness(.5) saturate(.55);cursor:not-allowed}
+#outfitPick button.locked::after{content:"🔒";font-size:13px;margin-left:2px}
+#skinMsg{background:#13294b;color:#fff;font:800 14px Nunito,sans-serif;border-radius:10px;padding:7px 12px;margin:4px 0 8px;border:2px solid var(--gold)}
+.chsub{margin:2px 0 12px;opacity:.8;font-weight:700}
+#chalList{display:flex;flex-direction:column;gap:10px;min-width:min(520px,80vw)}
+.chcard{background:#fff7e6;color:var(--navy);border-radius:12px;padding:10px 14px;border:3px solid #e6dcc6}
+.chcard.done{border-color:#62c13c}
+.chtop{display:flex;align-items:center;gap:10px}.chtop b{font:900 18px Nunito,sans-serif}
+.chdiff{color:#f59a23;letter-spacing:1px;font-size:15px}.chskin{margin-left:auto;font-weight:900;font-size:12px;background:var(--navy);color:#fff;border-radius:8px;padding:2px 8px}
+.chcard p{margin:4px 0 6px;font-weight:700}
+.chbar{height:10px;background:#e6dcc6;border-radius:6px;overflow:hidden}.chbar i{display:block;height:100%;background:linear-gradient(90deg,#4b9cd3,#62c13c)}
+.chcard small{font-weight:800;opacity:.75}
+.chcheat{background:#13294b;color:#fff;border-radius:10px;padding:8px 12px;font-weight:800;margin:0 0 4px}
+
 @media(max-width:1000px){#menu{grid-template-columns:1fr;grid-template-rows:auto auto auto auto;overflow:auto;background:rgba(10,24,46,.82)}#menu .left,#menu .right,#menu .center,#menu .foot{grid-column:1;grid-row:auto}#menu .center{display:block;min-height:130px}#menu .right{border-radius:20px;margin:0 16px 16px}.topnav{flex-wrap:wrap}}
 </style>
 <div id="menu" class="hidden">
@@ -164,7 +178,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
     <button class="tab" data-open="ctrlModal">Controls</button>
     <button class="tab" data-open="setModal">Settings</button>
     <button class="tab" data-open="itemsModal">Items</button>
-    <button class="tab" data-open="notesModal">Patch notes</button>
+    <button class="tab" data-open="chalModal">Challenges</button>
     <span class="sp"></span>
     <span class="npill"><span class="dot"></span>BOTS 99</span>
     <span class="who"><b id="whoName">GUEST</b><small>Solo vs. 99 bots</small></span>
@@ -173,10 +187,11 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
     <div class="logo hd">Chapel Hill<span>Royale</span></div>
     <div class="tagpill">100 players · one campus · build to survive</div>
     <div class="skincard"><h4>SKINS</h4>
-      <div class="srow"><small>OUTFIT</small><div id="outfitPick"><button data-v="grad" class="on"><b style="background:#4b9cd3"></b>Graduate</button><button data-v="hoop"><b style="background:linear-gradient(#4b9cd3 55%,#fff 55%,#fff 62%,#4b9cd3 62%)"></b>Hooper</button><button data-v="coach"><b style="background:linear-gradient(#f4f4f2 55%,#8ccbf0 55%)"></b>Coach</button><button data-v="frat"><b style="background:linear-gradient(#f48fb1 55%,#c9b48a 55%)"></b>Frat Boy</button><button data-v="soro"><b style="background:linear-gradient(#b9bcc0 55%,#1b2440 55%)"></b>Sorority Girl</button></div></div>
+      <div id="skinMsg" class="hidden">Complete challenges to unlock this skin</div>
+      <div class="srow"><small>OUTFIT</small><div id="outfitPick"><button data-v="grad" class="on"><b style="background:#4b9cd3"></b>Graduate</button><button data-v="frat"><b style="background:linear-gradient(#f48fb1 55%,#c9b48a 55%)"></b>Frat Boy</button><button data-v="coach"><b style="background:linear-gradient(#f4f4f2 55%,#8ccbf0 55%)"></b>Coach</button><button data-v="soro"><b style="background:linear-gradient(#b9bcc0 55%,#1b2440 55%)"></b>Sorority Girl</button><button data-v="hoop"><b style="background:linear-gradient(#4b9cd3 55%,#fff 55%,#fff 62%,#4b9cd3 62%)"></b>Hooper</button></div></div>
       <div class="srow"><small>BODY</small><div id="bodyPick" class="pills"><button data-v="m" class="on">Male</button><button data-v="f">Female</button></div></div>
-      <div class="srow"><small>MOUSE</small><div id="homeInput" class="pills"><button data-v="mouse" class="on">Mouse</button><button data-v="trackpad">No mouse</button></div></div>
       <div class="srow"><small>TONE</small><div id="skinPick"><button data-v="light" title="Light" style="--c:#ffdbac"></button><button data-v="medium" title="Medium" class="on" style="--c:#c68642"></button><button data-v="dark" title="Dark" style="--c:#8d5524"></button></div></div>
+      <div class="srow"><small>MOUSE</small><div id="homeInput" class="pills"><button data-v="mouse" class="on">Mouse</button><button data-v="trackpad">No mouse</button></div></div>
     </div>
     <div id="touchNote" class="hidden">This game needs a keyboard and mouse.</div>
   </section>
@@ -247,9 +262,10 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
     <div class="it"><span class="dot" data-pic="wood:0"></span><div><b>Wood</b><p>Collected with the pickaxe. Walls, floors and ramps cost 10 wood each (Z, X, C).</p></div></div>
   </div>
 </div></div>
-<div id="notesModal" class="modal hidden"><div class="card">
-  <button class="x" data-close>Close</button><h3 class="hd">Patch notes</h3>
-  <ul class="notes"></ul>
+<div id="chalModal" class="modal hidden"><div class="card">
+  <button class="x" data-close>Close</button><h3 class="hd">Challenges</h3>
+  <p class="chsub">Finish a challenge to unlock its skin. Easiest first, hardest last. Progress carries over between games.</p>
+  <div id="chalList"></div>
 </div></div>
 
 <style>

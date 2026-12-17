@@ -7,6 +7,7 @@ import { initInventory, toggleInventory, invOpen, cardCol } from './inventory.js
 import { itemPic } from './itempics.js';
 import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, throwGrenade, updateGrenades, clearGrenades, tickHoles, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
 import { makeBots, updateBot, RMP, deptOf } from './bots.js';
+import { initChallenges, isUnlocked, bump, setMax, renderChallenges, cheat, earnedSkin } from './challenges.js';
 import { makeNPCs, placeNPCs, updateNPC, talkTo, onNPCKilled, quadCenter } from './npcs.js';
 // side-view item icons for the hotbar (original simple silhouettes)
 const SV = (body, vb = '0 0 64 32') => `<svg class="ic" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
@@ -791,6 +792,7 @@ function makeLabels() {
 
 // ---------------- game flow ----------------
 function newMatch() {
+  G.matchId = (G.matchId || 0) + 1;
   for (const a of G.actors) scene.remove(a.model);
   clearBuilds(); clearGrenades(); G.fx.length = 0; fxGroup.clear(); nums.forEach(n => n.el.remove()); nums.length = 0; $('feed').innerHTML = '';
   spawnLoot(G.map);
@@ -839,8 +841,33 @@ function confetti(ms = 7000) {
   };
   requestAnimationFrame(step);
 }
+// ---- challenge tracking during a match ----
+let trophy = null;
+function trophyMesh() { // the Lombardi-style trophy, as a pickup item: a tall tapering four-sided gold stand with a tilted football on top
+  const g = new THREE.Group(), gold = new THREE.MeshStandardMaterial({ color: 0xf5c84a, metalness: 0.85, roughness: 0.22, emissive: 0x5a3c00, emissiveIntensity: 0.35 });
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.2, 0.85, 4, 1), gold); stand.rotation.y = Math.PI / 4; stand.position.y = 0.425; g.add(stand);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14), gold); ball.scale.set(1, 1, 1.65); ball.rotation.x = -0.75; ball.position.set(0, 0.98, 0.03); g.add(ball);
+  const lace = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.02, 0.2), gold); lace.position.set(0, 1.13, 0.12); lace.rotation.x = -0.75; g.add(lace);
+  for (let k = -2; k <= 2; k++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.02, 0.018), gold); l.position.set(0, 1.135 + k * -0.026, 0.12 + k * 0.03); l.rotation.x = -0.75; g.add(l); }
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 32), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring); g.userData.ring = ring;
+  const glow = new THREE.PointLight(0xffd36b, 3, 7); glow.position.y = 0.9; g.add(glow);
+  g.scale.setScalar(1.5); return g; }
+function challengeTick() {
+  const p = G.player; if (!p || !(G.phase === 'play' || G.phase === 'bus') || p.state === 'bus' || !p.alive || cheat()) { if (trophy) trophy.visible = false; return; }
+  // Sorority Girl: the most gold (rarity 2) weapon types held at the same time
+  const gold = new Set(p.slots.filter(s => s && s.r === 2 && ['smg', 'ar', 'shotgun', 'sniper'].includes(s.id)).map(s => s.id)); if (gold.size) setMax('goldHeld', gold.size);
+  // Coach: the Lombardi Trophy on top of the Kenan scoreboard, every game until Coach is unlocked; touching it unlocks (it isn't carried)
+  const spot = W.kenanBoardTop; if (!spot || earnedSkin('coach')) { if (trophy) trophy.visible = false; return; }
+  if (!trophy) { trophy = trophyMesh(); scene.add(trophy); }
+  if (G.trophyMatch !== G.matchId) { G.trophyMatch = G.matchId; trophy.userData.got = false; trophy.position.set(spot.x, spot.y, spot.z); }
+  trophy.visible = !trophy.userData.got; if (trophy.userData.got) return;
+  trophy.rotation.y += 0.1; trophy.position.y = spot.y + 0.12 + Math.sin(G.time * 2.5) * 0.08;
+  const d = Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z);
+  if (d < 1.8 && Math.abs(p.pos.y - spot.y) < 2.2) { trophy.userData.got = true; trophy.visible = false; sfx('chest', 0.8); setMax('trophy', 1); }
+}
 function endGame(won) {
   const p = G.player; G.phase = 'over';
+  if (won && p.slots.some(s => s && s.id === 'jordans') && !cheat()) bump('jordanWins'); // Hooper: Jordan Flu Game
   if (won) confetti();
   setTimeout(() => {
     $('overSub').textContent = won ? 'Last one standing' : p.killer === 'storm' || !p.killer ? 'Caught in the storm' : `Eliminated by ${p.killer.name}` + (deptOf(p.killer.name) ? ` · ${/^(Leadership|Athletics|Student Body President)$/.test(deptOf(p.killer.name)) ? deptOf(p.killer.name) : deptOf(p.killer.name) + ' department'}` : '');
@@ -862,7 +889,7 @@ $('playBtn').onclick = () => {
   if (!(G.settings.name || '').trim()) { // a name is required before playing
     const n = $('nameIn'); n.classList.add('need'); n.placeholder = 'Enter name'; $('nameWarn').classList.remove('hidden'); n.focus(); return;
   }
-  audioInit(); newMatch(); requestLock();
+  refreshLocks(); audioInit(); newMatch(); requestLock();
 };
 $('homeInput').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.settings.input = b.dataset.v; saveSettings(); inputHints(); });
 for (const id of ['diff', 'shad', 'inputMode']) $(id).addEventListener('click', e => {
@@ -901,7 +928,7 @@ function npcPortraits() {
   } catch (e) { console.warn('portraits', e); }
 }
 function showName() { const n = (G.settings.name || '').trim(); $('whoName').textContent = n ? n.toUpperCase() : 'GUEST'; $('slotName').textContent = n || 'You'; }
-$('nameIn').oninput = e => { G.settings.name = e.target.value.slice(0, 18); showName(); saveSettings(); if (G.settings.name.trim()) { e.target.classList.remove('need'); $('nameWarn').classList.add('hidden'); } };
+$('nameIn').oninput = e => { G.settings.name = e.target.value.slice(0, 18); showName(); saveSettings(); refreshLocks(); if (G.settings.name.trim()) { e.target.classList.remove('need'); $('nameWarn').classList.add('hidden'); } };
 $('bindReset').onclick = resetBinds; document.querySelectorAll('[data-open="setModal"]').forEach(b => b.addEventListener('click', () => { rebinding = null; drawBinds(); })); drawBinds();
 $('sens').oninput = e => { G.settings.sens = +e.target.value; saveSettings(); };
 $('vol').oninput = e => { setVolume(+e.target.value); saveSettings(); };
@@ -955,7 +982,19 @@ function showSkin() { const lock = false, v = G.settings.skin || 'medium'; // ev
   // body: the Frat Boy is always male; female hair comes with the outfit
   const fratOnly = o === 'frat' || o === 'coach', femOnly = o === 'soro', bd = fratOnly ? 'm' : femOnly ? 'f' : (G.settings.body || 'm');
   document.querySelectorAll('#bodyPick button').forEach(b => { b.classList.toggle('on', b.dataset.v === bd); b.disabled = (fratOnly && b.dataset.v === 'f') || (femOnly && b.dataset.v === 'm'); b.title = b.disabled ? (fratOnly ? 'This outfit is male only' : 'This outfit is female only') : ''; }); }
-document.querySelectorAll('#outfitPick button').forEach(b => b.onclick = () => { G.settings.outfit = b.dataset.v; saveSettings(); showSkin(); lobbyChar(); });
+// skins are unlocked by challenges (the Challenges tab); locked ones stay visible but darkened
+let skinMsgT = 0;
+function refreshLocks() {
+  document.querySelectorAll('#outfitPick button').forEach(b => { const lk = !isUnlocked(b.dataset.v); b.classList.toggle('locked', lk); b.title = lk ? 'Complete challenges to unlock this skin' : ''; });
+  if (!isUnlocked(G.settings.outfit || 'grad')) { G.settings.outfit = 'grad'; saveSettings(); showSkin(); lobbyChar(); } // back to your own progress
+}
+document.querySelectorAll('#outfitPick button').forEach(b => b.onclick = () => {
+  if (!isUnlocked(b.dataset.v)) { $('skinMsg').classList.remove('hidden'); clearTimeout(skinMsgT); skinMsgT = setTimeout(() => $('skinMsg').classList.add('hidden'), 2600); return; }
+  G.settings.outfit = b.dataset.v; saveSettings(); showSkin(); lobbyChar(); });
+G.onStat = k => { if (k === 'borg' && !cheat()) bump('borgs'); };
+initChallenges({ name: () => G.settings.name, onUnlock: c => { banner(c.msg, `${c.title} complete`); refreshLocks(); } });
+document.querySelector('[data-open="chalModal"]')?.addEventListener('click', () => renderChallenges($('chalList')));
+refreshLocks();
 document.querySelectorAll('#bodyPick button').forEach(b => b.onclick = () => { if (b.disabled) return; G.settings.body = b.dataset.v; saveSettings(); showSkin(); lobbyChar(); });
 document.querySelectorAll('#skinPick button').forEach(b => b.onclick = () => { G.settings.skin = b.dataset.v; saveSettings(); showSkin(); lobbyChar(); });
 function menuCamera() {
@@ -1007,7 +1046,7 @@ function frame(now) {
     const cx = SUNX.x * a + SUNY.x * b + SUNZ.x * c, cy = SUNX.y * a + SUNY.y * b + SUNZ.y * c, cz = SUNX.z * a + SUNY.z * b + SUNZ.z * c;
     sun.target.position.set(cx, cy, cz); sun.position.set(cx + SUNZ.x * 170, cy + SUNZ.y * 170, cz + SUNZ.z * 170); }
   // furniture tiles: only the ones near the camera are drawn (from far off you can't see inside through the windows anyway)
-  if ((G.frameN = (G.frameN || 0) + 1) % 6 === 0) { const cp = camera.position; W.treeLOD?.(cp.x, cp.z);
+  if ((G.frameN = (G.frameN || 0) + 1) % 6 === 0) { const cp = camera.position; W.treeLOD?.(cp.x, cp.z); challengeTick();
     for (const c of (W.furnChunks || [])) { const s = c.geometry.boundingSphere, v = (s.center.x - cp.x) ** 2 + (s.center.z - cp.z) ** 2 < (110 + s.radius) ** 2; if (c.visible !== v) c.visible = v; } }
   renderer.render(scene, camera);
 }

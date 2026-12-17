@@ -708,7 +708,7 @@ export function tickUse(a, dt, holding) {
   a.useT += dt;
   if (a.useT >= u.time) {
     if (u.regen) a.regen = Math.min(100, (a.regen || 0) + u.heal); else if (u.heal) a.hp = Math.min(u.cap, a.hp + u.heal); else a.shield = Math.min(u.cap, a.shield + u.shield);
-    if (!a.bot) sfx('heal', 0.5);
+    if (!a.bot) { sfx('heal', 0.5); if (it.id === 'bigtea') G.onStat?.('borg'); } // Frat Boy challenge: BORGs drunk
     it.n--; if (it.n <= 0) a.slots[a.sel] = null; a.useT = 0;
   }
   return true;
