@@ -1,0 +1,16 @@
+import './shim.mjs';
+import { readFileSync } from 'node:fs';
+const root = new URL('../public/js/', import.meta.url).href;
+const mb = () => { globalThis.gc(); return Math.round(process.memoryUsage().heapUsed / 1e6); };
+const m0 = mb();
+const core = await import(root + 'core.js'); const world = await import(root + 'world.js'); const A = await import(root + 'actors.js'); const Bm = await import(root + 'bots.js');
+const m1 = mb();
+let B = JSON.parse(readFileSync(new URL('../public/sim/world.json', import.meta.url), 'utf8')); const m2 = mb();
+const map = JSON.parse(readFileSync(new URL('../public/map.json', import.meta.url), 'utf8')); const m3 = mb();
+const { G, THREE } = core; G.scene = new THREE.Scene(); G.map = map;
+const W = world.W; for (const o of B.obs) o.s = 0; W.grid = new Map(B.grid.map(([k, l]) => [k, l.map(i => B.obs[i])])); W.polys = B.polys.map(i => B.obs[i]); W.circles = B.circles.map(i => B.obs[i]); W.footprints = B.footprints.map(i => B.obs[i]);
+W.spots = B.spots.map(sp => ({ ...sp, bid: sp.bi >= 0 ? B.btab[sp.bi] : undefined })); for (const k of ['fixedChests', 'roofChests', 'kenan', 'bounds', 'play']) W[k] = B[k]; B = null; const m3b = mb();
+A.spawnLoot(map); const m3c = mb();
+const acts = []; for (let i = 0; i < 100; i++) acts.push(new A.Actor('x' + i, true, 0x4b9cd3, {})); const m4 = mb();
+let ln = 0, lm = 0; G.scene.traverse(o => { if (o.isMesh) lm++; }); console.log('scene meshes', lm, 'loot', A.loot?.items?.length, 'chests', A.loot?.chests?.length, 'grid+', m3b - m3, 'loot+', m3c - m3b);
+console.log(JSON.stringify({ modules: m1 - m0, bake: m2 - m1, map: m3 - m2, actors100: m4 - m3, total: m4 }));

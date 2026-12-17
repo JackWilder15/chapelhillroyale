@@ -4,8 +4,9 @@ import { THREE, G, toon, CAROLINA, sfx } from './core.js';
 export const GS = 4;
 export const BUILD_COST = 10;
 export const BUILD_HP = 150;
-const pieces = new Map();   // key -> piece
+export const BUILDSTATE = {}; const pieces = new Map();   // key -> piece
 const cells = new Map();    // "ix,iz" -> [pieces]
+BUILDSTATE.pieces = pieces; BUILDSTATE.cells = cells;
 export const buildGroup = new THREE.Group();
 // builds snap to a grid turned to line up with the campus buildings (set from the map at load)
 let ANG = 0, CA = 1, SA = 0;

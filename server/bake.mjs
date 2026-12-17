@@ -16,5 +16,7 @@ const pick = (o, d = 0) => { if (o == null || typeof o !== 'object') return o; i
 const bids = new Map(), btab = []; const bi = b => { if (!bids.has(b)) { bids.set(b, btab.length); btab.push({ p: b.p, lm: b.lm || null, n: b.n || null }); } return bids.get(b); };
 const spots = W.spots.map(sp => ({ x: sp.x, y: sp.y, z: sp.z, level: sp.level, chest: sp.chest || null, bi: sp.bid ? bi(sp.bid) : -1 }));
 const out = { btab, obs, grid, polys: W.polys.map(id), circles: W.circles.map(id), footprints: W.footprints.map(id), spots, fixedChests: pick(W.fixedChests), roofChests: pick(W.roofChests), kenan: pick(W.kenan), kenanBoardTop: pick(W.kenanBoardTop), wellTop: pick(W.wellTop), bellTop: pick(W.bellTop), bounds: W.bounds, play: W.play };
-const js = JSON.stringify(out); writeFileSync(new URL('./world_sim.json', import.meta.url), js);
+import { mkdirSync } from 'node:fs';
+const js = JSON.stringify(out, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v); // centimetres are plenty
+mkdirSync(new URL('../public/sim/', import.meta.url), { recursive: true }); writeFileSync(new URL('../public/sim/world.json', import.meta.url), js);
 console.log(JSON.stringify({ obs: obs.length, MB: (js.length / 1e6).toFixed(1), gzMB: (gzipSync(js).length / 1e6).toFixed(2) }));

@@ -472,7 +472,7 @@ function gunMesh(id, rarity) {
 let nextId = 1;
 export class Actor {
   constructor(name, isBot, shirt, opt = {}) {
-    this.id = nextId++; this.name = name; this.bot = isBot;
+    this.id = nextId++; this.name = name; this.bot = isBot; this.shirt = shirt; this.opt = opt; // look kept so a game server can describe this actor to browsers
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.yaw = 0; this.pitch = 0; this.hp = 100; this.shield = 0; this.alive = true;
     this.slots = [{ id: 'pickaxe', r: 0 }, null, null, null, null, null]; this.sel = 0;
@@ -743,6 +743,7 @@ export function kill(t, src, cause) {
 
 // ---------------- loot ----------------
 export const loot = { items: [], chests: [] };
+export const SIMSTATE = {}; // filled below: the per-match containers a game server swaps between matches
 let lootSeq = 0; // stable ids, so the game server and the browsers can name the same item or chest
 export const lootGroup = new THREE.Group();
 function weightedRarity(bias = 0, w = [70, 28, 2]) {
@@ -1063,7 +1064,7 @@ export function updateLoot(dt) {
 }
 
 // ---------------- grenades ----------------
-const nades = [];
+const nades = []; SIMSTATE.nades = nades; SIMSTATE.loot = loot;
 const nadeGeo = new THREE.SphereGeometry(0.13, 10, 8), nadeMat = toon(0x4f6b3a);
 // glowing orange trail left behind a thrown grenade: a ring of little puffs that shrink away
 const trailGeo = new THREE.SphereGeometry(1, 8, 6), trailMat = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85, depthWrite: false }), trailCore = new THREE.MeshBasicMaterial({ color: 0xffc04a, transparent: true, opacity: 0.9, depthWrite: false });

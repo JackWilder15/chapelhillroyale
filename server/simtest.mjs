@@ -6,7 +6,7 @@ const core = await import(root + 'core.js'); const world = await import(root + '
 const A = await import(root + 'actors.js'); const Bm = await import(root + 'bots.js');
 const { G, THREE } = core, W = world.W;
 const map = JSON.parse(readFileSync(new URL('../public/map.json', import.meta.url), 'utf8'));
-const B = JSON.parse(readFileSync(new URL('./world_sim.json', import.meta.url), 'utf8'));
+const B = JSON.parse(readFileSync(new URL('../public/sim/world.json', import.meta.url), 'utf8'));
 G.scene = new THREE.Scene(); G.map = map; G.renderer = { capabilities: { getMaxAnisotropy: () => 1 } }; G.camera = new THREE.PerspectiveCamera();
 for (const o of B.obs) o.s = 0;
 W.grid = new Map(B.grid.map(([k, l]) => [k, l.map(i => B.obs[i])]));
