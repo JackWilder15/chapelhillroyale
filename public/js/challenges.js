@@ -27,8 +27,7 @@ export function renderChallenges(el) {
   const cw = cheat(); if (cw) { const n = document.createElement('p'); n.className = 'chcheat'; n.textContent = 'Every skin is unlocked while you play as "poop". Change your name to go back to your own progress.'; el.append(n); }
   CHALLENGES.forEach((c, i) => {
     const have = Math.min(c.goal, P[c.stat] || 0), done = have >= c.goal, card = document.createElement('div'); card.className = 'chcard' + (done ? ' done' : '');
-    const pips = '★'.repeat(i + 1) + '☆'.repeat(CHALLENGES.length - i - 1);
-    card.innerHTML = `<div class="chtop"><span class="chdiff" title="Difficulty">${pips}</span><b>${c.title}</b><span class="chskin">${c.who}</span></div>
+    card.innerHTML = `<div class="chtop"><b>${c.title}</b><span class="chskin">${c.who}</span></div>
       <p>${c.desc}</p><div class="chbar"><i style="width:${Math.round(have / c.goal * 100)}%"></i></div>
       <small>${done ? '✓ Unlocked' : `${have} / ${c.goal}${c.unit ? ' ' + c.unit : ''}`}</small>`;
     el.append(card);
