@@ -28,10 +28,10 @@ function skillProfile(k) {
 export const RMP = {};
 export const deptOf = () => null;
 // floating name over each bot's head (hidden by walls, fades out far away)
-export function nameTag(name) {
+export function nameTag(name, bg = 'rgba(19,41,75,.72)') { // green for teammates
   const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '800 40px Nunito, Arial, sans-serif';
   const w = Math.ceil(x.measureText(name).width) + 36; c.width = w; c.height = 60;
-  x.font = '800 40px Nunito, Arial, sans-serif'; x.fillStyle = 'rgba(19,41,75,.72)'; x.beginPath(); x.roundRect(0, 4, w, 52, 14); x.fill();
+  x.font = '800 40px Nunito, Arial, sans-serif'; x.fillStyle = bg; x.beginPath(); x.roundRect(0, 4, w, 52, 14); x.fill();
   x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, w / 2, 31);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(w / 60 * 0.42, 0.42, 1); s.position.y = 2.55; s.renderOrder = 4; return s;
@@ -89,13 +89,17 @@ function findEnemy(b, D) {
   const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);
   for (const a of G.actors) {
     if (a === b || !a.alive || a.state === 'bus' || a.state === 'fall' || a.npc === 'nice') continue;
+    if (a.team && a.team === b.team) continue; // never a teammate
     if (a === G.player && G.settings.difficulty === 'peaceful') continue; // peaceful: bots leave you alone
-    const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, d = Math.hypot(dx, dz);
-    if (d > D.see || d > bd) continue;
+    const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, d = Math.hypot(dx, dz), human = a.human || a === G.player, landed = G.time - (b.landT ?? -1e9);
+    // after landing, bots loot first: no fights for a while unless someone shoots them
+    if (a !== b.lastHitBy) { if (human ? landed < 20 : landed < 150) continue; if (!human && d > 14) continue; } // other bots: only if they bump into each other, later on (or fire back)
+    const score = human ? d * 0.5 : d; // real players come first
+    if (d > D.see || score > bd) continue;
     const facing = (dx * fx + dz * fz) / (d || 1) > 0.2 || d < 18 || a === b.lastHitBy;
     if (!facing) continue;
     if (!lineOfSight(e1, a.eye(e2))) continue;
-    best = a; bd = d;
+    best = a; bd = score;
   }
   return best;
 }
@@ -115,7 +119,7 @@ export function updateBot(b, dt) {
     wx = dx / d * Math.min(sp, d * 2); wz = dz / d * Math.min(sp, d * 2);
     b.yaw = Math.atan2(-dx, -dz);
     physics(b, wx, wz, false, dt);
-    if (b.state === 'ground') { ai.mode = 'loot'; ai.goal = null; }
+    if (b.state === 'ground') { ai.mode = 'loot'; ai.goal = null; b.landT = G.time; }
     return;
   }
 

@@ -9,6 +9,7 @@ import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeap
 import { makeBots, updateBot, RMP, deptOf, nameTag } from './bots.js';
 import { PHASES, newStorm as newStormRules, stepStorm, newBus, busPos as busPosR, busOverMap as busOverMapR, leaveBus } from './match.js';
 import { buildGridAngle } from './world.js';
+import { PARTY, partyConnect, partyLeave, inParty, isLeader, partyMode, partyPlay } from './party.js';
 import { NET, connect, onlineAvailable, pushSample, interpolate, STATES, worldAt } from './online.js';
 import { damageWall, damageTree, breakGlass } from './world.js';
 import { initChallenges, isUnlocked, bump, setMax, renderChallenges, cheat, earnedSkin } from './challenges.js';
@@ -331,7 +332,7 @@ function updatePlayer(dt) {
   const U = p.item && USES[p.item.id], useful = U && (U.heal ? p.hp < U.cap : p.shield < U.cap);
   // tap once to start eating/drinking: it carries on by itself until it finishes (switching item or building cancels it)
   if (!U || buildMode || p.item !== useItem) useLatch = false;
-  if (U && useful && mouseL && !buildMode && p.state === 'ground') { useLatch = true; useItem = p.item; }
+  if (U && useful && mouseL && !buildMode && p.state === 'ground' && !p.down) { useLatch = true; useItem = p.item; }
   const using = U && useful && useLatch && !buildMode; // a heal you can't use doesn't slow you down
   const nBefore = p.item ? p.item.n : 0;
   if (U && !useful && mouseL && !buildMode && !maxShown) { { const el = $('maxMsg'); el.textContent = `You've hit your max of ${U.name}`; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 1800); } maxShown = true; }
@@ -340,6 +341,9 @@ function updatePlayer(dt) {
   const sprint = (keys.has('Tab') || (!noMouse() && shiftHeld())) && keys.has('KeyW') && !mouseL && !aimHeld() && !buildMode && p.state === 'ground';
   p.sprint = sprint;
   let speed = p.state === 'fall' ? 26 : p.state === 'glide' ? 25 : sprint ? 11 : 7.8;
+  if (p.down) { speed = 1.6; p.sprint = false; buildMode = null; }
+  $('downMsg').classList.toggle('hidden', !p.down);
+  tickRevive(p, dt);
   if (p.state === 'ground' && p.item && SPECIALS[p.item.id]?.speed) { speed = SPECIALS[p.item.id].speed; p.sprint = false; } // riding the scooter
   if (using) speed = 2.5; if (aimZoom > 0.5 && p.state === 'ground') speed *= 0.65;
   physics(p, mx * speed, mz * speed, keys.has('Space'), dt);
@@ -355,7 +359,7 @@ function updatePlayer(dt) {
   $('useBar').classList.toggle('hidden', !inUse);
   if (inUse && p.item && USES[p.item.id]) $('useBar').firstChild.style.width = (p.useT / USES[p.item.id].time * 100) + '%';
   // shooting
-  if (mouseL && !buildMode && p.state === 'ground' && p.weapon) {
+  if (mouseL && !buildMode && p.state === 'ground' && p.weapon && !p.down) {
     const o = camera.position.clone(), d = camera.getWorldDirection(tmp).clone();
     // start the ray beside the player so walls behind the camera don't block it
     const skip = Math.max(0, tmp2.subVectors(p.eye(), o).dot(d));
@@ -366,13 +370,26 @@ function updatePlayer(dt) {
     if (fired && (p.item?.id === 'shotgun' || p.item?.id === 'sniper')) mouseL = false;
   }
   // grenades: click to throw along the crosshair
-  if (mouseL && !buildMode && p.state === 'ground' && p.item && THROWS[p.item.id]) {
+  if (mouseL && !buildMode && p.state === 'ground' && p.item && THROWS[p.item.id] && !p.down) {
     if (throwGrenade(p, camera.getWorldDirection(tmp).clone())) mouseL = false;
   }
   // walk-over pickups: ammo & wood
   for (const e of [...loot.items]) if (e.it.kind && Math.abs(e.pos.x - p.pos.x) < 1.6 && Math.abs(e.pos.z - p.pos.z) < 1.6 && Math.abs(e.pos.y - p.pos.y) < 1.6) { if (takeItem(p, e)) sfx('pickup', 0.3); }
 }
-let kick = 0, crossHTML = null, maxShown = false, roadT = 0, namedRoads = null;
+let kick = 0, crossHTML = null, maxShown = false, roadT = 0, namedRoads = null, reviveT = 0, reviveId = 0, matesT = 0;
+// teams: hold E for 4 s next to a knocked-down teammate to get them back up
+function tickRevive(p, dt) {
+  if (!G.net || !G.teamMode) return;
+  const mate = !p.down && p.state === 'ground' && keys.has('KeyE') ? G.actors.find(a => a !== p && a.alive && a.down && a.team === p.team && Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < 3.5) : null;
+  if (!mate) { if (reviveT > 0) { reviveT = 0; $('useBar').classList.add('hidden'); } return; }
+  if (reviveId !== mate.id || reviveT === 0) { reviveId = mate.id; reviveT = 0; G.net.reviving(mate.id); }
+  reviveT += dt; $('useBar').classList.remove('hidden'); $('useBar').firstChild.style.width = Math.min(100, reviveT / 4 * 100) + '%';
+  if (reviveT >= 4) { G.net.revive(mate.id); reviveT = 0; $('useBar').classList.add('hidden'); }
+}
+function matesHUD(dt) { // teammates' health along the left
+  if (!G.teamMode || !G.net || (matesT -= dt) > 0) return; matesT = 0.2; const p = G.player;
+  $('mates').innerHTML = G.actors.filter(a => a !== p && a.team && a.team === p.team).map(a => `<div class="m${!a.alive ? ' out' : a.down ? ' down' : ''}">${esc(a.name)}${a.down && a.alive ? ' · DOWN' : ''}<i><b style="width:${a.alive ? Math.max(0, Math.min(100, a.hp)) : 0}%"></b></i></div>`).join('');
+}
 function updateCamera(dt) {
   const p = G.player;
   if (!p) return;
@@ -495,7 +512,8 @@ G.onKill = (t, src) => {
     const dp = deptOf(t.name), r = RMP[t.name], line = (dp ? (/^(Leadership|Athletics|Student Body President)$/.test(dp) ? dp : dp + ' department') + (r ? ' · ' : '') : '') + (r ? (r.wta != null && (r.q == null || Math.random() < 0.5) ? `${r.wta}% would take again` : `Rate My Professor score ${r.q}/5`) : dp ? '' : `${G.player.kills} elim${G.player.kills > 1 ? 's' : ''}`);
     banner('Eliminated ' + t.name, line);
   }
-  if (t === G.player) endGame(false);
+  if (t === G.player) { if (G.teamMode && G.actors.some(a => a !== t && a.alive && a.team && a.team === t.team)) { banner('You\'re out', 'Your team is still in it: watch them win'); $('downMsg').classList.add('hidden'); } else endGame(false); }
+  else if (G.net && G.teamMode && !G.player.alive && G.phase !== 'over' && t.team === G.player.team && !G.actors.some(a => a.alive && a.team === t.team)) endGame(false); // the last of your team went down
   else if (!G.net && G.player.alive && G.actors.filter(a => a.alive && !a.npc).length === 1) endGame(true);
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -806,10 +824,10 @@ function confetti(ms = 7000) {
   requestAnimationFrame(step);
 }
 // ---------------- online play (the game server runs the match) ----------------
-function startOnline() {
-  $('netWait').classList.remove('hidden'); $('netWaitTxt').textContent = 'Connecting to the game server…';
-  const o = G.settings.outfit || 'grad', look = { shirt: outfitShirt(), outfit: o, skin: SKIN_TONES[G.settings.skin] ?? SKIN_TONES.medium, hair: G.lobbyHair, female: G.settings.body === 'f' && o !== 'frat' && o !== 'coach' };
-  const name = (G.settings.name || '').trim() || 'Player';
+function myLook() { const o = G.settings.outfit || 'grad'; return { shirt: outfitShirt(), outfit: o, skin: SKIN_TONES[G.settings.skin] ?? SKIN_TONES.medium, hair: G.lobbyHair, female: G.settings.body === 'f' && o !== 'frat' && o !== 'coach' }; }
+function startOnline(opt = {}) {
+  $('netWait').classList.remove('hidden'); $('netWaitTxt').textContent = opt.m ? 'Joining your party\'s match…' : 'Connecting to the game server…';
+  const look = myLook(), name = (G.settings.name || '').trim() || 'Player';
   pendingNet = connect(name, look, {
     waiting: (names, ms) => { $('netWaitTxt').textContent = `${names.length} player${names.length === 1 ? '' : 's'} ready · match starts in ${Math.max(0, Math.ceil(ms / 1000))}s`; },
     start: d => { $('netWait').classList.add('hidden'); newOnlineMatch(d, look, name); requestLock(); },
@@ -818,17 +836,40 @@ function startOnline() {
     say: text => { const el = $('maxMsg'); el.textContent = text; el.classList.toggle('long', text.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, text.length > 60 ? 7000 : 2400); },
     full: () => { $('netWaitTxt').textContent = 'That match just started. Finding another…'; setTimeout(() => startOnline(), 800); },
     closed: () => { if (G.phase === 'menu') $('netWait').classList.add('hidden'); else if (G.phase === 'bus' || G.phase === 'play') banner('Disconnected', 'Lost the connection to the match'); },
-  });
+  }, opt);
 }
 let pendingNet = null;
 // home screen: how many people are playing online right now (the pill at the top), checked every 10 s while on the menu
 async function refreshOnline() {
   if (G.phase !== 'menu') return;
   try { const r = await fetch('/api/status', { cache: 'no-store' }); if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) return; const d = await r.json();
-    const n = (d.online || 0) + 1; $('onlineCount').textContent = `${n} ONLINE`; /* everyone in a match or waiting for one, plus you */ } catch (e) { } // no game server (test page): keep "BOTS 99"
+    const n = (d.online || 0) + 1; $('onlineCount').textContent = `${n} ONLINE`; $('partyPanel').classList.remove('hidden'); /* everyone in a match or waiting for one, plus you */ } catch (e) { } // no game server (test page): keep "BOTS 99"
 }
 refreshOnline(); setInterval(refreshOnline, 10000);
 $('netCancel').onclick = () => { pendingNet?.leave(); pendingNet = null; $('netWait').classList.add('hidden'); };
+// ---------------- parties: friends join with a 5-letter code (no links) ----------------
+const PARTY_SUB = { rivals: 'RIVALS · SAME MATCH, NOT A TEAM', duos: 'DUOS · TEAMS OF 2', squads: 'SQUADS · TEAMS OF 4' };
+function partyUI() {
+  const on = inParty(); $('partyOut').classList.toggle('hidden', on); $('partyIn').classList.toggle('hidden', !on);
+  document.querySelectorAll('.slot.mate').forEach(e => e.remove());
+  if (on) { $('partyCodeTxt').textContent = PARTY.code;
+    for (const m of PARTY.members) if (m.pid !== PARTY.me) { const d = document.createElement('div'); d.className = 'slot mate'; d.innerHTML = `${esc(m.name)}<small>${m.pid === PARTY.leader ? 'LEADER' : 'IN PARTY'}</small>`; $('botsSlot').before(d); } }
+  [...$('partyModes').children].forEach(b => { b.classList.toggle('on', b.dataset.v === PARTY.mode); b.disabled = !isLeader(); });
+  $('partyHint').textContent = !on ? '' : isLeader() ? (PARTY.members.length < 2 ? 'Tell friends the code: they type it in and press Join' : 'Pick a mode, then press Play') : 'The leader picks the mode and starts the match';
+  const pb = $('diff').querySelector('[data-v="peaceful"]'); if (pb) pb.disabled = on; // parties always play online
+  if (on && G.settings.difficulty === 'peaceful') { G.settings.difficulty = 'normal'; [...$('diff').children].forEach(c => c.classList.toggle('on', c.dataset.v === 'normal')); }
+  $('whoSub').textContent = on ? `Party of ${PARTY.members.length} · ${({ rivals: 'Rivals', duos: 'Duos', squads: 'Squads' })[PARTY.mode]}` : 'Solo vs. 99 bots';
+  showMode();
+}
+const partyHandlers = { update: partyUI, error: t => { $('partyErr').textContent = t; partyUI(); }, go: d => { if (G.phase !== 'menu') return; audioInit(); startOnline({ m: d.match, mode: d.mode, team: d.team }); } };
+const needName = () => { if ((G.settings.name || '').trim()) return false; const n = $('nameIn'); n.classList.add('need'); n.placeholder = 'Enter name'; $('nameWarn').classList.remove('hidden'); n.focus(); return true; };
+$('partyCreate').onclick = () => { if (needName()) return; $('partyErr').textContent = ''; partyConnect({ name: G.settings.name.trim(), look: myLook() }, partyHandlers); };
+$('partyJoin').onclick = () => { if (needName()) return; const c = $('partyCode').value.toUpperCase().replace(/[^A-Z]/g, '');
+  if (c.length !== 5) { $('partyErr').textContent = 'Party codes are 5 letters'; return; } $('partyErr').textContent = ''; partyConnect({ code: c, name: G.settings.name.trim(), look: myLook() }, partyHandlers); };
+$('partyCode').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('partyJoin').click(); });
+$('partyCode').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); });
+$('partyLeave').onclick = () => { partyLeave(); $('partyErr').textContent = ''; partyUI(); };
+$('partyModes').addEventListener('click', e => { const b = e.target.closest('button'); if (b && isLeader()) partyMode(b.dataset.v); });
 const byId = new Map();
 function newOnlineMatch(d, look, name) {
   G.matchId = (G.matchId || 0) + 1;
@@ -839,12 +880,13 @@ function newOnlineMatch(d, look, name) {
   for (const [id, x, y, z, yaw, open] of d.chests) { const c = placeChest(id, x, y, z, yaw); if (open) { c.open = true; c.openT = 10; } }
   byId.clear(); G.actors = [];
   const npcs = makeNPCs(); // the characters, drawn here and moved by the server
-  for (const [id, nm, human, pid, lk] of d.actors) {
+  G.teamMode = d.mode === 'duo' || d.mode === 'squad'; const myTeam = G.teamMode ? (d.actors.find(r => r[0] === NET.me)?.[5] || null) : null;
+  for (const [id, nm, human, pid, lk, team] of d.actors) {
     let a;
     if (lk && lk.npc) { a = npcs.find(n => n.name === nm); if (!a) continue; a.remote = true; a.bot = false; a.model.visible = true; }
     else if (id === NET.me) { a = new Actor(name, false, look.shirt, { skin: look.skin, hair: look.hair, outfit: look.outfit, female: look.female }); G.player = a; }
-    else { a = new Actor(nm, false, lk.shirt ?? 0x4b9cd3, human ? { skin: lk.skin, hair: lk.hair, outfit: lk.outfit, female: lk.female } : { female: !!lk.female }); a.remote = true; a.model.add(a.tag = nameTag(a.name)); }
-    a.id = id; a.state = lk && lk.npc ? 'ground' : 'bus'; byId.set(id, a); G.actors.push(a);
+    else { a = new Actor(nm, false, lk.shirt ?? 0x4b9cd3, human ? { skin: lk.skin, hair: lk.hair, outfit: lk.outfit, female: lk.female } : { female: !!lk.female }); a.remote = true; a.model.add(a.tag = nameTag(a.name, team && team === myTeam ? 'rgba(46,140,52,.85)' : undefined)); }
+    a.id = id; a.team = G.teamMode ? team || null : null; a.down = false; a.state = lk && lk.npc ? 'ground' : 'bus'; byId.set(id, a); G.actors.push(a);
   }
   if (lobby) lobby.visible = false;
   bus = { a: new THREE.Vector3(...d.bus.a), b: new THREE.Vector3(...d.bus.b), t: 0, dur: d.bus.dur, seen: false, model: bus?.model || makeBusModel() };
@@ -855,7 +897,8 @@ function newOnlineMatch(d, look, name) {
   G.phase = 'bus'; buildMode = null; lastPlace = null; G.matchStart = G.time;
   $('busTip').classList.remove('hidden'); $('over').classList.add('hidden'); $('menu').classList.add('hidden'); $('hud').classList.remove('hidden');
   sun.castShadow = G.settings.shadows;
-  banner('Drop in!', `${d.actors.filter(a => a[2]).length} players online · jump out over the spot you want to land`);
+  banner('Drop in!', `${d.actors.filter(a => a[2]).length} players online · ` + (G.teamMode ? 'stick with your team (green names)' : 'jump out over the spot you want to land'));
+  $('mates').classList.toggle('hidden', !G.teamMode); $('downMsg').classList.add('hidden'); reviveT = 0;
 }
 function stormFromRow(r, s) { if (!r) return s; const [x, z, rr, nx, nz, nr, timer, shr, ph] = r; s.cur = { x, z, r: rr }; s.next = nx == null ? null : { x: nx, z: nz, r: nr }; s.timer = timer; s.shrinking = !!shr; s.phase = ph; return s; }
 function updateBusOnline(dt) {
@@ -873,6 +916,7 @@ function onSnap(m) {
   if (bus) bus.t = busT; if (G.phase === 'bus' && phase === 'play') G.phase = 'play';
   stormFromRow(storm, G.storm || (G.storm = {}));
   for (const r of acts) { const a = byId.get(r[0]); if (!a) continue;
+    a.down = !!r[10];
     if (a === p) { if (r[6] < p.hp + p.shield - 0.5 || r[6] + r[7] < p.hp + p.shield - 0.5) hurtT = 0.5; p.hp = r[6]; p.shield = r[7]; p.kills = r[9]; continue; }
     pushSample(a, t, r[1], r[2], r[3], r[4], r[5]); a.hp = r[6]; a.shield = r[7]; a.kills = r[9];
     const held = r[8]; if ((a.slots[0]?.id || null) !== held) { a.slots = [held ? { id: held, r: 0 } : null]; a.sel = 0; }
@@ -883,7 +927,9 @@ function onNetEvent(e) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   switch (e[0]) {
     case 'kill': { const t = byId.get(e[1]), s = byId.get(e[2]) || null; if (t && t.alive) { t.alive = false; t.hp = 0; t.state = 'dead'; t.model.visible = false; t.killer = s || 'storm'; t.place = G.actors.filter(a => a.alive).length + 1; G.fx.push({ kind: 'poof', pos: t.pos.clone(), t: 0 }); G.onKill(t, s); } break; }
-    case 'over': if (e[1] === NET.me && G.phase !== 'over') endGame(true); break;
+    case 'over': if (G.phase === 'over') break; if (e[2] ? e[2] === G.player.team : e[1] === NET.me) endGame(true); else if (G.teamMode) endGame(false); break;
+    case 'down': { const t = byId.get(e[1]), s = byId.get(e[2]); if (!t) break; t.down = true; feed(`${esc(s ? s.name : 'The storm')} knocked down ${t === G.player ? '<span class="me">you</span>' : `<b>${esc(t.name)}</b>`}`); if (t === G.player) { buildMode = null; mouseL = false; } break; }
+    case 'up': { const t = byId.get(e[1]); if (!t) break; t.down = false; if (t === G.player) banner('Back on your feet!', 'A teammate revived you'); else if (t.team && t.team === G.player.team) feed(`<b>${esc(t.name)}</b> is back up`); break; }
     case 'tr': if (Math.hypot(e[1] - G.player.pos.x, e[3] - G.player.pos.z) < 160) { G.fx.push({ kind: 'tracer', a: V(e[1], e[2], e[3]), b: V(e[4], e[5], e[6]), t: 0 }); sfx('shot', 0.35, V(e[1], e[2], e[3])); } break;
     case 'boom': { const pos = V(e[1], e[2], e[3]); G.fx.push({ kind: 'boom', pos, t: 0, r: e[4] }); sfx('boom', 0.9, pos); break; }
     case 'la': { if (!loot.items.some(q => q.id === e[1])) dropItem(e[2], e[3], e[4], e[5]).id = e[1]; break; }
@@ -947,6 +993,7 @@ $('playBtn').onclick = async () => {
     const n = $('nameIn'); n.classList.add('need'); n.placeholder = 'Enter name'; $('nameWarn').classList.remove('hidden'); n.focus(); return;
   }
   refreshLocks(); audioInit();
+  if (inParty()) { if (isLeader()) partyPlay(); else { const el = $('partyHint'); el.textContent = 'Waiting for the leader to press Play'; } return; } // a party starts together, when the leader says
   if (G.settings.difficulty !== 'peaceful' && !G.net && await onlineAvailable()) return startOnline(); // a game server is here: play online
   newMatch(); requestLock();
 };
@@ -973,7 +1020,7 @@ async function fillItemPics() {
 document.querySelector('[data-open="itemsModal"]')?.addEventListener('click', fillItemPics);
 document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.open; document.querySelectorAll('.modal').forEach(md => md.classList.toggle('hidden', md.id !== id)); document.querySelectorAll('.topnav .tab').forEach(t => t.classList.toggle('on', t.dataset.open === id)); }));
 document.querySelectorAll('.modal').forEach(md => md.addEventListener('click', e => { if (e.target === md || e.target.closest('[data-close]')) { md.classList.add('hidden'); document.querySelectorAll('.topnav .tab').forEach(t => t.classList.toggle('on', !t.dataset.open)); } }));
-function showMode() { const pc = G.settings.difficulty === 'peaceful'; $('modeName').textContent = pc ? 'Peaceful' : 'Battle Royale'; $('modeSub').textContent = pc ? 'BOTS WON\'T SHOOT YOU · SLOW STORM' : 'SOLO'; }
+function showMode() { const pc = G.settings.difficulty === 'peaceful'; $('modeName').textContent = pc ? 'Peaceful' : 'Battle Royale'; $('modeSub').textContent = pc ? 'OFFLINE · BOTS WON\'T SHOOT YOU · SLOW STORM' : inParty() ? PARTY_SUB[PARTY.mode] || 'PARTY' : 'SOLO'; }
 // portraits of the boss and friendly NPCs for the home screen (rendered once with a small offscreen renderer)
 function npcPortraits() {
   try {
@@ -1075,7 +1122,8 @@ function tick(dt) {
   if (G.net) updateBusOnline(dt); else updateBus(dt);
   updatePlayer(dt);
   for (const a of G.actors) if (a.bot && a.alive) (a.npc ? updateNPC : updateBot)(a, dt);
-  if (G.net) { for (const a of G.actors) if (a.remote && a.alive) interpolate(a, dt); if (G.time - NET.lastSend > 1 / 15 && G.player) { NET.lastSend = G.time; G.net.state(G.player); } }
+  if (G.net) { matesHUD(dt); for (const a of G.actors) { const sy = a.down && a.alive ? 0.5 : 1; if (a.model && a.model.scale.y !== sy) a.model.scale.y = sy; } // knocked down: crouched low
+    for (const a of G.actors) if (a.remote && a.alive) interpolate(a, dt); if (G.time - NET.lastSend > 1 / 15 && G.player) { NET.lastSend = G.time; G.net.state(G.player); } }
   for (const a of G.actors) tickRegen(a, dt);
   for (const a of G.actors) if (a.tag) a.tag.visible = a.alive && a.state !== 'bus' && a.pos.distanceTo(G.player.pos) < 70; // name tags only nearby
   for (const a of G.actors) if (a.alive && a.state !== 'bus') animate(a, dt);

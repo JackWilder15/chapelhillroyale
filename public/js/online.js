@@ -5,7 +5,15 @@ import { W } from './world.js';
 
 export const STATES = ['bus', 'fall', 'glide', 'ground', 'dead'];
 export const NET = { ws: null, pid: null, me: 0, open: false, serverT: 0, recvT: 0, lastSend: 0 };
-const INTERP = 0.1; // seconds behind the newest snapshot
+// smooth play over a bumpy connection: a steady estimate of the server's clock, and a delay that grows only as much as
+// the arrival jitter needs (snapshots come ~15 a second)
+let INTERP = 0.1, off = null, jit = 0.01, lastArr = 0, lastSrv = 0;
+function clockSample(srvT) { const now = performance.now() / 1000, o = srvT - now;
+  if (off === null || Math.abs(o - off) > 1) off = o; // first sample, or a big jump (tab was asleep): snap to it
+  else off = o > off ? off + (o - off) * 0.5 : off + (o - off) * 0.05; // fast to catch up, slow to drift back
+  if (lastArr) { const gap = Math.abs((now - lastArr) - (srvT - lastSrv)); jit += (gap - jit) * 0.1; }
+  lastArr = now; lastSrv = srvT; INTERP = Math.max(0.08, Math.min(0.25, 0.075 + jit * 2.5)); }
+export const serverNow = () => performance.now() / 1000 + (off ?? 0);
 
 // is there a game server here? (the live site has one; a plain file host or the test page doesn't)
 export async function onlineAvailable() {
@@ -13,9 +21,10 @@ export async function onlineAvailable() {
     return r.ok && (r.headers.get('content-type') || '').includes('json'); } catch (e) { return false; }
 }
 
-export function connect(name, look, h) {
+export function connect(name, look, h, opt = {}) { // opt: { m: a party's match, mode, team }
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${proto}://${location.host}/api/play?name=${encodeURIComponent(name)}&look=${encodeURIComponent(JSON.stringify(look))}`);
+  const ws = new WebSocket(`${proto}://${location.host}/api/play?name=${encodeURIComponent(name)}&look=${encodeURIComponent(JSON.stringify(look))}` + (opt.m ? `&m=${opt.m}&mode=${opt.mode || 'solo'}` + (opt.team ? `&team=${opt.team}` : '') : ''));
+  let lastInv = '', invT = 0;
   NET.ws = ws; NET.open = false;
   const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
   ws.onopen = () => { NET.open = true; };
@@ -25,7 +34,7 @@ export function connect(name, look, h) {
     if (k === 'hello') { NET.pid = m[1]; h.waiting?.([name], m[2]); }
     else if (k === 'lobby') h.waiting?.(m[1], m[2]);
     else if (k === 'start') { NET.me = m[1].actors.find(a => a[3] === NET.pid)?.[0] || 0; G.net = net; h.start(m[1]); }
-    else if (k === 'snap') { NET.serverT = m[1]; NET.recvT = performance.now() / 1000; h.snap(m); }
+    else if (k === 'snap') { NET.serverT = m[1]; NET.recvT = performance.now() / 1000; clockSample(m[1]); h.snap(m); }
     else if (k === 'full') h.full?.();
     else if (k === 'fix') h.fix?.(m[1]);
     else if (k === 'say') h.say?.(m[1]);
@@ -38,7 +47,12 @@ export function connect(name, look, h) {
     drop: (it, p) => send({ k: 'drop', it, p }),
     use: id => send({ k: 'use', id }),
     nade: (dir, power) => send({ k: 'nade', d: [dir.x, dir.y, dir.z], pw: power }),
-    state: p => send({ k: 's', p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], yw: r2(p.yaw), pt: r2(p.pitch), st: Math.max(0, STATES.indexOf(p.state)), it: p.item?.id || null, inv: p.slots, am: p.ammo, wd: p.wood }),
+    state: p => { const m = { k: 's', p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], yw: r2(p.yaw), pt: r2(p.pitch), st: Math.max(0, STATES.indexOf(p.state)), it: p.item?.id || null };
+      // the inventory only goes up when it changes (and once a second anyway), so each update stays small
+      const inv = JSON.stringify([p.slots, p.ammo, p.wood]), now = performance.now(); if (inv !== lastInv || now - invT > 1000) { lastInv = inv; invT = now; m.inv = p.slots; m.am = p.ammo; m.wd = p.wood; }
+      send(m); },
+    reviving: id => send({ k: 'reviving', id }),
+    revive: id => send({ k: 'revive', id }),
     world: (kind, ob, amt) => { const i = worldIndex(kind, ob); if (i >= 0) send({ k: 'wdmg', w: kind, i, d: Math.round(amt) }); },
     bdmg: (key, d) => send({ k: 'bdmg', key, d: Math.round(d) }),
     build: s => send({ k: 'build', s: { type: s.type, ix: s.ix, iy: s.iy, iz: s.iz, dir: s.dir || 0 } }),
@@ -56,7 +70,7 @@ export function pushSample(a, t, x, y, z, yaw, st) {
 const _v = new THREE.Vector3();
 export function interpolate(a, dt) {
   const h = a.net; if (!h || !h.length) return;
-  const now = NET.serverT + (performance.now() / 1000 - NET.recvT) - INTERP;
+  const now = serverNow() - INTERP;
   let i = h.length - 1; while (i > 0 && h[i - 1][0] > now) i--;
   const b = h[i], p = h[i - 1] || b, span = b[0] - p[0], k = span > 0 ? Math.max(0, Math.min(1, (now - p[0]) / span)) : 1;
   _v.set(p[1] + (b[1] - p[1]) * k, p[2] + (b[2] - p[2]) * k, p[3] + (b[3] - p[3]) * k);

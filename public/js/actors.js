@@ -718,7 +718,15 @@ export function tickUse(a, dt, holding) {
 }
 
 // slow healing from food (Al's Burger): ticks health up until the amount is used or health is full
+// ---- teams (online Duos and Squads) ----
+// teammates can't hurt each other; while a teammate is still standing, running out of health knocks you down instead
+// (you crawl and bleed out unless a teammate revives you); when nobody on a team is standing, the whole team is out
+export const sameTeam = (a, b) => !!(a && b && a !== b && a.team && a.team === b.team);
+const standingMate = t => G.actors.some(o => o !== t && o.alive && !o.down && sameTeam(o, t));
+export const BLEED = 6; // health lost per second while knocked down (100 -> about 17 s)
+export function revive(a) { if (!a.alive || !a.down) return; a.down = false; a.hp = 30; a.shield = 0; G.onRevive?.(a); }
 export function tickRegen(a, dt) {
+  if (a.down && a.alive) { a.hp -= BLEED * dt; if (a.hp <= 0) kill(a, a.lastHitBy || null, 'bled out'); return; }
   if (!a.regen || !a.alive) return;
   const amt = Math.min(a.regen, 7.5 * dt, 100 - a.hp); a.hp += amt; a.regen -= amt;
   if (a.hp >= 100 || a.regen < 0.01) a.regen = 0;
@@ -726,20 +734,23 @@ export function tickRegen(a, dt) {
 export function damage(t, amt, src, head, hpOnly = false) {
   if (!t.alive || amt <= 0 || t.npc === 'nice') return; // friendly NPCs can't be hurt
   amt = Math.round(amt);
+  if (sameTeam(t, src)) return; // no friendly fire
+  if (src && src.bot && !src.npc && t.bot && !t.npc) amt = Math.max(1, Math.round(amt * 0.3)); // bots go easy on each other: the kills are meant to be yours
   if (G.net && t.remote) { if (src === G.player) { G.net.hit(t, amt, head); G.onDamage?.(t, amt, src, head, t.shield > 0); } return; } // online: the server decides everyone else's health
   const s = hpOnly ? 0 : Math.min(t.shield, amt); t.shield -= s; t.hp -= amt - s; // the storm (hpOnly) goes straight to health
   t.lastHitBy = src; t.lastHitT = G.time; // taking damage no longer cancels healing
   if (src) src.dmgDone += amt;
   G.onDamage?.(t, amt, src, head, s > 0);
-  if (t.hp <= 0) kill(t, src);
+  if (t.hp <= 0) { if (t.team && !t.down && standingMate(t)) { t.down = true; t.hp = 100; t.shield = 0; t.regen = 0; t.downBy = src; G.onDown?.(t, src); return; } kill(t, src); }
 }
 export function kill(t, src, cause) {
-  t.alive = false; t.hp = 0; t.state = 'dead'; t.model.visible = false; t.killer = src;
+  t.alive = false; t.hp = 0; t.down = false; t.state = 'dead'; t.model.visible = false; t.killer = src;
   const alive = G.actors.filter(a => a.alive && !a.npc).length; t.place = alive + 1;
   if (src && src !== t) src.kills++;
   if (!t.npc) dropAll(t); // the boss drops only his special loot (see npcs.js)
   G.fx.push({ kind: 'poof', pos: t.pos.clone(), t: 0 });
   G.onKill?.(t, src, cause);
+  if (t.team && !standingMate(t)) for (const o of G.actors) if (o.alive && o.down && sameTeam(o, t)) kill(o, o.downBy || src, 'team out'); // nobody left to revive them
 }
 
 // ---------------- loot ----------------

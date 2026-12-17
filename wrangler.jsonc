@@ -7,9 +7,10 @@
   "durable_objects": {
     "bindings": [
       { "name": "LOBBY", "class_name": "Lobby" },
-      { "name": "MATCH", "class_name": "Match" }
+      { "name": "MATCH", "class_name": "Match" },
+      { "name": "PARTY", "class_name": "Party" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby", "Match"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby", "Match"] }, { "tag": "v2", "new_sqlite_classes": ["Party"] }],
   "limits": { "cpu_ms": 300000 }
 }

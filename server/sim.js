@@ -4,6 +4,7 @@
 import './shim.js';
 import { G, THREE } from '../public/js/core.js';
 import { W, rayWorld, damageWall, damageTree, breakGlass } from '../public/js/world.js';
+import { revive } from '../public/js/actors.js';
 import { SIMSTATE, Actor, spawnLoot, loot, damage, openChest, removeItem, dropItem, tickRegen, updateGrenades, throwGrenade, USES, WEAPONS } from '../public/js/actors.js';
 import { BUILDSTATE, place, damagePiece, setGridAngle } from '../public/js/builds.js';
 import { makeBots, updateBot } from '../public/js/bots.js';
@@ -72,8 +73,9 @@ export class MatchSim {
     this.ctx = { G: { actors: [], player: null, time: 0, storm: null, fx: [], phase: 'play' }, items: [], chests: [], nades: [], pieces: new Map(), cells: new Map(), world: new Map(), touched: new Set() }; }
   done() { if (active === this) swapOut(this); this.ctx.world.clear(); } // the match is over: its world changes are dropped
 
-  // humans: [{ pid, name, look }]
-  start(humans) {
+  // humans: [{ pid, name, look, team }]; mode: solo | duo | squad
+  start(humans, mode = 'solo') {
+    this.mode = mode; const size = mode === 'duo' ? 2 : mode === 'squad' ? 4 : 0;
     swapIn(this);
     G.time = 0; G.actors = []; G.fx = []; loot.items.length = 0; loot.chests.length = 0;
     G.player = new Actor('-', false, 0, {}); G.player.alive = false; // nobody is "the" player on the server
@@ -84,15 +86,19 @@ export class MatchSim {
     const bots = makeBots(Math.max(0, MAX_ACTORS - hs.length));
     G.actors = [...hs, ...bots, ...npcs];
     for (const a of G.actors) { a.id = this.nextId++; a.state = 'bus'; }
+    if (size) { // teams: each party is a team (a player on their own is a team of one); bots are dealt into teams of the same size
+      hs.forEach((a, i) => { a.team = humans[i].team || 'p' + a.pid; });
+      bots.forEach((b, i) => { b.team = 'b' + Math.floor(i / size); }); }
     placeNPCs(); // the boss and friendly characters are already on the map
     for (const a of hs) this.humans.set(a.pid, a);
     newStorm(); this.bus = newBus(); this.phase = 'bus';
     G.onKill = (t, src, cause) => { onNPCKilled(t); this.events.push(['kill', t.id, src?.id ?? 0, t.killer === 'storm' ? 'storm' : cause || '']); };
+    G.onDown = (t, src) => this.events.push(['down', t.id, src?.id ?? 0]); G.onRevive = t => this.events.push(['up', t.id]);
     G.onDamage = (t, amt, src, head, sh) => { if (src?.human) this.events.push(['hit', src.pid, t.id, amt, head ? 1 : 0, sh ? 1 : 0]); };
     this.lootSeen = new Set(loot.items.map(e => e.id)); this.chestSeen = new Set(); this.buildSeen = new Map();
     return {
       bus: { a: v3(this.bus.a), b: v3(this.bus.b), dur: this.bus.dur },
-      actors: G.actors.map(a => [a.id, a.name, a.human ? 1 : 0, a.pid || '', a.human ? a.look : a.npc ? { npc: a.npc } : { shirt: a.shirt, female: !!a.opt?.female }]),
+      mode, actors: G.actors.map(a => [a.id, a.name, a.human ? 1 : 0, a.pid || '', a.human ? a.look : a.npc ? { npc: a.npc } : { shirt: a.shirt, female: !!a.opt?.female }, a.team || null]),
       loot: loot.items.map(lootRow), chests: loot.chests.map(c => [c.id, r2(c.pos.x), r2(c.pos.y), r2(c.pos.z), r2(c.yaw), c.open ? 1 : 0]),
       storm: stormRow(),
     };
@@ -115,6 +121,7 @@ export class MatchSim {
       if (Array.isArray(m.inv)) a.slots = m.inv.slice(0, 6).map(s => s && typeof s.id === 'string' && (s.id === 'pickaxe' || a.owned.get(s.id) > 0) ? s : null); // only things they really picked up
       if (typeof m.wd === 'number') a.wood = Math.max(0, Math.min(500, m.wd)); if (m.am && typeof m.am === 'object') a.ammo = m.am;
     }
+    else if (a.down && ['hit', 'wdmg', 'build', 'use', 'nade', 'chest', 'revive', 'reviving'].includes(m.k)) return; // knocked down: crawl and wait
     else if (m.k === 'hit') { const t = G.actors.find(q => q.id === m.t); const d = +m.d || 0; if (t && t !== a && this.canHit(a, t.pos.clone().setY(t.pos.y + 1), d, 2)) damage(t, d, a, !!m.h); }
     else if (m.k === 'wdmg') { const list = LISTS[m.w]?.(), o = list?.[m.i]; if (!o) return; const d = +m.d || 0;
       const at = m.w === 'w' ? new THREE.Vector3(o.mid[0], o.mid[1], o.mid[2]) : m.w === 't' ? new THREE.Vector3(o.x, 1.5, o.z) : new THREE.Vector3((o.ax + o.bx) / 2, (o.gy0 + o.gy1) / 2, (o.az + o.bz) / 2);
@@ -137,6 +144,9 @@ export class MatchSim {
     else if (m.k === 'bdmg') { const p = BUILDSTATE.pieces.get(m.key); const d = +m.d || 0; if (!p) return;
       const at = p.g ? p.g.getWorldPosition(new THREE.Vector3()) : a.pos; if (!this.canHit(a, at, d, 8, true)) return;
       BUILDSTATE.netApply = true; try { damagePiece(p, d); } finally { BUILDSTATE.netApply = false; } }
+    else if (m.k === 'reviving' || m.k === 'revive') { const t = G.actors.find(q => q.id === m.id);
+      if (!(t && t.down && t.alive && a.alive && t.team && t.team === a.team && Math.hypot(a.pos.x - t.pos.x, a.pos.z - t.pos.z) < 4.5)) { a.revT = null; return; }
+      if (m.k === 'reviving') { a.revT = this.t; a.revId = t.id; } else if (a.revId === t.id && a.revT != null && this.t - a.revT >= 3.6) { a.revT = null; revive(t); } } // a revive takes 4 s of holding E
     else if (m.k === 'talk') { const n = G.actors.find(q => q.id === m.id && q.npc === 'nice' && q.talk); if (!n || !a.alive || a.pos.distanceTo(n.pos) > 6) return;
       const keep = G.player; G.player = a; let text = ''; try { text = talkTo(n); } finally { G.player = keep; } this.send(pid, ['say', text]); }
   }
@@ -159,7 +169,7 @@ export class MatchSim {
     if (this.phase === 'over' || this.phase === 'lobby') return;
     swapIn(this); G.time += dt; this.t += dt;
     if (this.phase === 'bus') { stepBus(this.bus, dt); if (G.actors.every(a => a.state !== 'bus')) this.phase = 'play'; }
-    for (const a of G.actors) if (a.bot && a.alive && a.state !== 'bus') (a.npc ? updateNPC : updateBot)(a, dt);
+    for (const a of G.actors) if (a.bot && a.alive && !a.down && a.state !== 'bus') (a.npc ? updateNPC : updateBot)(a, dt);
     for (const a of G.actors) tickRegen(a, dt);
     if (this.phase === 'play') { if (stepStorm(dt) === 'closing') this.events.push(['storm']); }
     updateGrenades(dt);
@@ -175,13 +185,13 @@ export class MatchSim {
       if (was === undefined) this.events.push(['bp', p.type, p.ix, p.iy, p.iz, p.dir || 0, Math.round(p.hp)]); else if (was !== p.hp) this.events.push(['bh', k, Math.round(p.hp)]); }
     for (const k of this.buildSeen.keys()) if (!seen.has(k)) this.events.push(['bx', k]); this.buildSeen = seen;
     // the winner
-    const alive = G.actors.filter(a => a.alive && !a.npc);
-    if (this.phase === 'play' && alive.length <= 1) { this.phase = 'over'; this.events.push(['over', alive[0]?.id ?? 0]); }
+    const alive = G.actors.filter(a => a.alive && !a.npc), sides = new Set(alive.map(a => a.team || 'a' + a.id));
+    if (this.phase === 'play' && sides.size <= 1) { this.phase = 'over'; this.events.push(['over', alive[0]?.id ?? 0, alive[0]?.team || null]); }
   }
   // what every browser gets ~15 times a second: every living actor, the storm, and what happened since last time
   snapshot() {
     swapIn(this);
-    const acts = []; for (const a of G.actors) if (a.alive) acts.push([a.id, r2(a.pos.x), r2(a.pos.y), r2(a.pos.z), r2(a.yaw || 0), STATE[a.state] ?? 3, Math.round(a.hp), Math.round(a.shield), a.human ? a.itemId : a.item?.id || null, a.kills]);
+    const acts = []; for (const a of G.actors) if (a.alive) acts.push([a.id, r2(a.pos.x), r2(a.pos.y), r2(a.pos.z), r2(a.yaw || 0), STATE[a.state] ?? 3, Math.round(a.hp), Math.round(a.shield), a.human ? a.itemId : a.item?.id || null, a.kills, a.down ? 1 : 0]);
     const ev = this.events; this.events = [];
     return ['snap', r2(this.t), this.phase, this.bus ? r2(this.bus.t) : 1, stormRow(), acts, ev];
   }

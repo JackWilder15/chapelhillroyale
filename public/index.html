@@ -95,14 +95,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #diff button{font-size:20px}
 .slot .big{font-size:26px;line-height:1;display:block}
 .mode{display:flex;align-items:center;gap:14px;background:linear-gradient(90deg,var(--cb),#2f73a8);border-radius:18px;padding:12px 16px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.35)}
-.mode .ic{width:54px;height:54px;border-radius:12px;background:var(--navy);display:grid;place-items:center}
-.mode .ic svg{width:34px;height:34px}
+.mode .ic{width:54px;height:54px;border-radius:14px;display:grid;place-items:center}
+.mode .ic svg{width:34px;height:34px} .mode .ic img{width:54px;height:54px;display:block}
 .mode .t small{display:block;font-weight:900;letter-spacing:.12em;font-size:12px;color:var(--navy)}
 .mode .t b{display:block;font-family:"Luckiest Guy",sans-serif;font-weight:400;font-size:28px;line-height:1;color:#fff;text-shadow:0 2px 0 var(--navy)}
 .mode .t span{font-weight:900;color:var(--navy)}
 .modes{display:flex;gap:4px;background:rgba(255,255,255,.08);border-radius:14px;padding:4px}
 .modes button{flex:1;font-family:"Luckiest Guy",sans-serif;font-size:19px;background:none;color:#fff;min-height:44px;border-radius:10px}
-.modes button.on{background:var(--gold);color:var(--navy)} .modes button[disabled]{opacity:.45;cursor:not-allowed}
+.modes button small.off{display:block;font:900 10px Nunito,sans-serif;letter-spacing:.1em;opacity:.8;margin-top:-2px} .modes button.on{background:var(--gold);color:var(--navy)} .modes button[disabled]{opacity:.45;cursor:not-allowed}
 #playBtn{width:100%;font-family:"Luckiest Guy",sans-serif;font-size:46px;min-height:92px;border-radius:20px;background:var(--gold);color:var(--navy);box-shadow:0 7px 0 #b8901e;display:flex;align-items:center;justify-content:center;gap:16px;transition:transform .1s}
 #playBtn:hover{transform:translateY(-2px)} #playBtn:active{transform:translateY(3px);box-shadow:0 3px 0 #b8901e}
 #playBtn svg{width:34px;height:34px}
@@ -156,6 +156,26 @@ input[type=range]{accent-color:var(--cb);width:170px;height:28px}
 kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-radius:6px;padding:2px 7px;box-shadow:0 2px 0 #9bb;white-space:nowrap}
 .fine{font-size:12.5px;opacity:.75;margin-top:16px;max-width:36em}
 .notes li{margin:6px 0}
+#partyPanel{background:rgba(19,41,75,.55);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+#partyPanel.hidden,#partyOut.hidden,#partyIn.hidden{display:none}
+#partyOut{display:flex;gap:8px;align-items:center}
+#partyPanel button{background:#fff7e6;color:var(--navy);border:0;border-radius:10px;padding:7px 12px;font:900 14px Nunito,sans-serif;cursor:pointer}
+#partyPanel button:disabled{opacity:.45;cursor:not-allowed}
+.pjoin{display:flex;gap:6px;margin-left:auto}
+#partyCode{width:92px;border:2px solid #fff7e6;border-radius:10px;background:transparent;color:#fff;font:900 16px Nunito,sans-serif;letter-spacing:.18em;text-transform:uppercase;padding:5px 8px;text-align:center}
+.pcode{display:flex;align-items:center;gap:10px}.pcode small{font-weight:900;opacity:.75;letter-spacing:.08em}
+.pcode b{font:400 26px "Luckiest Guy",sans-serif;letter-spacing:.2em;color:var(--gold)}.pcode button{margin-left:auto}
+#partyModes button.on{outline:3px solid var(--gold)}
+#partyHint,#partyErr{font-weight:800;opacity:.85}#partyErr{color:#ffb3a8}
+.slot.mate{border:3px solid #62c13c;background:rgba(98,193,60,.15);opacity:1;letter-spacing:0;font-family:"Luckiest Guy",sans-serif;font-size:20px;font-weight:400}
+.slot.mate small{display:block;font:900 11px Nunito;letter-spacing:.08em;color:#9be38c}
+#mates{position:absolute;top:262px;left:16px;width:200px;display:flex;flex-direction:column;gap:5px}
+#mates .m{background:var(--panel);border-radius:9px;padding:4px 8px;font:800 13px Nunito,sans-serif}
+#mates .m i{display:block;height:6px;border-radius:4px;background:#2f3a4d;margin-top:3px;overflow:hidden}#mates .m i b{display:block;height:100%;background:#62c13c}
+#mates .m.down{outline:2px solid #e53935}#mates .m.down i b{background:#e53935}#mates .m.out{opacity:.45;text-decoration:line-through}
+#downMsg{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:rgba(160,20,20,.85);color:#fff;border-radius:12px;padding:8px 16px;font:900 16px Nunito,sans-serif;text-align:center}
+#downMsg.hidden,#mates.hidden{display:none}
+
 #netWait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;background:var(--navy,#13294b);color:#fff;border:3px solid var(--gold,#f5c542);border-radius:16px;padding:18px 26px;display:flex;flex-direction:column;align-items:center;gap:8px;font:800 16px Nunito,sans-serif;box-shadow:0 8px 0 rgba(0,0,0,.25)}
 #netWait b{font:900 22px 'Luckiest Guy',Nunito,sans-serif;letter-spacing:.5px}
 #netWait button{margin-top:4px;background:#fff7e6;color:#13294b;border:0;border-radius:10px;padding:6px 16px;font:900 14px Nunito,sans-serif;cursor:pointer}
@@ -185,7 +205,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
     <button class="tab" data-open="chalModal">Challenges</button>
     <span class="sp"></span>
     <span class="npill"><span class="dot"></span><span id="onlineCount">BOTS 99</span></span>
-    <span class="who"><b id="whoName">GUEST</b><small>Solo vs. 99 bots</small></span>
+    <span class="who"><b id="whoName">GUEST</b><small id="whoSub">Solo vs. 99 bots</small></span>
   </nav>
   <section class="left">
     <div class="logo hd">Chapel Hill<span>Royale</span></div>
@@ -195,7 +215,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
       <div class="srow"><small>OUTFIT</small><div id="outfitPick"><button data-v="grad" class="on"><b style="background:#4b9cd3"></b>Graduate</button><button data-v="frat"><b style="background:linear-gradient(#f48fb1 55%,#c9b48a 55%)"></b>Frat Boy</button><button data-v="soro"><b style="background:linear-gradient(#b9bcc0 55%,#1b2440 55%)"></b>Sorority Girl</button><button data-v="coach"><b style="background:linear-gradient(#f4f4f2 55%,#8ccbf0 55%)"></b>Coach</button><button data-v="hoop"><b style="background:linear-gradient(#4b9cd3 55%,#fff 55%,#fff 62%,#4b9cd3 62%)"></b>Hooper</button></div></div>
       <div class="srow"><small>BODY</small><div id="bodyPick" class="pills"><button data-v="m" class="on">Male</button><button data-v="f">Female</button></div></div>
       <div class="srow"><small>TONE</small><div id="skinPick"><button data-v="light" title="Light" style="--c:#ffdbac"></button><button data-v="medium" title="Medium" class="on" style="--c:#c68642"></button><button data-v="dark" title="Dark" style="--c:#8d5524"></button></div></div>
-      <div class="srow"><small>MOUSE</small><div id="homeInput" class="pills"><button data-v="mouse" class="on">Mouse</button><button data-v="trackpad">No mouse</button></div></div>
+      <div class="srow"><small>MOUSE</small><div id="homeInput" class="pills"><button data-v="mouse" class="on">Mouse</button><button data-v="trackpad">No Mouse</button></div></div>
     </div>
     <div id="netWait" class="hidden"><b>Finding players</b><span id="netWaitTxt"></span><button id="netCancel">Cancel</button></div>
     <div id="touchNote" class="hidden">This game needs a keyboard and mouse.</div>
@@ -205,7 +225,16 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
     <div class="party"><h3>Lobby<b>UNC</b></h3></div>
     <div class="slots">
       <div class="slot me"><div class="n"><span id="slotName">You</span><span class="y">YOU</span></div><div class="r">✓ READY</div></div>
-      <div class="slot"><span class="big">+</span>99 BOTS</div>
+      <div class="slot" id="botsSlot"><span class="big">+</span>99 BOTS</div>
+    </div>
+    <div id="partyPanel" class="hidden">
+      <div id="partyOut"><button id="partyCreate">Create party</button><div class="pjoin"><input id="partyCode" maxlength="5" placeholder="CODE" autocomplete="off"><button id="partyJoin">Join</button></div></div>
+      <div id="partyIn" class="hidden">
+        <div class="pcode"><small>PARTY CODE</small><b id="partyCodeTxt">-----</b><button id="partyLeave">Leave</button></div>
+        <div id="partyModes" class="pills"><button data-v="rivals" class="on">Rivals</button><button data-v="duos">Duos</button><button data-v="squads">Squads</button></div>
+        <small id="partyHint"></small>
+      </div>
+      <small id="partyErr"></small>
     </div>
     <div class="cast">
       <div class="cc boss"><img id="pic-boss" alt=""><div><b class="ctag red">The Duke Devil</b><small>THE QUAD · DROPS THE DUKE AR</small></div></div>
@@ -215,8 +244,8 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
       <div class="cc"><img id="pic-whiz" alt=""><div><b class="ctag green">Whizthakid</b><small>CROSSWALK · MOTIVATION</small></div></div>
       <div class="cc"><img id="pic-rita" alt=""><div><b class="ctag green">Miss Rita</b><small>CROSSWALK · SOUTHERN HOSPITALITY</small></div></div>
     </div>
-    <div class="mode"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#f5c542" stroke-width="2.2" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg></div><div class="t"><small>GAME MODE</small><b id="modeName">Battle Royale</b><span id="modeSub">SOLO</span></div></div>
-    <div class="modes" id="diff"><button data-v="normal" class="on">Battle Royale</button><button data-v="peaceful" title="Bots never shoot you and the storm is much slower">Peaceful</button></div>
+    <div class="mode"><div class="ic"><img src="favicon.svg" alt=""></div><div class="t"><small>GAME MODE</small><b id="modeName">Battle Royale</b><span id="modeSub">SOLO</span></div></div>
+    <div class="modes" id="diff"><button data-v="normal" class="on">Battle Royale</button><button data-v="peaceful" title="Offline: bots never shoot you and the storm is much slower">Peaceful<small class="off">OFFLINE</small></button></div>
     <button id="playBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>Play</button>
   </aside>
   <div class="foot">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · Not affiliated with or endorsed by UNC · Made by Jack Wilder</div>
@@ -226,7 +255,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
   <button class="x" data-close>Close</button><h3 class="hd">Settings</h3>
   <div class="row"><label for="sens">Mouse sensitivity</label><input type="range" id="sens" min="0.3" max="2.5" step="0.05" value="1"></div>
   <div class="row"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.05" value="0.6"></div>
-  <div class="row"><span>Pointing device</span><div class="seg" id="inputMode"><button data-v="mouse" class="on">Mouse</button><button data-v="trackpad">No mouse</button></div></div>
+  <div class="row"><span>Pointing device</span><div class="seg" id="inputMode"><button data-v="mouse" class="on">Mouse</button><button data-v="trackpad">No Mouse</button></div></div>
   <div class="row"><span>Shadows</span><div class="seg" id="shad"><button data-v="1" class="on">On</button><button data-v="0">Off</button></div></div>
   <div class="row"><span>Keybinds <small style="opacity:.7;font-weight:700">· click one, then press the new key (Esc cancels)</small></span><button id="bindReset" class="rst">Reset</button></div>
   <div id="binds"></div>
@@ -239,7 +268,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
     <span><kbd>1</kbd>–<kbd>5</kbd> · <kbd>F</kbd></span><span>Your 5 item slots (AR 1, shotgun 2, SMG 3, sniper 4, heals 5) · F back to the pickaxe</span>
     <span><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd></span><span>Build wall · floor · ramp (click to place, costs 10 wood)</span>
     <span><kbd>E</kbd></span><span>Open chests, pick up loot, talk to Marta</span>
-    <span><kbd>R</kbd> · <kbd>M</kbd></span><span>Reload · full map</span>
+    <span><kbd>R</kbd> · <kbd>M</kbd> · <kbd>Q</kbd></span><span>Reload · full map · inventory</span>
   </div>
   <p class="fine">Hit trees and walls with the pickaxe to collect wood. Shoot windows to break in.</p>
 </div></div>
@@ -306,7 +335,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 #reloadKey kbd{font-size:16px;min-width:26px;text-align:center}
 #reloadKey.hot{opacity:1;box-shadow:0 0 0 2px var(--gold)}
 #wood{display:inline-flex;gap:6px;align-items:center;margin-top:8px}
-.plank{width:22px;height:12px;border-radius:3px;background:repeating-linear-gradient(0deg,#d3a26a 0 4px,#b98549 4px 6px);border:2px solid #7a5230}
+.plank{display:inline-flex;align-items:center;vertical-align:middle} .plank svg{display:block}
 #buildHint{margin-top:6px;font-size:13px;opacity:.9}
 #cross{position:absolute;left:50%;top:50%;width:0;height:0}
 #roadName{position:absolute;top:14px;left:50%;transform:translateX(-50%);font:800 15px Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;background:rgba(19,41,75,.72);padding:4px 14px;border-radius:999px;opacity:0;transition:opacity .3s;white-space:nowrap}
@@ -337,7 +366,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 </style>
 <div id="hud" class="hidden">
   <canvas id="mini" width="200" height="200"></canvas>
-  <div id="zoneInfo">Storm forming…</div>
+  <div id="mates" class="hidden"></div><div id="downMsg" class="hidden">Knocked down! Hang on: a teammate can revive you</div><div id="zoneInfo">Storm forming…</div>
   <div id="topR"><div class="pill"><small>Alive</small><span id="alive">100</span></div><div class="pill"><small>Elims</small><span id="kills">0</span></div></div>
   <div id="feed"></div>
   <div id="stormVig"></div><div id="vig"></div><div id="scope"></div>
@@ -352,7 +381,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
   <div id="busTip" class="hidden">Press <kbd>Space</kbd> to jump out of the P2P Express</div>
   <div id="vitals"><div class="vb" id="shB"><i></i><span>0</span></div><div class="vb" id="hpB"><i></i><span>100</span></div></div>
   <div id="hot"></div>
-  <div id="ammoBox"><div id="ammo" class="hd"></div><div id="reloadKey" class="pill"><kbd>R</kbd><small>reload</small></div><div id="wood" class="pill"><i class="plank"></i><span id="woodN">0</span><small>wood</small></div><div id="buildHint"><kbd>Z</kbd> wall <kbd>X</kbd> floor <kbd>C</kbd> ramp <kbd>Tab</kbd> sprint<span id="hudShiftZoom"> <kbd>Shift</kbd> zoom</span></div></div>
+  <div id="ammoBox"><div id="ammo" class="hd"></div><div id="reloadKey" class="pill"><kbd>R</kbd><small>reload</small></div><div id="wood" class="pill"><i class="plank"><svg width="30" height="24" viewBox="0 0 38 30"><g stroke="#5b3a1e" stroke-width="1.5"><rect x="3" y="15" width="30" height="9" rx="4.5" fill="#c98a4b"/><rect x="6" y="6" width="28" height="9" rx="4.5" fill="#d99a58"/></g><circle cx="31" cy="19.5" r="3.6" fill="#f0d2a0" stroke="#5b3a1e"/><circle cx="31" cy="10.5" r="3.6" fill="#f0d2a0" stroke="#5b3a1e"/></svg></i><span id="woodN">0</span><small>wood</small></div><div id="buildHint"><kbd>Z</kbd> wall <kbd>X</kbd> floor <kbd>C</kbd> ramp <kbd>Tab</kbd> sprint <kbd>M</kbd> map <kbd>Q</kbd> inventory<span id="hudShiftZoom"> <kbd>Shift</kbd> zoom</span></div></div>
 </div>
 
 <style>

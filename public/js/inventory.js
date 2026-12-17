@@ -8,7 +8,7 @@ let ctx = null, open = false, drag = null, hoverI = -1;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const AMMO = [['smg', 'Light'], ['ar', 'Medium'], ['shotgun', 'Shells'], ['sniper', 'Heavy'], ['dukear', 'Duke AR']];
-const WOOD = `<svg width="38" height="30" viewBox="0 0 38 30"><g stroke="#5b3a1e" stroke-width="1.5"><rect x="3" y="15" width="30" height="9" rx="4.5" fill="#c98a4b"/><rect x="6" y="6" width="28" height="9" rx="4.5" fill="#d99a58"/></g><circle cx="31" cy="19.5" r="3.6" fill="#f0d2a0" stroke="#5b3a1e"/><circle cx="31" cy="10.5" r="3.6" fill="#f0d2a0" stroke="#5b3a1e"/></svg>`;
+export const WOOD = `<svg width="38" height="30" viewBox="0 0 38 30"><g stroke="#5b3a1e" stroke-width="1.5"><rect x="3" y="15" width="30" height="9" rx="4.5" fill="#c98a4b"/><rect x="6" y="6" width="28" height="9" rx="4.5" fill="#d99a58"/></g><circle cx="31" cy="19.5" r="3.6" fill="#f0d2a0" stroke="#5b3a1e"/><circle cx="31" cy="10.5" r="3.6" fill="#f0d2a0" stroke="#5b3a1e"/></svg>`;
 const BULLETS = (c, n) => `<svg width="38" height="32" viewBox="0 0 38 32">${Array.from({ length: n }, (_, i) => { const x = 19 - (n - 1) * 4.5 + i * 9; return `<rect x="${x - 3}" y="12" width="6" height="16" rx="1" fill="${c}" stroke="#5a4210" stroke-width="1"/><path d="M${x - 3} 12 Q${x} 2 ${x + 3} 12Z" fill="#c9893a" stroke="#5a4210" stroke-width="1"/>`; }).join('')}</svg>`;
 const AMMO_ICON = { smg: BULLETS('#f2d06b', 3), ar: BULLETS('#e8b640', 2), shotgun: BULLETS('#d6433a', 2), sniper: BULLETS('#cfa13a', 1), dukear: BULLETS('#7fa8e8', 2) };
 const CARD = ['#8b939c', '#5fb92f', '#3f8ff0', '#f08a1c', '#d8342f']; // grey (consumables), then the rarity colours

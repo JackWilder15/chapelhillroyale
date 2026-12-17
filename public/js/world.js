@@ -653,7 +653,7 @@ function buildBuildings(map, scene) {
   for (const b of map.buildings) {
     W.reseed?.('bld' + (bIdx++) + (b.n || '') + b.p[0]); // each building draws from its own random sequence
     if (sutt && b === sutt.b) continue; // custom-built in suttons.js
-    if (b.lm === 'battle' || b.lm === 'parkpl') continue; // custom-built in studycenter.js / parkplace.js
+    if (b.lm === 'battle' || b.lm === 'parkpl' || b.lm === 'cemhouse' || b.lm === 'cempav') continue; // cemetery's brick house & pavilion: cemetery.js // custom-built in studycenter.js / parkplace.js
     if (b.t === 'grandstand' && (b.n === 'Grandstands & Pressbox' || b.p.some(q => q[0] > 540 && q[0] < 655 && q[1] > 395 && q[1] < 440))) continue; // Dorrance's stands are built in fields.js
     if (b.n === 'Cobb Parking Deck') continue; // built open, level by level, in cobb.js
     if (b.n === 'Boshamer Stadium' || (b.t === 'stadium' && b.p.some(q => Math.hypot(q[0] - 760, q[1] - 684) < 30)) || (b.t === 'grandstand' && b.p.some(q => Math.hypot(q[0] - 615, q[1] - 735) < 35))) continue; // built in fields2.js
