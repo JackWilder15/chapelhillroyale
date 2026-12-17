@@ -156,6 +156,10 @@ input[type=range]{accent-color:var(--cb);width:170px;height:28px}
 kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-radius:6px;padding:2px 7px;box-shadow:0 2px 0 #9bb;white-space:nowrap}
 .fine{font-size:12.5px;opacity:.75;margin-top:16px;max-width:36em}
 .notes li{margin:6px 0}
+#netWait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;background:var(--navy,#13294b);color:#fff;border:3px solid var(--gold,#f5c542);border-radius:16px;padding:18px 26px;display:flex;flex-direction:column;align-items:center;gap:8px;font:800 16px Nunito,sans-serif;box-shadow:0 8px 0 rgba(0,0,0,.25)}
+#netWait b{font:900 22px 'Luckiest Guy',Nunito,sans-serif;letter-spacing:.5px}
+#netWait button{margin-top:4px;background:#fff7e6;color:#13294b;border:0;border-radius:10px;padding:6px 16px;font:900 14px Nunito,sans-serif;cursor:pointer}
+#netWait.hidden{display:none}
 #outfitPick button.locked{filter:brightness(.5) saturate(.55);cursor:not-allowed}
 #outfitPick button.locked::after{content:"🔒";font-size:13px;margin-left:2px}
 #skinMsg{background:#13294b;color:#fff;font:800 14px Nunito,sans-serif;border-radius:10px;padding:7px 12px;margin:4px 0 8px;border:2px solid var(--gold)}
@@ -193,6 +197,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
       <div class="srow"><small>TONE</small><div id="skinPick"><button data-v="light" title="Light" style="--c:#ffdbac"></button><button data-v="medium" title="Medium" class="on" style="--c:#c68642"></button><button data-v="dark" title="Dark" style="--c:#8d5524"></button></div></div>
       <div class="srow"><small>MOUSE</small><div id="homeInput" class="pills"><button data-v="mouse" class="on">Mouse</button><button data-v="trackpad">No mouse</button></div></div>
     </div>
+    <div id="netWait" class="hidden"><b>Finding players</b><span id="netWaitTxt"></span><button id="netCancel">Cancel</button></div>
     <div id="touchNote" class="hidden">This game needs a keyboard and mouse.</div>
   </section>
   <section class="center"><div id="youTag" class="hidden">You</div><div id="nameBox"><label class="namerow"><input id="nameIn" maxlength="18" placeholder="Enter your name" autocomplete="off"></label><div id="nameWarn" class="hidden">Enter name</div></div></section>

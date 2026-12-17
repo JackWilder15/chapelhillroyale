@@ -5,9 +5,10 @@ import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBui
 import { STORM_FRAG } from './stormfx.js';
 import { initInventory, toggleInventory, invOpen, cardCol } from './inventory.js';
 import { itemPic } from './itempics.js';
-import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, throwGrenade, updateGrenades, clearGrenades, tickHoles, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
-import { makeBots, updateBot, RMP, deptOf } from './bots.js';
+import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, placeChest, removeItem, throwGrenade, updateGrenades, clearGrenades, tickHoles, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
+import { makeBots, updateBot, RMP, deptOf, nameTag } from './bots.js';
 import { PHASES, newStorm as newStormRules, stepStorm, newBus, busPos as busPosR, busOverMap as busOverMapR, leaveBus } from './match.js';
+import { NET, connect, onlineAvailable, pushSample, interpolate, STATES } from './online.js';
 import { initChallenges, isUnlocked, bump, setMax, renderChallenges, cheat, earnedSkin } from './challenges.js';
 import { makeNPCs, placeNPCs, updateNPC, talkTo, onNPCKilled, quadCenter } from './npcs.js';
 // side-view item icons for the hotbar (original simple silhouettes)
@@ -71,7 +72,7 @@ stormWall.position.y = 160; stormWall.renderOrder = 5; stormWall.visible = false
 function newStorm() { const s = newStormRules(); stormWall.visible = true; return s; }
 function updateStorm(dt) {
   const s = G.storm; if (!s) return;
-  if (stepStorm(dt) === 'closing') banner('Storm is closing in!', 'Get inside the white circle');
+  if (!G.net && stepStorm(dt) === 'closing') banner('Storm is closing in!', 'Get inside the white circle'); // online: the server moves it
   stormWall.position.x = s.cur.x; stormWall.position.z = s.cur.z; stormWall.scale.set(Math.max(s.cur.r, 0.5), 1, Math.max(s.cur.r, 0.5)); stormMat.uniforms.R.value = Math.max(s.cur.r, 0.5);
   stormMat.uniforms.t.value = G.time; stormMat.uniforms.surge.value = lerp(stormMat.uniforms.surge.value, s.shrinking ? 1 : 0, Math.min(1, dt * 1.5));
 }
@@ -258,7 +259,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 $('resumeBtn').onclick = () => requestLock();
 setTimeout(() => { for (const it of [{ id: 'pickaxe', r: 0 }, ...['smg', 'ar', 'shotgun', 'sniper'].flatMap(id => [0, 1, 2].map(r => ({ id, r }))), { id: 'dukear', r: 3 }, ...['bandage', 'bowl', 'tea', 'bigtea', 'grenade'].map(id => ({ id })), { id: 'scooter', r: 3 }, { id: 'jordans', r: 2 }]) itemPic(it); }, 800); // render the item pictures in the background
-initInventory({ G, dropItem, requestLock: () => { quietLockUntil = performance.now() + 2000; relockPending = true; requestLock(); }, hidePause: () => { G.paused = false; $('pause').classList.add('hidden'); }, sfx: (n, v) => { try { sfx(n, v); } catch (e) { /* no such sound */ } } });
+initInventory({ G, dropItem: (it, x, y, z) => G.net ? G.net.drop(it, [x, y, z]) : dropItem(it, x, y, z), requestLock: () => { quietLockUntil = performance.now() + 2000; relockPending = true; requestLock(); }, hidePause: () => { G.paused = false; $('pause').classList.add('hidden'); }, sfx: (n, v) => { try { sfx(n, v); } catch (e) { /* no such sound */ } } });
 $('quitBtn').onclick = () => { G.paused = false; $('pause').classList.add('hidden'); toMenu(); };
 
 let buildMode = null;
@@ -492,7 +493,7 @@ G.onKill = (t, src) => {
     banner('Eliminated ' + t.name, line);
   }
   if (t === G.player) endGame(false);
-  else if (G.player.alive && G.actors.filter(a => a.alive && !a.npc).length === 1) endGame(true);
+  else if (!G.net && G.player.alive && G.actors.filter(a => a.alive && !a.npc).length === 1) endGame(true);
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function feed(html) {
@@ -801,6 +802,83 @@ function confetti(ms = 7000) {
   };
   requestAnimationFrame(step);
 }
+// ---------------- online play (the game server runs the match) ----------------
+function startOnline() {
+  $('netWait').classList.remove('hidden'); $('netWaitTxt').textContent = 'Connecting to the game server…';
+  const o = G.settings.outfit || 'grad', look = { shirt: outfitShirt(), outfit: o, skin: SKIN_TONES[G.settings.skin] ?? SKIN_TONES.medium, hair: G.lobbyHair, female: G.settings.body === 'f' && o !== 'frat' && o !== 'coach' };
+  const name = (G.settings.name || '').trim() || 'Player';
+  pendingNet = connect(name, look, {
+    waiting: (names, ms) => { $('netWaitTxt').textContent = `${names.length} player${names.length === 1 ? '' : 's'} ready · match starts in ${Math.max(0, Math.ceil(ms / 1000))}s`; },
+    start: d => { $('netWait').classList.add('hidden'); newOnlineMatch(d, look, name); requestLock(); },
+    snap: onSnap,
+    full: () => { $('netWaitTxt').textContent = 'That match just started. Finding another…'; setTimeout(() => startOnline(), 800); },
+    closed: () => { if (G.phase === 'menu') $('netWait').classList.add('hidden'); else if (G.phase === 'bus' || G.phase === 'play') banner('Disconnected', 'Lost the connection to the match'); },
+  });
+}
+let pendingNet = null;
+$('netCancel').onclick = () => { pendingNet?.leave(); pendingNet = null; $('netWait').classList.add('hidden'); };
+const byId = new Map();
+function newOnlineMatch(d, look, name) {
+  G.matchId = (G.matchId || 0) + 1;
+  for (const a of G.actors) scene.remove(a.model);
+  clearBuilds(); clearGrenades(); G.fx.length = 0; fxGroup.clear(); nums.forEach(n => n.el.remove()); nums.length = 0; $('feed').innerHTML = '';
+  for (const e of [...loot.items]) removeItem(e); for (const c of loot.chests) lootGroup.remove(c.mesh); loot.chests.length = 0;
+  for (const [id, it, x, y, z] of d.loot) dropItem(it, x, y, z).id = id;
+  for (const [id, x, y, z, yaw, open] of d.chests) { const c = placeChest(id, x, y, z, yaw); if (open) { c.open = true; c.openT = 10; } }
+  byId.clear(); G.actors = [];
+  for (const [id, nm, human, pid, lk] of d.actors) {
+    let a;
+    if (id === NET.me) { a = new Actor(name, false, look.shirt, { skin: look.skin, hair: look.hair, outfit: look.outfit, female: look.female }); G.player = a; }
+    else { a = new Actor(nm, false, lk.shirt ?? 0x4b9cd3, human ? { skin: lk.skin, hair: lk.hair, outfit: lk.outfit, female: lk.female } : { female: !!lk.female }); a.remote = true; a.model.add(a.tag = nameTag(a.name)); }
+    a.id = id; a.state = 'bus'; byId.set(id, a); G.actors.push(a);
+  }
+  if (lobby) lobby.visible = false;
+  bus = { a: new THREE.Vector3(...d.bus.a), b: new THREE.Vector3(...d.bus.b), t: 0, dur: d.bus.dur, seen: false, model: bus?.model || makeBusModel() };
+  bus.model.visible = true; scene.add(bus.model); bus.model.rotation.y = Math.atan2(-(bus.b.x - bus.a.x), -(bus.b.z - bus.a.z));
+  for (const a of G.actors) busPos(0, a.pos);
+  G.storm = stormFromRow(d.storm, {}); stormWall.visible = true;
+  const p = G.player; { const b0 = busPos(0, tmp2), B = W.bounds; p.yaw = Math.atan2(b0.x - (B[0] + B[2]) / 2, b0.z - (B[1] + B[3]) / 2); p.pitch = 0.3; }
+  G.phase = 'bus'; buildMode = null; lastPlace = null; G.matchStart = G.time;
+  $('busTip').classList.remove('hidden'); $('over').classList.add('hidden'); $('menu').classList.add('hidden'); $('hud').classList.remove('hidden');
+  sun.castShadow = G.settings.shadows;
+  banner('Drop in!', `${d.actors.filter(a => a[2]).length} players online · jump out over the spot you want to land`);
+}
+function stormFromRow(r, s) { if (!r) return s; const [x, z, rr, nx, nz, nr, timer, shr, ph] = r; s.cur = { x, z, r: rr }; s.next = nx == null ? null : { x: nx, z: nz, r: nr }; s.timer = timer; s.shrinking = !!shr; s.phase = ph; return s; }
+function updateBusOnline(dt) {
+  if (!bus || !bus.model.visible) return;
+  bus.t = Math.min(1.1, bus.t + dt / bus.dur); busPos(Math.min(bus.t, 1), bus.model.position);
+  if (busOverMap()) bus.seen = true;
+  const p = G.player; if (p.state === 'bus' && ((bus.seen && !busOverMap()) || bus.t >= 1)) jumpFromBus(p);
+  labels.forEach(l => l.visible = p.state !== 'ground');
+  if (p.state === 'bus') { busPos(bus.t, p.pos); $('busTip').innerHTML = busOverMap() ? 'Press <kbd>Space</kbd> to jump out of the P2P Express' : bus.seen ? 'Last stop!' : 'Heading to campus… get ready to jump'; }
+  if (bus.t >= 1.08) bus.model.visible = false;
+}
+function onSnap(m) {
+  if (!G.net) return;
+  const [, t, phase, busT, storm, acts, ev] = m, p = G.player;
+  if (bus) bus.t = busT; if (G.phase === 'bus' && phase === 'play') G.phase = 'play';
+  stormFromRow(storm, G.storm || (G.storm = {}));
+  for (const r of acts) { const a = byId.get(r[0]); if (!a) continue;
+    if (a === p) { if (r[6] < p.hp + p.shield - 0.5 || r[6] + r[7] < p.hp + p.shield - 0.5) hurtT = 0.5; p.hp = r[6]; p.shield = r[7]; p.kills = r[9]; continue; }
+    pushSample(a, t, r[1], r[2], r[3], r[4], r[5]); a.hp = r[6]; a.shield = r[7]; a.kills = r[9];
+    const held = r[8]; if ((a.slots[0]?.id || null) !== held) { a.slots = [held ? { id: held, r: 0 } : null]; a.sel = 0; }
+    if (r[5] !== 0 && !a.model.visible && a.alive) a.model.visible = true; }
+  for (const e of ev) onNetEvent(e);
+}
+function onNetEvent(e) {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  switch (e[0]) {
+    case 'kill': { const t = byId.get(e[1]), s = byId.get(e[2]) || null; if (t && t.alive) { t.alive = false; t.hp = 0; t.state = 'dead'; t.model.visible = false; t.killer = s || 'storm'; t.place = G.actors.filter(a => a.alive).length + 1; G.fx.push({ kind: 'poof', pos: t.pos.clone(), t: 0 }); G.onKill(t, s); } break; }
+    case 'over': if (e[1] === NET.me && G.phase !== 'over') endGame(true); break;
+    case 'tr': if (Math.hypot(e[1] - G.player.pos.x, e[3] - G.player.pos.z) < 160) { G.fx.push({ kind: 'tracer', a: V(e[1], e[2], e[3]), b: V(e[4], e[5], e[6]), t: 0 }); sfx('shot', 0.35, V(e[1], e[2], e[3])); } break;
+    case 'boom': { const pos = V(e[1], e[2], e[3]); G.fx.push({ kind: 'boom', pos, t: 0, r: e[4] }); sfx('boom', 0.9, pos); break; }
+    case 'la': { if (!loot.items.some(q => q.id === e[1])) dropItem(e[2], e[3], e[4], e[5]).id = e[1]; break; }
+    case 'lr': { const it = loot.items.find(q => q.id === e[1]); if (it) removeItem(it); break; }
+    case 'co': { const c = loot.chests.find(q => q.id === e[1]); if (c && !c.open) { c.open = true; c.openT = 0; sfx('chest', 0.6, c.pos); } break; }
+    case 'storm': banner('Storm is closing in!', 'Get inside the white circle'); break;
+  }
+}
+
 // ---- challenge tracking during a match ----
 let trophy = null;
 function trophyMesh() { // the Lombardi-style trophy, as a pickup item: a tall tapering four-sided gold stand with a tilted football on top
@@ -840,16 +918,19 @@ function endGame(won) {
   }, won ? 800 : 1600);
 }
 function toMenu() {
+  if (G.net) { G.net.leave(); G.net = null; }
   G.phase = 'menu'; if (lobby) lobby.visible = true; stormWall.visible = false; $('over').classList.add('hidden'); $('hud').classList.add('hidden'); $('menu').classList.remove('hidden');
   document.exitPointerLock?.(); showGhost(null);
 }
-$('againBtn').onclick = () => { audioInit(); newMatch(); requestLock(); };
+$('againBtn').onclick = () => { audioInit(); G.net?.leave(); G.net = null; $('playBtn').click(); };
 $('menuBtn').onclick = toMenu;
-$('playBtn').onclick = () => {
+$('playBtn').onclick = async () => {
   if (!(G.settings.name || '').trim()) { // a name is required before playing
     const n = $('nameIn'); n.classList.add('need'); n.placeholder = 'Enter name'; $('nameWarn').classList.remove('hidden'); n.focus(); return;
   }
-  refreshLocks(); audioInit(); newMatch(); requestLock();
+  refreshLocks(); audioInit();
+  if (G.settings.difficulty !== 'peaceful' && !G.net && await onlineAvailable()) return startOnline(); // a game server is here: play online
+  newMatch(); requestLock();
 };
 $('homeInput').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.settings.input = b.dataset.v; saveSettings(); inputHints(); });
 for (const id of ['diff', 'shad', 'inputMode']) $(id).addEventListener('click', e => {
@@ -973,9 +1054,10 @@ function menuCamera() {
 
 function tick(dt) {
   G.time += dt;
-  updateBus(dt);
+  if (G.net) updateBusOnline(dt); else updateBus(dt);
   updatePlayer(dt);
   for (const a of G.actors) if (a.bot && a.alive) (a.npc ? updateNPC : updateBot)(a, dt);
+  if (G.net) { for (const a of G.actors) if (a.remote && a.alive) interpolate(a, dt); if (G.time - NET.lastSend > 1 / 15 && G.player) { NET.lastSend = G.time; G.net.state(G.player); } }
   for (const a of G.actors) tickRegen(a, dt);
   for (const a of G.actors) if (a.tag) a.tag.visible = a.alive && a.state !== 'bus' && a.pos.distanceTo(G.player.pos) < 70; // name tags only nearby
   for (const a of G.actors) if (a.alive && a.state !== 'bus') animate(a, dt);

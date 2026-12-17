@@ -711,7 +711,7 @@ export function tickUse(a, dt, holding) {
   a.useT += dt;
   if (a.useT >= u.time) {
     if (u.regen) a.regen = Math.min(100, (a.regen || 0) + u.heal); else if (u.heal) a.hp = Math.min(u.cap, a.hp + u.heal); else a.shield = Math.min(u.cap, a.shield + u.shield);
-    if (!a.bot) { sfx('heal', 0.5); if (it.id === 'bigtea') G.onStat?.('borg'); } // Frat Boy challenge: BORGs drunk
+    if (!a.bot) { sfx('heal', 0.5); if (it.id === 'bigtea') G.onStat?.('borg'); if (G.net) G.net.use(it.id); } // Frat Boy challenge: BORGs drunk; online: the server applies the heal too
     it.n--; if (it.n <= 0) a.slots[a.sel] = null; a.useT = 0;
   }
   return true;
@@ -726,6 +726,7 @@ export function tickRegen(a, dt) {
 export function damage(t, amt, src, head, hpOnly = false) {
   if (!t.alive || amt <= 0 || t.npc === 'nice') return; // friendly NPCs can't be hurt
   amt = Math.round(amt);
+  if (G.net && t.remote) { if (src === G.player) { G.net.hit(t, amt, head); G.onDamage?.(t, amt, src, head, t.shield > 0); } return; } // online: the server decides everyone else's health
   const s = hpOnly ? 0 : Math.min(t.shield, amt); t.shield -= s; t.hp -= amt - s; // the storm (hpOnly) goes straight to health
   t.lastHitBy = src; t.lastHitT = G.time; // taking damage no longer cancels healing
   if (src) src.dmgDone += amt;
@@ -923,8 +924,11 @@ function chestMesh() {
   g.userData = { lid, glow, sparks, halo };
   return g;
 }
+export function placeChest(id, x, y, z, yaw) { const mesh = chestMesh(); mesh.position.set(x, y, z); mesh.rotation.y = yaw; lootGroup.add(mesh); const c = { id, pos: mesh.position, mesh, open: false, yaw, botOk: true, indoor: y > 0.3 || insideBuilding(x, z) }; loot.chests.push(c); return c; }
 export function openChest(c, by) {
-  if (c.open) return; c.open = true; c.openT = 0;
+  if (c.open) return;
+  if (G.net) { if (by === G.player) G.net.chest(c); return; } // online: the server opens it and sends what falls out
+  c.open = true; c.openT = 0;
   const gun = randomWeapon(1), am = AMMO_KIND[gun.id];
   const it = [gun, ...(am ? [{ kind: 'ammo', id: gun.id, n: am[3] }] : []), ...(Math.random() < 0.4 ? [randomUse()] : []), { kind: 'wood', n: 30 }]; // the gun comes with its own ammo; a heal/shield only sometimes
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), n = it.length;
@@ -1012,7 +1016,8 @@ export function spawnLoot(map) {
 function nearTree(x, z) { return W.circles.some(c => Math.abs(c.x - x) < 1.5 && Math.abs(c.z - z) < 1.5); }
 
 // give an item to an actor. returns true if taken
-export function takeItem(a, e) {
+export function takeItem(a, e) { const id = e.id, ok = takeItemLocal(a, e); if (ok && G.net && a === G.player) G.net.take(id); return ok; }
+function takeItemLocal(a, e) {
   const it = e.it;
   if (it.kind === 'ammo') { a.ammo[it.id] = (a.ammo[it.id] || 0) + it.n; removeItem(e); return true; }
   if (it.kind === 'wood') { const room = 500 - a.wood; const n = Math.min(room, it.n); if (n <= 0) return false; a.wood += n; it.n -= n; if (it.n <= 0) removeItem(e); return true; }
@@ -1098,7 +1103,8 @@ export function throwGrenade(a, dir, power = 1) {
   const pos = a.pos.clone().add(new THREE.Vector3(0, 1.6, 0)).addScaledVector(dir, 0.6);
   const vel = dir.clone().multiplyScalar(33 * power); vel.y += 8.5 * power; // ~3x the old throw distance
   const trail = []; for (let q = 0; q < 22; q++) { const s = new THREE.Mesh(trailGeo, q % 3 ? trailMat : trailCore); s.visible = false; s.userData.age = 9; G.scene.add(s); trail.push(s); }
-  nades.push({ m, pos, vel, t: 0, fuse: T.fuse, by: a, T, trail, ti: 0, tAcc: 0 });
+  const ghost = !!(G.net && a === G.player); if (ghost) G.net.nade(dir, power); // online: the server's copy does the damage, this one is just for show
+  nades.push({ m, pos, vel, t: 0, fuse: T.fuse, by: a, T, trail, ti: 0, tAcc: 0, ghost });
   it.n--; if (it.n <= 0) a.slots[a.sel] = null;
   sfx('swing', 0.4, a.bot ? a.pos : null);
   return true;
@@ -1130,6 +1136,7 @@ export function updateGrenades(dt) {
 }
 function explode(n) {
   const { pos, T, by } = n;
+  if (n.ghost) { sfx('boom', 0.9, pos); G.fx.push({ kind: 'boom', pos: pos.clone(), t: 0, r: T.radius }); return; }
   sfx('boom', 0.9, pos); G.fx.push({ kind: 'boom', pos: pos.clone(), t: 0, r: T.radius }); breakGlassNear(pos, T.radius); damageWallsNear(pos, T.radius, 220);
   for (const a of G.actors) {
     if (!a.alive || a.state === 'bus') continue;

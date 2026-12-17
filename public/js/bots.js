@@ -28,7 +28,7 @@ function skillProfile(k) {
 export const RMP = {};
 export const deptOf = () => null;
 // floating name over each bot's head (hidden by walls, fades out far away)
-function nameTag(name) {
+export function nameTag(name) {
   const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '800 40px Nunito, Arial, sans-serif';
   const w = Math.ceil(x.measureText(name).width) + 36; c.width = w; c.height = 60;
   x.font = '800 40px Nunito, Arial, sans-serif'; x.fillStyle = 'rgba(19,41,75,.72)'; x.beginPath(); x.roundRect(0, 4, w, 52, 14); x.fill();

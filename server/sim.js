@@ -81,7 +81,9 @@ export class MatchSim {
     else if (m.k === 'chest') { const c = loot.chests.find(q => q.id === m.id); if (c && !c.open && a.pos.distanceTo(c.pos) < 5) openChest(c, a); }
     else if (m.k === 'drop') { if (m.it && Array.isArray(m.p)) dropItem(m.it, m.p[0], m.p[1], m.p[2]); }
     else if (m.k === 'use') { const u = USES[m.id]; if (u && a.alive) { if (u.regen) a.regen = Math.min(100, (a.regen || 0) + u.heal); else if (u.heal) a.hp = Math.min(u.cap, a.hp + u.heal); else a.shield = Math.min(u.cap, a.shield + u.shield); } }
-    else if (m.k === 'nade') { if (a.alive && Array.isArray(m.d)) throwGrenade(a, new THREE.Vector3(m.d[0], m.d[1], m.d[2]).normalize(), m.pw || 1); }
+    else if (m.k === 'nade') { if (a.alive && Array.isArray(m.d)) { // the browser already took it out of its inventory: throw a server-side copy
+      const keep = [a.slots, a.sel, a.fireCd]; a.slots = [{ id: 'grenade', n: 1 }]; a.sel = 0; a.fireCd = 0;
+      throwGrenade(a, new THREE.Vector3(m.d[0], m.d[1], m.d[2]).normalize(), Math.min(1.2, m.pw || 1)); [a.slots, a.sel, a.fireCd] = keep; } }
   }
   leave(pid) { swapIn(this); const a = this.humans.get(pid); if (a && a.alive) { damage(a, 1e6, null, false, true); a.killer = 'left'; } this.humans.delete(pid); }
   // ---- one tick of the match ----

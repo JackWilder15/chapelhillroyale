@@ -1,0 +1,60 @@
+// Online play: talks to the game server (server/worker.js). The server runs the match; this browser runs only its own
+// player's movement, and draws everyone else from the server's snapshots, a tenth of a second behind so motion is smooth.
+import { THREE, G } from './core.js';
+
+export const STATES = ['bus', 'fall', 'glide', 'ground', 'dead'];
+export const NET = { ws: null, pid: null, me: 0, open: false, serverT: 0, recvT: 0, lastSend: 0 };
+const INTERP = 0.1; // seconds behind the newest snapshot
+
+// is there a game server here? (the live site has one; a plain file host or the test page doesn't)
+export async function onlineAvailable() {
+  try { const c = new AbortController(), t = setTimeout(() => c.abort(), 2500); const r = await fetch('/api/status', { cache: 'no-store', signal: c.signal }); clearTimeout(t);
+    return r.ok && (r.headers.get('content-type') || '').includes('json'); } catch (e) { return false; }
+}
+
+export function connect(name, look, h) {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}/api/play?name=${encodeURIComponent(name)}&look=${encodeURIComponent(JSON.stringify(look))}`);
+  NET.ws = ws; NET.open = false;
+  const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  ws.onopen = () => { NET.open = true; };
+  ws.onclose = () => { NET.open = false; if (G.net === net) G.net = null; h.closed?.(); };
+  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    const k = m[0];
+    if (k === 'hello') { NET.pid = m[1]; h.waiting?.([name], m[2]); }
+    else if (k === 'lobby') h.waiting?.(m[1], m[2]);
+    else if (k === 'start') { NET.me = m[1].actors.find(a => a[3] === NET.pid)?.[0] || 0; G.net = net; h.start(m[1]); }
+    else if (k === 'snap') { NET.serverT = m[1]; NET.recvT = performance.now() / 1000; h.snap(m); }
+    else if (k === 'full') h.full?.();
+  };
+  // what the shared game code calls while online (see actors.js)
+  const net = {
+    hit: (t, amt, head) => send({ k: 'hit', t: t.id, d: amt, h: head ? 1 : 0 }),
+    chest: c => send({ k: 'chest', id: c.id }),
+    take: id => send({ k: 'take', id }),
+    drop: (it, p) => send({ k: 'drop', it, p }),
+    use: id => send({ k: 'use', id }),
+    nade: (dir, power) => send({ k: 'nade', d: [dir.x, dir.y, dir.z], pw: power }),
+    state: p => send({ k: 's', p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], yw: r2(p.yaw), pt: r2(p.pitch), st: Math.max(0, STATES.indexOf(p.state)), it: p.item?.id || null, inv: p.slots, am: p.ammo, wd: p.wood }),
+    leave: () => { try { ws.close(); } catch (e) { } },
+  };
+  return net;
+}
+const r2 = v => Math.round(v * 100) / 100;
+
+// remote actors: keep a short history of server positions and draw each one INTERP seconds in the past
+export function pushSample(a, t, x, y, z, yaw, st) {
+  const h = a.net ||= []; h.push([t, x, y, z, yaw, st]); if (h.length > 12) h.shift();
+}
+const _v = new THREE.Vector3();
+export function interpolate(a, dt) {
+  const h = a.net; if (!h || !h.length) return;
+  const now = NET.serverT + (performance.now() / 1000 - NET.recvT) - INTERP;
+  let i = h.length - 1; while (i > 0 && h[i - 1][0] > now) i--;
+  const b = h[i], p = h[i - 1] || b, span = b[0] - p[0], k = span > 0 ? Math.max(0, Math.min(1, (now - p[0]) / span)) : 1;
+  _v.set(p[1] + (b[1] - p[1]) * k, p[2] + (b[2] - p[2]) * k, p[3] + (b[3] - p[3]) * k);
+  if (dt > 0) a.vel.subVectors(_v, a.pos).divideScalar(dt); // for the walk / fall animation
+  a.pos.copy(_v);
+  let dy = b[4] - p[4]; if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2; a.yaw = p[4] + dy * k;
+  a.state = STATES[b[5]] || 'ground'; a.onGround = a.state === 'ground';
+}
