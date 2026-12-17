@@ -821,6 +821,13 @@ function startOnline() {
   });
 }
 let pendingNet = null;
+// home screen: how many people are playing online right now (the pill at the top), checked every 10 s while on the menu
+async function refreshOnline() {
+  if (G.phase !== 'menu') return;
+  try { const r = await fetch('/api/status', { cache: 'no-store' }); if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) return; const d = await r.json();
+    const n = (d.online || 0) + 1; $('onlineCount').textContent = `${n} ONLINE`; // everyone in a match or waiting for one, plus you } catch (e) { } // no game server (test page): keep "BOTS 99"
+}
+refreshOnline(); setInterval(refreshOnline, 10000);
 $('netCancel').onclick = () => { pendingNet?.leave(); pendingNet = null; $('netWait').classList.add('hidden'); };
 const byId = new Map();
 function newOnlineMatch(d, look, name) {
