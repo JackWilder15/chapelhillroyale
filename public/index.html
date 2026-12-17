@@ -174,7 +174,9 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 #mates .m i{display:block;height:6px;border-radius:4px;background:#2f3a4d;margin-top:3px;overflow:hidden}#mates .m i b{display:block;height:100%;background:#62c13c}
 #mates .m.down{outline:2px solid #e53935}#mates .m.down i b{background:#e53935}#mates .m.out{opacity:.45;text-decoration:line-through}
 #downMsg{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:rgba(160,20,20,.85);color:#fff;border-radius:12px;padding:8px 16px;font:900 16px Nunito,sans-serif;text-align:center}
-#downMsg.hidden,#mates.hidden{display:none}
+#downMsg.hidden,#mates.hidden,#specBar.hidden,#over .btns button.hidden{display:none}
+#specBar{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:var(--panel);color:#fff;border-radius:12px;padding:7px 10px 7px 16px;font:800 15px Nunito,sans-serif;display:flex;gap:12px;align-items:center;pointer-events:auto;z-index:5}
+#specBar b{color:var(--gold)}#specBar button{background:#fff7e6;color:var(--navy);border:0;border-radius:9px;padding:6px 12px;font:900 13px Nunito,sans-serif;cursor:pointer}
 
 #netWait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;background:var(--navy,#13294b);color:#fff;border:3px solid var(--gold,#f5c542);border-radius:16px;padding:18px 26px;display:flex;flex-direction:column;align-items:center;gap:8px;font:800 16px Nunito,sans-serif;box-shadow:0 8px 0 rgba(0,0,0,.25)}
 #netWait b{font:900 22px 'Luckiest Guy',Nunito,sans-serif;letter-spacing:.5px}
@@ -366,7 +368,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 </style>
 <div id="hud" class="hidden">
   <canvas id="mini" width="200" height="200"></canvas>
-  <div id="mates" class="hidden"></div><div id="downMsg" class="hidden">Knocked down! Hang on: a teammate can revive you</div><div id="zoneInfo">Storm forming…</div>
+  <div id="mates" class="hidden"></div><div id="specBar" class="hidden">Spectating <b id="specName"></b><button id="specLobby">Back to lobby</button></div><div id="downMsg" class="hidden">Knocked down! Hang on: a teammate can revive you</div><div id="zoneInfo">Storm forming…</div>
   <div id="topR"><div class="pill"><small>Alive</small><span id="alive">100</span></div><div class="pill"><small>Elims</small><span id="kills">0</span></div></div>
   <div id="feed"></div>
   <div id="stormVig"></div><div id="vig"></div><div id="scope"></div>
@@ -396,7 +398,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 #mapOv canvas{width:min(86vh,92vw);height:min(86vh,92vw);border-radius:16px;border:4px solid #fff}
 </style>
 <div id="pause" class="overlay hidden"><div class="card"><div class="big hd">Paused</div><p>Click to jump back in.</p><div class="btns"><button class="play" id="resumeBtn" style="font-size:26px">Resume</button><button class="sec" id="quitBtn">Quit to menu</button></div></div></div>
-<div id="over" class="overlay hidden"><div class="card"><div id="overSub" style="font-weight:800;opacity:.8"></div><div class="big hd" id="overTitle"></div><div class="stats"><div><span id="stPlace"></span><small>Survived</small></div><div><span id="stKills"></span><small>Elims</small></div><div><span id="stDmg"></span><small>Damage</small></div></div><div class="btns"><button class="play" id="againBtn" style="font-size:26px">Play again</button><button class="sec" id="menuBtn">Main menu</button></div></div></div>
+<div id="over" class="overlay hidden"><div class="card"><div id="overSub" style="font-weight:800;opacity:.8"></div><div class="big hd" id="overTitle"></div><div class="stats"><div><span id="stPlace"></span><small>Survived</small></div><div><span id="stKills"></span><small>Elims</small></div><div><span id="stDmg"></span><small>Damage</small></div></div><div class="btns"><button class="play" id="againBtn" style="font-size:26px">Play again</button><button class="play hidden" id="specBtn" style="font-size:26px">Spectate</button><button class="sec" id="menuBtn">Main menu</button></div></div></div>
 <div id="mapOv" class="overlay hidden"><canvas id="bigMap" width="900" height="900"></canvas></div>
 
 <script type="module" src="js/main.js"></script>

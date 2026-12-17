@@ -146,7 +146,7 @@ export class Party extends DurableObject {
     if (mode === 'duo' && n > 2) mode = 'squad'; // a party of 3-4 can't be one duo: play Squads
     const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName('global'));
     const r = await (await lobby.fetch('https://lobby/join', { method: 'POST', body: JSON.stringify({ mode, n }) })).json();
-    const go = JSON.stringify(['go', { match: r.match, mode: r.mode, team: mode === 'solo' ? null : this.code }]);
+    const go = JSON.stringify(['go', { match: r.match, mode: r.mode, team: this.code }]); // in Rivals too: not a team, but the game knows who your party is (to spectate them)
     for (const m of this.members.values()) try { m.ws.send(go); } catch (e) { }
   }
 }

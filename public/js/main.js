@@ -409,6 +409,10 @@ function updateCamera(dt) {
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); }
   kick = Math.max(0, kick - dt * 0.4); p.pitch = Math.min(1.2, p.pitch + kick * dt * 8);
   let pivot, dist, side, up;
+  if (!p.alive && G.spec && G.spec.alive) { // watching a party member: sit behind their shoulder
+    const t = G.spec, c = t.pos, yw = t.yaw || 0, tx = c.x + Math.sin(yw) * 6, tz = c.z + Math.cos(yw) * 6, ty = c.y + 3.2, k = Math.min(1, dt * 6);
+    camera.position.set(lerp(camera.position.x, tx, k), lerp(camera.position.y, ty, k), lerp(camera.position.z, tz, k)); camera.lookAt(c.x, c.y + 1.4, c.z); return;
+  }
   if (!p.alive) { // spectate the killer or orbit our spot
     const t = p.killer && p.killer.alive ? p.killer : null; const c = t ? t.pos : p.pos;
     const a = G.time * 0.25; camera.position.set(c.x + Math.cos(a) * 9, c.y + 6, c.z + Math.sin(a) * 9); camera.lookAt(c.x, c.y + 1.2, c.z); return;
@@ -516,8 +520,8 @@ G.onKill = (t, src) => {
     const dp = deptOf(t.name), r = RMP[t.name], line = (dp ? (/^(Leadership|Athletics|Student Body President)$/.test(dp) ? dp : dp + ' department') + (r ? ' · ' : '') : '') + (r ? (r.wta != null && (r.q == null || Math.random() < 0.5) ? `${r.wta}% would take again` : `Rate My Professor score ${r.q}/5`) : dp ? '' : `${G.player.kills} elim${G.player.kills > 1 ? 's' : ''}`);
     banner('Eliminated ' + t.name, line);
   }
-  if (t === G.player) { if (G.teamMode && G.actors.some(a => a !== t && a.alive && a.team && a.team === t.team)) { banner('You\'re out', 'Your team is still in it: watch them win'); $('downMsg').classList.add('hidden'); } else endGame(false); }
-  else if (G.net && G.teamMode && !G.player.alive && G.phase !== 'over' && t.team === G.player.team && !G.actors.some(a => a.alive && a.team === t.team)) endGame(false); // the last of your team went down
+  if (t === G.player) { if (partyLeft()) deathCard(); else endGame(false); }
+  else if (G.spec === t) { const n = partyLeft(); if (n) specOn(n); else if (!G.player.alive && G.phase !== 'over') endGame(false); } // whoever you were watching is out: watch the next, or it's over
   else if (!G.net && G.player.alive && G.actors.filter(a => a.alive && !a.npc).length === 1) endGame(true);
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -885,12 +889,13 @@ function newOnlineMatch(d, look, name) {
   byId.clear(); G.actors = [];
   const npcs = makeNPCs(); // the characters, drawn here and moved by the server
   G.teamMode = d.mode === 'duo' || d.mode === 'squad'; const myTeam = G.teamMode ? (d.actors.find(r => r[0] === NET.me)?.[5] || null) : null;
-  for (const [id, nm, human, pid, lk, team] of d.actors) {
+  G.spec = null; G.specCard = false; $('specBar').classList.add('hidden');
+  for (const [id, nm, human, pid, lk, team, party] of d.actors) {
     let a;
     if (lk && lk.npc) { a = npcs.find(n => n.name === nm); if (!a) continue; a.remote = true; a.bot = false; a.model.visible = true; }
     else if (id === NET.me) { a = new Actor(name, false, look.shirt, { skin: look.skin, hair: look.hair, outfit: look.outfit, female: look.female }); G.player = a; }
     else { a = new Actor(nm, false, lk.shirt ?? 0x4b9cd3, human ? { skin: lk.skin, hair: lk.hair, outfit: lk.outfit, female: lk.female } : { female: !!lk.female }); a.remote = true; a.model.add(a.tag = nameTag(a.name, team && team === myTeam ? 'rgba(46,140,52,.85)' : undefined)); }
-    a.id = id; a.team = G.teamMode ? team || null : null; a.down = false; a.state = lk && lk.npc ? 'ground' : 'bus'; byId.set(id, a); G.actors.push(a);
+    a.id = id; a.team = G.teamMode ? team || null : null; a.party = party || null; a.down = false; a.state = lk && lk.npc ? 'ground' : 'bus'; byId.set(id, a); G.actors.push(a);
   }
   if (lobby) lobby.visible = false;
   bus = { a: new THREE.Vector3(...d.bus.a), b: new THREE.Vector3(...d.bus.b), t: 0, dur: d.bus.dur, seen: false, model: bus?.model || makeBusModel() };
@@ -931,7 +936,7 @@ function onNetEvent(e) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   switch (e[0]) {
     case 'kill': { const t = byId.get(e[1]), s = byId.get(e[2]) || null; if (t && t.alive) { t.alive = false; t.hp = 0; t.state = 'dead'; t.model.visible = false; t.killer = s || 'storm'; t.place = G.actors.filter(a => a.alive).length + 1; G.fx.push({ kind: 'poof', pos: t.pos.clone(), t: 0 }); G.onKill(t, s); } break; }
-    case 'over': if (G.phase === 'over') break; if (e[2] ? e[2] === G.player.team : e[1] === NET.me) endGame(true); else if (G.teamMode) endGame(false); break;
+    case 'over': if (G.phase === 'over') break; if (e[2] ? e[2] === G.player.team : e[1] === NET.me) endGame(true); else if (G.teamMode || !G.player.alive) endGame(false); break;
     case 'down': { const t = byId.get(e[1]), s = byId.get(e[2]); if (!t) break; t.down = true; feed(`${esc(s ? s.name : 'The storm')} knocked down ${t === G.player ? '<span class="me">you</span>' : `<b>${esc(t.name)}</b>`}`); if (t === G.player) { buildMode = null; mouseL = false; } break; }
     case 'up': { const t = byId.get(e[1]); if (!t) break; t.down = false; if (t === G.player) banner('Back on your feet!', 'A teammate revived you'); else if (t.team && t.team === G.player.team) feed(`<b>${esc(t.name)}</b> is back up`); break; }
     case 'tr': if (Math.hypot(e[1] - G.player.pos.x, e[3] - G.player.pos.z) < 160) { G.fx.push({ kind: 'tracer', a: V(e[1], e[2], e[3]), b: V(e[4], e[5], e[6]), t: 0 }); sfx('shot', 0.35, V(e[1], e[2], e[3])); } break;
@@ -971,8 +976,17 @@ function challengeTick() {
   const d = Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z);
   if (d < 1.8 && Math.abs(p.pos.y - spot.y) < 2.2) { trophy.userData.got = true; trophy.visible = false; sfx('chest', 0.8); setMax('trophy', 1); }
 }
+// parties: when you're out but someone from your party is still in, you can watch them (no "play again": the party goes back together)
+const partyLeft = () => G.net && G.player?.party ? G.actors.find(a => a !== G.player && a.alive && a.party === G.player.party) : null;
+function specOn(a) { G.spec = a; G.specCard = false; $('over').classList.add('hidden'); $('busTip').classList.add('hidden'); $('specBar').classList.remove('hidden'); $('specName').textContent = a.name; }
+function deathCard() { const p = G.player; G.specCard = true; setTimeout(() => { if (!G.specCard || G.phase === 'over') return;
+  $('overSub').textContent = p.killer === 'storm' || !p.killer ? 'Caught in the storm' : `Eliminated by ${p.killer.name}`; $('overTitle').textContent = `#${p.place || '—'}`; $('overTitle').before($('overSub'));
+  $('stPlace').textContent = fmt(G.time - G.matchStart); $('stKills').textContent = p.kills; $('stDmg').textContent = p.dmgDone;
+  $('againBtn').classList.add('hidden'); $('specBtn').classList.toggle('hidden', !partyLeft()); $('menuBtn').textContent = 'Back to lobby';
+  $('over').classList.remove('hidden'); $('pause').classList.add('hidden'); document.exitPointerLock?.(); }, 1600); }
 function endGame(won) {
-  const p = G.player; G.phase = 'over';
+  const p = G.player; G.phase = 'over'; G.specCard = false; $('specBar').classList.add('hidden');
+  const party = !!(G.net && p.party); $('againBtn').classList.toggle('hidden', party); $('specBtn').classList.add('hidden'); $('menuBtn').textContent = party ? 'Back to lobby' : 'Main menu';
   if (won && p.slots.some(s => s && s.id === 'jordans') && !cheat()) bump('jordanWins'); // Hooper: Jordan Flu Game
   if (won) confetti();
   setTimeout(() => {
@@ -987,11 +1001,13 @@ function endGame(won) {
 }
 function toMenu() {
   if (G.net) { G.net.leave(); G.net = null; }
+  G.spec = null; G.specCard = false; $('specBar').classList.add('hidden');
   G.phase = 'menu'; if (lobby) lobby.visible = true; stormWall.visible = false; $('over').classList.add('hidden'); $('hud').classList.add('hidden'); $('menu').classList.remove('hidden');
   document.exitPointerLock?.(); showGhost(null);
 }
 $('againBtn').onclick = () => { audioInit(); G.net?.leave(); G.net = null; $('playBtn').click(); };
-$('menuBtn').onclick = toMenu;
+$('menuBtn').onclick = toMenu; $('specLobby').onclick = toMenu;
+$('specBtn').onclick = () => { const a = partyLeft(); if (a) specOn(a); else $('specBtn').classList.add('hidden'); };
 $('playBtn').onclick = async () => {
   if (!(G.settings.name || '').trim()) { // a name is required before playing
     const n = $('nameIn'); n.classList.add('need'); n.placeholder = 'Enter name'; $('nameWarn').classList.remove('hidden'); n.focus(); return;
@@ -1185,4 +1201,4 @@ boot().catch(e => { $('loadTxt').textContent = 'Something went wrong loading the
 requestAnimationFrame(frame);
 
 // hooks for automated testing
-window.__CHR = { G, dropItem, makeCharacter, sim: (n, dt = 1 / 30) => { for (let i = 0; i < n && G.phase !== 'menu'; i++) tick(dt); }, newMatch, jumpFromBus: () => jumpFromBus(G.player), keys, setMouse: (l, r) => { mouseL = l; mouseR = r; }, setBuild: t => { buildMode = t; }, interact, bus: () => bus, W, castShot, throwG: () => throwGrenade(G.player, camera.getWorldDirection(new THREE.Vector3())), loot };
+window.__CHR = { G, netEvent: e => onNetEvent(e), dropItem, makeCharacter, sim: (n, dt = 1 / 30) => { for (let i = 0; i < n && G.phase !== 'menu'; i++) tick(dt); }, newMatch, jumpFromBus: () => jumpFromBus(G.player), keys, setMouse: (l, r) => { mouseL = l; mouseR = r; }, setBuild: t => { buildMode = t; }, interact, bus: () => bus, W, castShot, throwG: () => throwGrenade(G.player, camera.getWorldDirection(new THREE.Vector3())), loot };

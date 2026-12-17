@@ -86,6 +86,7 @@ export class MatchSim {
     const bots = makeBots(Math.max(0, MAX_ACTORS - hs.length));
     G.actors = [...hs, ...bots, ...npcs];
     for (const a of G.actors) { a.id = this.nextId++; a.state = 'bus'; }
+    hs.forEach((a, i) => { a.party = humans[i].team || null; });
     if (size) { // teams: each party is a team (a player on their own is a team of one); bots are dealt into teams of the same size
       hs.forEach((a, i) => { a.team = humans[i].team || 'p' + a.pid; });
       bots.forEach((b, i) => { b.team = 'b' + Math.floor(i / size); }); }
@@ -98,7 +99,7 @@ export class MatchSim {
     this.lootSeen = new Set(loot.items.map(e => e.id)); this.chestSeen = new Set(); this.buildSeen = new Map();
     return {
       bus: { a: v3(this.bus.a), b: v3(this.bus.b), dur: this.bus.dur },
-      mode, actors: G.actors.map(a => [a.id, a.name, a.human ? 1 : 0, a.pid || '', a.human ? a.look : a.npc ? { npc: a.npc } : { shirt: a.shirt, female: !!a.opt?.female }, a.team || null]),
+      mode, actors: G.actors.map(a => [a.id, a.name, a.human ? 1 : 0, a.pid || '', a.human ? a.look : a.npc ? { npc: a.npc } : { shirt: a.shirt, female: !!a.opt?.female }, a.team || null, a.party || null]),
       loot: loot.items.map(lootRow), chests: loot.chests.map(c => [c.id, r2(c.pos.x), r2(c.pos.y), r2(c.pos.z), r2(c.yaw), c.open ? 1 : 0]),
       storm: stormRow(),
     };
