@@ -16,6 +16,7 @@ let R = null;
 function renderer() { if (!R) { R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); R.setPixelRatio(1); R.outputColorSpace = THREE.SRGBColorSpace; } return R; }
 export function disposeArt() { if (R) { R.dispose(); R.forceContextLoss?.(); R = null; } }
 function shoot(scene, cam, w, h) {
+  if (globalThis.HEADLESS) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; } // game server: no pictures
   const r = renderer(); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); r.render(scene, cam);
   const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(r.domElement, 0, 0); return c;
 }
