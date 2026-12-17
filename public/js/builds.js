@@ -6,7 +6,7 @@ export const BUILD_COST = 10;
 export const BUILD_HP = 150;
 export const BUILDSTATE = {}; const pieces = new Map();   // key -> piece
 const cells = new Map();    // "ix,iz" -> [pieces]
-BUILDSTATE.pieces = pieces; BUILDSTATE.cells = cells;
+BUILDSTATE.pieces = pieces; BUILDSTATE.cells = cells; BUILDSTATE.keyOf = s => keyOf(s);
 export const buildGroup = new THREE.Group();
 // builds snap to a grid turned to line up with the campus buildings (set from the map at load)
 let ANG = 0, CA = 1, SA = 0;
@@ -95,6 +95,7 @@ export function place(s, owner) {
 }
 export function damagePiece(p, dmg) {
   if (!pieces.has(p.key)) return;
+  if (G.net && !BUILDSTATE.netApply) { G.net.bdmg(p.key, dmg); return; } // online: the server owns every build's health
   p.hp -= dmg;
   const k = Math.max(0.35, p.hp / BUILD_HP); p.m.material.color.setRGB(1, k * 0.9 + 0.1, k * 0.8 + 0.2);
   if (p.hp <= 0) removePiece(p);

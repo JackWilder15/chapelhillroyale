@@ -194,6 +194,6 @@ export function talkToMarta(m) {
 
 // when the boss goes down he leaves the Duke AR (and lots of ammo) behind
 export function onNPCKilled(a) {
-  if (a.npc !== 'boss') return;
+  if (a.npc !== 'boss' || (G.net && !a.serverSide)) return; // online: the server drops the Duke AR
   dropItem({ id: 'dukear', r: 3, mag: WEAPONS.dukear.mag }, a.pos.x, a.pos.y, a.pos.z);
 }

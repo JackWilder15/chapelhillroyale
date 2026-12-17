@@ -36,9 +36,8 @@ export class Lobby extends DurableObject {
 let WORLD = null; // the baked world, shared by every match running in this isolate
 async function world(env) {
   if (!WORLD) {
-    const get = async p => (await env.ASSETS.fetch(new Request('https://assets.local' + p))).json();
-    const [B, map] = await Promise.all([get('/sim/world.json'), get('/map.json')]);
-    loadWorld(B, map); WORLD = true;
+    const B = await (await env.ASSETS.fetch(new Request('https://assets.local/sim/world.json'))).json();
+    loadWorld(B); WORLD = true;
   }
 }
 

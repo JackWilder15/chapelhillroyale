@@ -319,8 +319,14 @@ function realizeFakeWindows(scene, roots, map) {
 }
 // ---------------- breakable windows ----------------
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
+// Online: every change to the world (glass, walls, trees) is made by the game server. In a browser these functions then
+// just ask the server (W.netApply is set while applying what the server says). W.onTouch lets the server keep each
+// match's damage separate; W.onBreak reports what broke so the server can tell every browser.
+const netAsk = (kind, ob, amt) => { if (G.net && !W.netApply) { G.net.world(kind, ob, amt); return true; } return false; };
 export function breakGlass(ob) {
   if (!ob || ob.glass === undefined || ob.broken) return false;
+  if (netAsk('g', ob, 1)) return false;
+  W.onTouch?.(ob); W.onBreak?.('g', ob);
   ob.broken = true; if (ob.gy0 - ob.y0 > 0.15) ob.y1 = ob.gy0; else { ob.y0 = -20; ob.y1 = -10; } // the opening is clear, but the wall under the sill still blocks
   if (ob.pane != null) { if (W.realPaneMesh) { W.realPaneMesh.setMatrixAt(ob.pane, ZERO_M); W.realPaneMesh.instanceMatrix.needsUpdate = true; } } else if (W.glassMesh) { W.glassMesh.setMatrixAt(ob.glass, ZERO_M); W.glassMesh.instanceMatrix.needsUpdate = true; }
   if (W.frameMesh && ob.frameGone) { W.frameMesh.setMatrixAt(ob.glass, ZERO_M); W.frameMesh.instanceMatrix.needsUpdate = true; }
@@ -333,7 +339,7 @@ export function breakGlass(ob) {
 // a damaged wall piece reddens/darkens as its hit points run out (it keeps its size), then breaks
 function crumble(pc) {
   const k = Math.max(0, pc.hp / pc.maxHp), sh = 1, tint = [1, 0.55 + 0.45 * k, 0.5 + 0.5 * k], dk = 0.55 + 0.45 * k;
-  for (const [buf, s, e] of pc.ranges) {
+  for (const [buf, s, e] of pc.ranges || []) {
     const g = buf.geo; if (!g) continue;
     const P = g.attributes.position, Cl = g.attributes.color;
     if (!pc.base) pc.base = new Map();
@@ -351,7 +357,10 @@ function crumble(pc) {
 const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
 export function damageTree(ob, amt) {
   const t = ob && ob.tree; if (!t || t.hp <= 0) return false;
-  t.hp -= amt; const M = W.treeMeshes; if (!M) return false;
+  if (netAsk('t', ob, amt)) return false;
+  W.onTouch?.(t); W.onTouch?.(ob);
+  t.hp -= amt; const M = W.treeMeshes;
+  if (!M) { if (t.hp > 0) return false; ob.h = -1; ob.r = 0; W.onBreak?.('t', ob); return true; } // game server: no meshes, just the collider
   if (t.hp > 0) { // like walls and builds: the tree reddens as it is chopped (leaves, trunk and limbs)
     const k = Math.max(0, t.hp / t.max), tint = new THREE.Color(1, 0.5 + 0.5 * k, 0.45 + 0.55 * k), c = new THREE.Color();
     if (!t.leafBase) { t.leafBase = []; for (let j = t.leaves[0]; j < t.leaves[1]; j++) { M.leaf.getColorAt(j, c); t.leafBase.push(c.clone()); } }
@@ -364,16 +373,19 @@ export function damageTree(ob, amt) {
   for (const [mesh, r] of [[M.limb, t.limbs], [M.leaf, t.leaves], [M.pine, t.pines]]) { for (let j = r[0]; j < r[1]; j++) mesh.setMatrixAt(j, _zero); mesh.instanceMatrix.needsUpdate = true; }
   if (t.litter >= 0) { M.litter.setMatrixAt(t.litter, _zero); M.litter.instanceMatrix.needsUpdate = true; }
   ob.h = -1; ob.r = 0; // collision gone
+  W.onBreak?.('t', ob);
   const pos = new THREE.Vector3(ob.x, 1.5, ob.z); for (let k = 0; k < 3; k++) G.fx.push({ kind: 'debris', pos: pos.clone().add(new THREE.Vector3(rand(-1.5, 1.5), rand(0, 3), rand(-1.5, 1.5))), t: 0 });
   sfx('break', 0.6, pos); return true;
 }
 export function damageWall(pc, amt, quiet = false) {
   if (!pc || pc.dead) return false;
+  if (!quiet && netAsk('w', pc, amt)) return false; // (quiet: doorway openings made while building the world, the same everywhere)
+  W.onTouch?.(pc); for (const ob of pc.obs || []) W.onTouch?.(ob);
   if (!pc.maxHp) pc.maxHp = pc.hp;
   pc.hp -= amt;
   if (pc.hp > 0) { crumble(pc); return false; }
-  pc.dead = true;
-  for (const [buf, s, e] of pc.ranges) {
+  pc.dead = true; if (!quiet) W.onBreak?.('w', pc);
+  for (const [buf, s, e] of pc.ranges || []) {
     const g = buf.geo; if (!g) continue; const a = g.attributes.position.array, bx = a[s * 3], by = a[s * 3 + 1], bz = a[s * 3 + 2];
     for (let i = s; i < e; i++) { a[i * 3] = bx; a[i * 3 + 1] = by; a[i * 3 + 2] = bz; }
     g.attributes.position.needsUpdate = true;
@@ -381,7 +393,7 @@ export function damageWall(pc, amt, quiet = false) {
   for (const ob of pc.obs || []) { if (ob.kind === 'slab') ob.y = -1000; else if (ob.kind === 'stair') { ob.y0 = -1000; ob.y1 = -1000; } else { ob.y0 = -20; ob.y1 = -10; } }
   for (const m of pc.meshes || []) m.visible = false; // pitched roofs, domes, chimneys added on top go with the roof
   // windows set in a wall that came down go with it (glass and frame)
-  if (!pc.roof) for (const g of W.glassList || []) if (Math.hypot((g.ax + g.bx) / 2 - pc.mid[0], (g.az + g.bz) / 2 - pc.mid[2]) < 2.2 && Math.abs((g.gy0 + g.gy1) / 2 - pc.mid[1]) < 3) { g.frameGone = true; if (g.broken) { W.frameMesh.setMatrixAt(g.glass, ZERO_M); W.frameMesh.instanceMatrix.needsUpdate = true; } else breakGlass(g); }
+  if (!pc.roof) for (const g of W.glassList || []) if (Math.hypot((g.ax + g.bx) / 2 - pc.mid[0], (g.az + g.bz) / 2 - pc.mid[2]) < 2.2 && Math.abs((g.gy0 + g.gy1) / 2 - pc.mid[1]) < 3) { W.onTouch?.(g); g.frameGone = true; if (g.broken) { W.frameMesh.setMatrixAt(g.glass, ZERO_M); W.frameMesh.instanceMatrix.needsUpdate = true; } else breakGlass(g); }
   if (quiet) return true;
   const pos = new THREE.Vector3(...pc.mid);
   for (let k = 0; k < (pc.roof ? 3 : 1); k++) G.fx.push({ kind: 'debris', pos: pos.clone().add(new THREE.Vector3(rand(-2, 2), 0, rand(-2, 2))), t: 0 });
@@ -637,7 +649,9 @@ function buildBuildings(map, scene) {
     const hit = b.n && USES.find(([re]) => re.test(b.n));
     b.use = hit ? hit[1] : b.t === 'dormitory' ? 'dorm' : (b.n && ['university', 'school'].includes(b.t)) ? 'class' : (b.n && b.t === 'yes' && !/Dogs|Metalsmiths|Apparel|Sportswear|Coffee|Shrowd|Parking/.test(b.n)) ? 'office' : null;
   }
+  let bIdx = 0;
   for (const b of map.buildings) {
+    W.reseed?.('bld' + (bIdx++) + (b.n || '') + b.p[0]); // each building draws from its own random sequence
     if (sutt && b === sutt.b) continue; // custom-built in suttons.js
     if (b.lm === 'battle' || b.lm === 'parkpl') continue; // custom-built in studycenter.js / parkplace.js
     if (b.t === 'grandstand' && (b.n === 'Grandstands & Pressbox' || b.p.some(q => q[0] > 540 && q[0] < 655 && q[1] > 395 && q[1] < 440))) continue; // Dorrance's stands are built in fields.js
@@ -827,6 +841,7 @@ function buildBuildings(map, scene) {
   }
   const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
 
+  W.reseed?.('roof chests');
   { // a few chests up on flat roofs (big, tall-ish non-house buildings), a reward for building up or gliding in
     const HOUSE = new Set(['detached', 'house', 'residential', 'garage', 'shed', 'church']);
     const cand = map.buildings.filter(b => b.h >= 6 && b.h <= 16 && !HOUSE.has(b.t) && polyArea(b.p) > 220 && !b.lm && !b.corner).sort(() => Math.random() - 0.5);
@@ -1099,7 +1114,9 @@ function stripeTex() {
 /* big open lawns get planted: a grid over the map marks lawn (green on the ground map, not a sports pitch, a building or a
    cleared landmark); a distance pass finds the cells far from any edge or existing tree, and those get scattered trees,
    flower beds and extra grass. Returns the new tree points; flowers and tuft spots go to W.fieldFlowers / W.fieldGrass */
+const treeOb = ob => { (W.treeList ||= []).push(ob); return ob; }; // every tree's collider, in build order (online play names trees by their place in this list)
 function plantEmptyFields(map, trees, clear) {
+  if (W.bakedFields) { const f = W.bakedFields; W.fieldFlowers = f.flowers; W.fieldGrass = f.grass; W.fieldTrees = f.out.length; return f.out.map(q => [...q]); } // the game server's copy (sim/fields.json): same trees everywhere
   const img = W.mapCanvas.getContext('2d').getImageData(0, 0, W.mapCanvas.width, W.mapCanvas.height).data, px = W.mapCanvas.width, b = W.bounds, S = 6;
   const pitches = map.areas.filter(a => a.k === 'pitch' || a.k === 'parking' || a.k === 'plaza' || a.k === 'water');
   const nx = Math.ceil((b[2] - b[0]) / S), nz = Math.ceil((b[3] - b[1]) / S), D = new Float32Array(nx * nz), BIG = 1e9;
@@ -1119,7 +1136,7 @@ function plantEmptyFields(map, trees, clear) {
     if (d >= 2.4 && Math.random() < 0.3 && far(x, z, 11)) { out.push([x, z]); // a tree, sometimes with a ring of flowers at its foot
       if (Math.random() < 0.3) for (let k = 0; k < 14; k++) { const a = rand(0, 6.28), r = rand(1.6, 2.6); flowers.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); } }
     else if (Math.random() < 0.06) { const n = 16 + (Math.random() * 14 | 0); for (let k = 0; k < n; k++) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * 2.4; flowers.push([x + Math.cos(a) * r, z + Math.sin(a) * r * 0.7]); } } } // a loose wildflower patch
-  W.fieldFlowers = flowers; W.fieldGrass = grass; W.fieldTrees = out.length;
+  W.fieldFlowers = flowers; W.fieldGrass = grass; W.fieldTrees = out.length; W.fieldOut = out.map(q => [...q]);
   return out;
 }
 function buildFieldFlowers(scene) {
@@ -1180,13 +1197,14 @@ function buildTrees(map, scene) {
     return d; };
   const hide = i => { m.makeScale(0, 0, 0); trunk.setMatrixAt(i, m); };
   ok.forEach(([x, z], i) => {
+    W.reseed?.('tree' + i); // each tree's size and shape come from its own seed (same list, same order everywhere)
     const wd = wallDist(x, z);
     if (pines[i]) {
       const k = Math.min(rand(1.1, 1.6), (wd - 0.3) / 2.6);
       if (k < 0.8) return hide(i);
       m.compose(v.set(x, 1.7 * k, z), q.identity(), s.set(k * 0.8, 3.4 * k, k * 0.8)); trunk.setMatrixAt(i, m);
       for (let j = 0; j < 3; j++) { const r = (2.4 - j * 0.6) * k; m.compose(v.set(x, (3.6 + j * 1.5) * k, z), q.identity(), s.set(r, r * 1.1, r)); pine.setMatrixAt(pi, m); c.set('#2f6d34').offsetHSL(rand(-0.02, 0.02), 0, j * 0.04); pine.setColorAt(pi++, c); }
-      const p0 = pi - 3; addCircle(x, z, 0.45 * k, 3.5 * k).tree = { i, pines: [p0, pi], limbs: [bi, bi], leaves: [li, li], litter: -1, hp: 90, max: 90 }; return;
+      const p0 = pi - 3; treeOb(addCircle(x, z, 0.45 * k, 3.5 * k)).tree = { i, pines: [p0, pi], limbs: [bi, bi], leaves: [li, li], litter: -1, hp: 90, max: 90 }; return;
     }
     if (ok[i].oak || (wd > 15 && Math.random() < 0.09)) { // now and then a great old white oak (user's photo): a massive mossy trunk, long crooked limbs spreading wide, a thin rusty crown
       const k = ok[i].oak ? 1.25 : Math.min(rand(1.0, 1.2), (wd - 2) / 13), th = 7.5 * k, tr = 3.6 * k, b0 = bi, l0 = li;
@@ -1210,7 +1228,7 @@ function buildTrees(map, scene) {
           c.set(pick(pal)).offsetHSL(rand(-0.02, 0.02), rand(-0.05, 0.05), rand(-0.04, 0.04) + ring * 0.03); leaf.setColorAt(li++, c); } }
       if (li < n * 13) { const r = 4.6 * k; m.compose(v.set(x, crownY + 4.2 * k, z), q.identity(), s.set(r * 1.2, r * 0.7, r * 1.2)); leaf.setMatrixAt(li, m); c.set(pick(pal)).offsetHSL(0, 0, 0.04); leaf.setColorAt(li++, c); }
       m.compose(v.set(x, 0.045, z), q.identity(), s.set(11 * k, 1, 11 * k)); const lit = lt; litter.setMatrixAt(lt++, m);
-      addCircle(x, z, 0.5 * tr, th).tree = { i, pines: [pi, pi], limbs: [b0, bi], leaves: [l0, li], litter: lit, hp: 400, max: 400 }; return;
+      treeOb(addCircle(x, z, 0.5 * tr, th)).tree = { i, pines: [pi, pi], limbs: [b0, bi], leaves: [l0, li], litter: lit, hp: 400, max: 400 }; return;
     }
     const k = Math.min(rand(1.5, 2.3), (wd - 0.4) / 4.9), th = 4.2 * k, tr = rand(1.3, 1.8);
     if (k < 0.95) return hide(i);              // size, trunk height, trunk girth
@@ -1233,7 +1251,7 @@ function buildTrees(map, scene) {
       c.set(Math.random() < 0.25 ? pick(greens) : pick(pal)).offsetHSL(rand(-0.02, 0.02), rand(-0.05, 0.05), rand(-0.04, 0.04)); leaf.setColorAt(li++, c);
     }
     let lit = -1; if (fall) { m.compose(v.set(x, 0.045, z), q.identity(), s.set(5.5 * k * 0.8, 1, 5.5 * k * 0.8)); lit = lt; litter.setMatrixAt(lt++, m); }
-    addCircle(x, z, 0.5 * tr, th).tree = { i, pines: [pi, pi], limbs: [b0, bi], leaves: [l0, li], litter: lit, hp: 160, max: 160 };
+    treeOb(addCircle(x, z, 0.5 * tr, th)).tree = { i, pines: [pi, pi], limbs: [b0, bi], leaves: [l0, li], litter: lit, hp: 160, max: 160 };
   });
   leaf.count = li; pine.count = pi; limb.count = bi; litter.count = lt; W.treeMeshes = { trunk, limb, leaf, pine, litter };
   trunk.castShadow = leaf.castShadow = pine.castShadow = limb.castShadow = true; leaf.receiveShadow = pine.receiveShadow = true; litter.receiveShadow = true; litter.renderOrder = -1;
@@ -1619,6 +1637,7 @@ export async function loadWorld(onProgress) {
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; onProgress(Math.min(0.9, got / total) * 0.6); }
   const map = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
   G.map = map; W.bounds = map.bounds; W.play = map.play || null;
+  try { const r = await fetch('sim/fields.json'); if (r.ok) W.bakedFields = await r.json(); } catch (e) { } // trees on the open lawns, as the game server has them
   return map;
 }
 
@@ -1700,78 +1719,158 @@ function buildCliffs(scene) {
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: 0x2f7fb0, roughness: 0.35, metalness: 0.1 })); sea.rotation.x = -Math.PI / 2; sea.position.y = -DROP + 6; scene.add(sea);
   W.sea = sea;
 }
+// The world is built with a fixed random seed, so every browser and the game server get exactly the same trees,
+// props and walls (online play names them by position). Math.random goes back to normal afterwards.
+// the build grid's angle (degrees): the strongest building-edge direction (mod 90°), weighted by length, refined on the big named halls
+export function buildGridAngle(map) {
+    const bins = new Float64Array(90);
+    for (const b of map.buildings) for (let i = 0; i < b.p.length; i++) { const p = b.p[i], q = b.p[(i + 1) % b.p.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); let a = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI; a = ((a % 90) + 90) % 90; bins[Math.floor(a) % 90] += L; }
+    let best = 0, bv = -1; for (let i = 0; i < 90; i++) { const v = bins[i] + bins[(i + 1) % 90] + bins[(i + 89) % 90]; if (v > bv) { bv = v; best = i; } }
+    let sw = 0, sa = 0; // refine: mean of the long edges of the named campus halls near the peak
+    for (const b of map.buildings.filter(b => b.n && b.h > 8)) for (let i = 0; i < b.p.length; i++) { const p = b.p[i], q = b.p[(i + 1) % b.p.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); let a = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI; a = ((a % 90) + 90) % 90; if (Math.abs(a - best - 0.5) < 2) { sw += L * L; sa += a * L * L; } }
+    const ang = sw ? sa / sw : best + 0.5;
+    return ang;
+}
 export function buildWorld(map, scene, hi) {
+  const real = Math.random; let s = 0x2f6b9d1; Math.random = () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  // restart the sequence from a key at each building and each build step: a small difference in one place (text widths,
+  // canvas pixels) can't then shift every random choice that comes after it
+  W.reseed = key => { let h = 0x811c9dc5; for (const ch of String(key)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); s = h | 0; };
+  const seeded = Math.random; let calls = 0; Math.random = () => { calls++; return seeded(); }; W.rcount = () => calls; // (call count: lets two machines check they built the same world)
+  try { return buildWorldSeeded(map, scene, hi); } finally { Math.random = real; W.reseed = () => {}; }
+}
+// a fingerprint of the collision world: equal on every machine that built the same world
+export function worldPrint() { const h = a => a.reduce((s, v) => (s * 31 + Math.round(v * 10)) % 1000000007, 7);
+  return { circles: W.circles.length, cs: h(W.circles.flatMap(c => [c.x, c.z, c.r])), polys: W.polys.length, ps: h(W.polys.flatMap(o => [o.x0, o.z0, o.h || 0])), pieces: (W.wallPieces || []).length, gl: (W.glassList || []).length, spots: W.spots.length, ss: h(W.spots.flatMap(s => [s.x, s.z])) }; }
+function buildWorldSeeded(map, scene, hi) {
+  W.reseed?.('step0');
   cropToPlay(map);
+  W.reseed?.('step1');
   enlargeStudyCenter(map, 1.4);
+  W.reseed?.('step2');
   const tex = new THREE.CanvasTexture(macroCanvas(map, 2048, PAL, drawPoly));
+  W.reseed?.('step3');
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = G.renderer.capabilities.getMaxAnisotropy();
+  W.reseed?.('step4');
   const gm = toon(0xffffff, { map: tex, roughness: 0.95, noCache: true }); groundDetail(gm);
+  W.reseed?.('step5');
   let gGeo = new THREE.PlaneGeometry(W.size, W.size);
+  W.reseed?.('step6');
   if (W.play) { const parts = W.play.map(p => { const sg = new THREE.ShapeGeometry(new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, -z)))); const ps = sg.attributes.position, uv = sg.attributes.uv;
       for (let i = 0; i < ps.count; i++) uv.setXY(i, (ps.getX(i) + W.size / 2) / W.size, (ps.getY(i) + W.size / 2) / W.size); return sg; });
     gGeo = parts[0]; for (const q of parts.slice(1)) { const extra = new THREE.Mesh(q, gm); extra.rotation.x = -Math.PI / 2; extra.receiveShadow = true; extra.renderOrder = -20; scene.add(extra); } } // the land stops at the edge of the play area
   const ground = new THREE.Mesh(gGeo, gm);
+  W.reseed?.('step7');
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = -20; scene.add(ground);
+  W.reseed?.('step8');
   buildCrispGround(map, scene, gm);
+  W.reseed?.('step9');
   if (W.play) buildCliffs(scene); else { const outer = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), toon(0x5a9f3a, { roughness: 0.95 })); outer.rotation.x = -Math.PI / 2; outer.position.y = -0.4; outer.renderOrder = -21; scene.add(outer); }
+  W.reseed?.('step10');
   W.mapCanvas = makeGroundCanvas(map, 2048, true);
   /* double-sided walls cast shadows from both faces, which speckles them with self-shadow (the flicker at tower walls and
      building corners): cast from the back faces only */
+  W.reseed?.('step11');
   queueMicrotask(() => scene.traverse(o => { const ms = o.isMesh ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m && m.side === THREE.DoubleSide && m.shadowSide == null) m.shadowSide = THREE.BackSide; }));
+  W.reseed?.('step12');
   buildBuildings(map, scene);
+  W.reseed?.('step13');
   openDoorways(map);
+  W.reseed?.('step14');
   const byK = Object.fromEntries(map.pois.map(p => [p.k, p]));
+  W.reseed?.('step15');
   scene.add(bellTower(byK.bell), oldWell(byK.well), thePit(byK.pit));
+  W.reseed?.('step16');
   { const sb = map.buildings.find(b => b.lm === 'battle'); if (sb) buildStudyCenter(scene, map, sb); }
+  W.reseed?.('step17');
   { const pb = map.buildings.find(b => b.lm === 'parkpl' && b.anchor); if (pb) try { buildParkPlace(scene, map, pb); } catch (e) { console.warn('park place', e); } }
+  W.reseed?.('step18');
   if (W.suttons) buildSuttons(scene, W.suttons);
+  W.reseed?.('step19');
   for (const cb of map.buildings) if (cb.corner) try { cornerFront(scene, cb, cb.corner.look, cb.corner.edge); if (cb.corner.look === 'starbucks') cornerSignals(scene, map, cb, cb.corner.edge); } catch (e) { console.warn('corner front', e); }
+  W.reseed?.('step20');
   { const cs = (map.shops || []).find(s => s.look === 'canes'); const cb = cs && map.buildings.find(b => pointInPoly(cs.x, cs.z, b.p)); if (cb) try { canesMural(THREE, scene, cb); } catch (e) { console.warn('canes mural', e); } }
+  W.reseed?.('step21');
   const lmStart = scene.children.length;
+  W.reseed?.('step22');
   { const qd = ['Alderman Residence Hall', 'Kenan Residence Hall', 'McIver Residence Hall'].map(n => map.buildings.find(b => b.n === n)).filter(Boolean);
     if (qd.length) { let fx = 0, fz = 0; for (const b of qd) { let x = 0, z = 0; b.p.forEach(q => { x += q[0]; z += q[1]; }); fx += x / b.p.length; fz += z / b.p.length; } fx /= qd.length; fz /= qd.length;
       for (const b of qd) try { buildQuadDorm(scene, b, [fx, fz]); } catch (e) { console.warn('quad dorm', b.n, e); } } }
+  W.reseed?.('step23');
   { const sw = map.buildings.find(b => b.n === 'Swain Hall'); if (sw) try { buildSwain(scene, sw); } catch (e) { console.warn('swain', e); } }
+  W.reseed?.('step24');
   { const dv = map.buildings.find(b => b.n === 'Davie Hall'); if (dv) try { buildDavie(scene, dv); } catch (e) { console.warn('davie', e); } }
+  W.reseed?.('step25');
   { const ho = map.buildings.find(b => b.n === 'Henry Owl Building'); if (ho) try { buildHenryOwl(scene, ho); } catch (e) { console.warn('henry owl', e); } }
+  W.reseed?.('step26');
   { const ne = map.buildings.find(b => b.n === 'New East'); if (ne) try { buildNewEast(scene, ne); } catch (e) { console.warn('new east', e); } }
+  W.reseed?.('step27');
   { const pb = map.buildings.find(b => b.n === 'Peabody Hall'); if (pb) try { buildPeabody(scene, pb); } catch (e) { console.warn('peabody', e); } }
+  W.reseed?.('step28');
   { const ph = map.buildings.find(b => b.n === 'Phillips Hall'); if (ph) try { buildPhillips(scene, ph); } catch (e) { console.warn('phillips', e); } }
+  W.reseed?.('step29');
   { const mh = map.buildings.find(b => b.n === 'Memorial Hall'); if (mh) try { buildMemorial(scene, mh); } catch (e) { console.warn('memorial', e); } }
+  W.reseed?.('step30');
   for (const nm of ['Old East', 'Old West']) { const oe = map.buildings.find(b => b.n === nm); if (oe) try { buildOldEast(scene, oe); } catch (e) { console.warn(nm, e); } }
+  W.reseed?.('step31');
   { const sbB = map.buildings.find(b => b.n === 'South Building'); if (sbB) try { buildSouthBuilding(scene, sbB); } catch (e) { console.warn('south building', e); } }
+  W.reseed?.('step32');
   { const pb = map.buildings.find(b => b.po); if (pb) try { buildPostOffice(scene, pb); } catch (e) { console.warn('post office', e); } }
+  W.reseed?.('step33');
   try { buildSundial(scene, map); } catch (e) { console.warn('sundial', e); }
+  W.reseed?.('step34');
   { const ub = map.buildings.find(b => b.n === 'Graham Student Union'), pit = (map.pois || []).find(p => p.k === 'pit'); if (ub && pit) { try { buildUnion(scene, ub, [pit.x, pit.z]); } catch (e) { console.warn('union', e); } try { buildUnionSouth(scene, ub); } catch (e) { console.warn('union south', e); } } }
+  W.reseed?.('step35');
   { const cen = a => [a.p.reduce((s, q) => s + q[0], 0) / a.p.length, a.p.reduce((s, q) => s + q[1], 0) / a.p.length], pit = map.areas.filter(a => a.k === 'pitch' && a.p.length === 4);
     const dor = pit.find(a => { const [x, z] = cen(a); return Math.hypot(x - 589, z - 379) < 8; }); if (dor) try { buildDorrance(scene, dor.p); } catch (e) { console.warn('dorrance', e); }
     const hk = pit.filter(a => { const [x, z] = cen(a); return x > 550 && x < 705 && z > 190 && z < 310; }); if (hk.length) try { buildHooker(scene, hk.map(a => a.p)); } catch (e) { console.warn('hooker', e); } }
+  W.reseed?.('step36');
   { const sr = map.buildings.find(b => b.n === 'Student Recreation Center'); if (sr) try { buildSRC(scene, sr, [295.8, 334.9], [291.3, 315.6]); } catch (e) { console.warn('src', e); } }
+  W.reseed?.('step37');
   { const pg = map.buildings.find(b => b.n === 'Paul Green Theatre'); if (pg) try { buildPaulGreen(scene, pg); } catch (e) { console.warn('paul green', e); } }
+  W.reseed?.('step38');
   try { buildTennis(scene, map); } catch (e) { console.warn('tennis', e); }
+  W.reseed?.('step39');
   { const fa = map.areas.find(a => a.k === 'pitch' && a.p.length >= 4 && Math.abs(a.p.reduce((s, q) => s + q[0], 0) / a.p.length - 273) < 4 && Math.abs(a.p.reduce((s, q) => s + q[1], 0) / a.p.length - 574) < 4); if (fa) try { buildKenan(scene, fa.p); } catch (e) { console.warn('kenan', e); } }
+  W.reseed?.('step40');
   { const cd = map.buildings.find(b => b.n === 'Cobb Parking Deck'); if (cd) try { buildDeck(scene, cd); } catch (e) { console.warn('cobb deck', e); } }
+  W.reseed?.('step41');
   { const mb = map.buildings.find(b => b.n === 'Morehead Planetarium'); if (mb) try { buildMorehead(scene, mb); } catch (e) { console.warn('morehead', e); } }
+  W.reseed?.('step42');
   { const cm = map.buildings.find(b => b.n === 'Carmichael Auditorium'); if (cm) try { buildCarmichael(scene, cm, [543.1, 234.6], [558.9, 301.6]); } catch (e) { console.warn('carmichael', e); } }
+  W.reseed?.('step43');
   { const rb = map.buildings.find(b => b.n === 'ROTC'); if (rb) try { buildROTC(scene, rb, [-179.8, 319.8], [-163.1, 355.7]); } catch (e) { console.warn('rotc', e); } }
+  W.reseed?.('step44');
   { const cb = map.buildings.find(b => b.n === 'Chase Dining Hall'); if (cb) try { buildChase(scene, cb); } catch (e) { console.warn('chase', e); } }
+  W.reseed?.('step45');
   { const rb = map.buildings.find(b => b.n === "Ram's Head Recreation Center"); if (rb) try { buildRamsHead(scene, rb); } catch (e) { console.warn('rams head', e); } }
+  W.reseed?.('step46');
   try { buildRamsCourtyard(scene, map); } catch (e) { console.warn('rams courtyard', e); }
+  W.reseed?.('step47');
   { const cen = a => [a.p.reduce((s, q) => s + q[0], 0) / a.p.length, a.p.reduce((s, q) => s + q[1], 0) / a.p.length], pit = map.areas.filter(a => a.k === 'pitch'), near = (a, x, z, r) => { const [cx, cz] = cen(a); return Math.hypot(cx - x, cz - z) < r; };
     const bb = pit.find(a => near(a, 697, 702, 6)); if (bb) try { buildBoshamer(scene, bb.p); } catch (e) { console.warn('boshamer', e); }
     const ks = pit.filter(a => near(a, 589, 763, 14)); /* moved west/south off Boshamer's outfield */ if (ks.length) try { buildKarenShelton(scene, ks.map(a => a.p)); } catch (e) { console.warn('karen shelton', e); }
     const vb = pit.filter(a => [[389, -67], [422, 137], [235, -1], [669, 907], [493, 1047]].some(([x, z]) => near(a, x, z, 4))); if (vb.length) try { buildVolleyball(scene, vb.map(a => a.p)); } catch (e) { console.warn('volleyball', e); }
     const pf = pit.filter(a => a.p.length <= 5 && (near(a, 707, 506, 6) || near(a, 729, 555, 6))); if (pf.length) try { buildPracticeFields(scene, pf.map(a => a.p)); } catch (e) { console.warn('practice fields', e); } }
+  W.reseed?.('step48');
   try { buildSASB(scene, map); } catch (e) { console.warn('sasb', e); }
+  W.reseed?.('step49');
   { const kp = map.buildings.find(b => b.lm === 'pergola'); if (kp) try { buildKouryPergola(scene, kp); } catch (e) { console.warn('pergola', e); } }
+  W.reseed?.('step50');
   try { buildManningRidge(scene, map); } catch (e) { console.warn('manning ridge', e); }
+  W.reseed?.('step51');
   try { buildCemetery(scene, map); } catch (e) { console.warn('cemetery', e); }
+  W.reseed?.('step52');
   try { buildLabs(scene, map); } catch (e) { console.warn('labs', e); }
+  W.reseed?.('step53');
   try { buildLoudermilk(scene, map); } catch (e) { console.warn('loudermilk', e); }
+  W.reseed?.('step54');
   try { buildHintonCourts(scene); } catch (e) { console.warn('hinton courts', e); }
   // Carroll Hall and its twin Manning Hall, porticoes facing each other across Polk Place
+  W.reseed?.('step55');
   { const cb = map.buildings.find(b => b.n === 'Carroll Hall'); if (cb) try { buildCarroll(scene, cb, [-64.1, 174.4], [-45.3, 215.7], [0.9101, -0.4143]); } catch (e) { console.warn('carroll', e); }
     const mb = map.buildings.find(b => b.n === 'Manning Hall'); if (mb) try { buildCarroll(scene, mb, [138.3, 78.1], [153.4, 111.3], [-0.9101, 0.4143], 18.25 - 8.85, 18.25 + 8.85, 'M A N N I N G   H A L L'); } catch (e) { console.warn('manning', e); } }
+  W.reseed?.('step56');
   try { // flat ground pieces the landmarks laid (courts, sand, plazas, pitches, paving): no tall grass grows through them
     const out = [], bb = new THREE.Box3(), P = new THREE.Vector3();
     for (const r of scene.children.slice(lmStart)) { r.updateMatrixWorld(true); r.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (!b) return;
@@ -1780,18 +1879,30 @@ export function buildWorld(map, scene, hi) {
       if (Math.abs(b.max.z - b.min.z) < 1e-3) { /* a vertical plane laid flat by rotation: use x/y */ const q = [[b.min.x, b.min.y], [b.max.x, b.min.y], [b.max.x, b.max.y], [b.min.x, b.max.y]].map(([x, y]) => { P.set(x, y, 0).applyMatrix4(o.matrixWorld); return [P.x, P.z]; }); out.push(q); return; }
       out.push(pts); }); }
     W.flatGround = out; } catch (e) { console.warn('flat ground', e); }
+  W.reseed?.('step57');
   try { W.facadeMoved = declutterFacades(scene.children.slice(lmStart)); } catch (e) { console.warn('declutter', e); }
+  W.reseed?.('step58');
   try { W.windowsMade = realizeFakeWindows(scene, scene.children.slice(lmStart), map); } catch (e) { console.warn('windows', e); }
+  W.reseed?.('step59');
   finishRealPanes(scene);
+  W.reseed?.('step60');
   try { W.mergedSaved = mergeStatic(scene, scene.children.slice(lmStart)); } catch (e) { console.warn('merge', e); }
+  W.reseed?.('step61');
   try { W.stadiumStalls = stadiumParking(map, scene); } catch (e) { console.warn('stadium parking', e); }
+  W.reseed?.('step62');
   buildTrees(map, scene);
+  W.reseed?.('step63');
   buildProps(map, scene);
+  W.reseed?.('step64');
   buildCars(map, scene);
+  W.reseed?.('step65');
   try { buildBladeGrass(scene, hi, map); } catch (e) { console.warn('blade grass', e); buildGrass(scene); }
+  W.reseed?.('step66');
   try { buildBushes(scene, map); } catch (e) { console.warn('bushes', e); }
+  W.reseed?.('step67');
   try { buildGrassFlowers(scene, hi); } catch (e) { console.warn('grass flowers', e); } // flowers live in the grass now (the old blocky flower patches are gone)
   bakeGroundAO(tex, map);
+  W.reseed?.('step68');
   sky(scene);
 }
 

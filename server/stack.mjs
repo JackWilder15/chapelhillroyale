@@ -1,0 +1,10 @@
+import './shim-canvas.mjs';
+import { readFileSync } from 'node:fs';
+const root = new URL('../public/js/', import.meta.url).href;
+const core = await import(root + 'core.js'); const world = await import(root + 'world.js');
+const map = JSON.parse(readFileSync(new URL('../public/map.json', import.meta.url), 'utf8'));
+core.G.scene = new core.THREE.Scene(); core.G.map = map; core.G.renderer = { capabilities: { getMaxAnisotropy: () => 1 } }; core.G.camera = new core.THREE.PerspectiveCamera();
+world.W.bounds = map.bounds; world.W.play = map.play || null;
+const orig = world.W.circles.push.bind(world.W.circles);
+world.W.circles.push = (...a) => { const n = world.W.circles.length; if (n === 203 || n === 204 || n === 4004) console.log('CIRCLE', n, new Error().stack.split('\n').slice(2, 6).map(s => s.trim().replace(/file:.*\/js\//, '')).join(' | ')); return orig(...a); };
+world.buildWorld(map, core.G.scene, true);

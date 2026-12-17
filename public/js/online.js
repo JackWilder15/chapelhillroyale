@@ -1,6 +1,7 @@
 // Online play: talks to the game server (server/worker.js). The server runs the match; this browser runs only its own
 // player's movement, and draws everyone else from the server's snapshots, a tenth of a second behind so motion is smooth.
 import { THREE, G } from './core.js';
+import { W } from './world.js';
 
 export const STATES = ['bus', 'fall', 'glide', 'ground', 'dead'];
 export const NET = { ws: null, pid: null, me: 0, open: false, serverT: 0, recvT: 0, lastSend: 0 };
@@ -26,6 +27,8 @@ export function connect(name, look, h) {
     else if (k === 'start') { NET.me = m[1].actors.find(a => a[3] === NET.pid)?.[0] || 0; G.net = net; h.start(m[1]); }
     else if (k === 'snap') { NET.serverT = m[1]; NET.recvT = performance.now() / 1000; h.snap(m); }
     else if (k === 'full') h.full?.();
+    else if (k === 'fix') h.fix?.(m[1]);
+    else if (k === 'say') h.say?.(m[1]);
   };
   // what the shared game code calls while online (see actors.js)
   const net = {
@@ -36,6 +39,10 @@ export function connect(name, look, h) {
     use: id => send({ k: 'use', id }),
     nade: (dir, power) => send({ k: 'nade', d: [dir.x, dir.y, dir.z], pw: power }),
     state: p => send({ k: 's', p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], yw: r2(p.yaw), pt: r2(p.pitch), st: Math.max(0, STATES.indexOf(p.state)), it: p.item?.id || null, inv: p.slots, am: p.ammo, wd: p.wood }),
+    world: (kind, ob, amt) => { const i = worldIndex(kind, ob); if (i >= 0) send({ k: 'wdmg', w: kind, i, d: Math.round(amt) }); },
+    bdmg: (key, d) => send({ k: 'bdmg', key, d: Math.round(d) }),
+    build: s => send({ k: 'build', s: { type: s.type, ix: s.ix, iy: s.iy, iz: s.iz, dir: s.dir || 0 } }),
+    talk: npc => send({ k: 'talk', id: npc.id }),
     leave: () => { try { ws.close(); } catch (e) { } },
   };
   return net;
@@ -58,3 +65,9 @@ export function interpolate(a, dt) {
   let dy = b[4] - p[4]; if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2; a.yaw = p[4] + dy * k;
   a.state = STATES[b[5]] || 'ground'; a.onGround = a.state === 'ground';
 }
+
+// walls, windows and trees are named by their place in lists every machine builds identically (see buildWorld)
+const IDX = {};
+const LIST = { w: () => W.wallPieces, g: () => W.glassList, t: () => W.treeList };
+export function worldIndex(kind, ob) { if (!IDX[kind]) IDX[kind] = new Map((LIST[kind]() || []).map((o, i) => [o, i])); return IDX[kind].get(ob) ?? -1; }
+export const worldAt = (kind, i) => (LIST[kind]() || [])[i];

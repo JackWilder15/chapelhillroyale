@@ -1,14 +1,16 @@
 // Chapel Hill Royale: game flow, player controls, camera, storm, HUD
 import { THREE, G, CAROLINA, NAVY, PLAYER_H, rand, pick, clamp, lerp, angleDiff, audioInit, setVolume, sfx, toon, textTexture } from './core.js';
 import { loadWorld, buildWorld, W, rayWorld, worldToMap, ceilingAt, updateFlag, inPlay, nearestPlay } from './world.js';
-import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBuilds, BUILD_COST, setGridAngle } from './builds.js';
+import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBuilds, BUILD_COST, setGridAngle, BUILDSTATE, damagePiece, removePiece } from './builds.js';
 import { STORM_FRAG } from './stormfx.js';
 import { initInventory, toggleInventory, invOpen, cardCol } from './inventory.js';
 import { itemPic } from './itempics.js';
 import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, placeChest, removeItem, throwGrenade, updateGrenades, clearGrenades, tickHoles, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
 import { makeBots, updateBot, RMP, deptOf, nameTag } from './bots.js';
 import { PHASES, newStorm as newStormRules, stepStorm, newBus, busPos as busPosR, busOverMap as busOverMapR, leaveBus } from './match.js';
-import { NET, connect, onlineAvailable, pushSample, interpolate, STATES } from './online.js';
+import { buildGridAngle } from './world.js';
+import { NET, connect, onlineAvailable, pushSample, interpolate, STATES, worldAt } from './online.js';
+import { damageWall, damageTree, breakGlass } from './world.js';
 import { initChallenges, isUnlocked, bump, setMax, renderChallenges, cheat, earnedSkin } from './challenges.js';
 import { makeNPCs, placeNPCs, updateNPC, talkTo, onNPCKilled, quadCenter } from './npcs.js';
 // side-view item icons for the hotbar (original simple silhouettes)
@@ -271,7 +273,7 @@ function placeBuild(click) {
   if (!click && k === lastPlaced) return;
   if (exists(s)) return;
   if (p.wood < BUILD_COST) { if (click) { banner('Not enough wood', 'Hit trees or walls with your pickaxe'); sfx('empty', 0.4); } return; }
-  place(s, p); p.wood -= BUILD_COST; lastPlaced = k;
+  place(s, p); p.wood -= BUILD_COST; lastPlaced = k; G.net?.build(s); // online: the server places it for everyone
 }
 function nearestInteract() {
   const p = G.player; let best = null, bd = 2.6;
@@ -303,6 +305,7 @@ function autoPickup(p) {
 }
 function interact() {
   const n = nearestInteract(); if (!n) return;
+  if (n.npc && G.net) { G.net.talk(n.npc); return; } // online: the server answers (Madison's shield, Marta's heals)
   if (n.npc) { const el = $('maxMsg'); el.textContent = talkTo(n.npc); el.classList.toggle('long', el.textContent.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, el.textContent.length > 60 ? 7000 : 2400); return; }
   if (n.c) openChest(n.c, G.player);
   else { const id = n.e.it.id; if (takeItem(G.player, n.e)) { sfx('pickup', 0.5); itemTip(id);
@@ -811,6 +814,8 @@ function startOnline() {
     waiting: (names, ms) => { $('netWaitTxt').textContent = `${names.length} player${names.length === 1 ? '' : 's'} ready · match starts in ${Math.max(0, Math.ceil(ms / 1000))}s`; },
     start: d => { $('netWait').classList.add('hidden'); newOnlineMatch(d, look, name); requestLock(); },
     snap: onSnap,
+    fix: p => { const q = G.player; if (q) { q.pos.set(p[0], p[1], p[2]); q.vel.set(0, 0, 0); } }, // the server didn't accept a move: back to where it has us
+    say: text => { const el = $('maxMsg'); el.textContent = text; el.classList.toggle('long', text.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, text.length > 60 ? 7000 : 2400); },
     full: () => { $('netWaitTxt').textContent = 'That match just started. Finding another…'; setTimeout(() => startOnline(), 800); },
     closed: () => { if (G.phase === 'menu') $('netWait').classList.add('hidden'); else if (G.phase === 'bus' || G.phase === 'play') banner('Disconnected', 'Lost the connection to the match'); },
   });
@@ -826,16 +831,18 @@ function newOnlineMatch(d, look, name) {
   for (const [id, it, x, y, z] of d.loot) dropItem(it, x, y, z).id = id;
   for (const [id, x, y, z, yaw, open] of d.chests) { const c = placeChest(id, x, y, z, yaw); if (open) { c.open = true; c.openT = 10; } }
   byId.clear(); G.actors = [];
+  const npcs = makeNPCs(); // the characters, drawn here and moved by the server
   for (const [id, nm, human, pid, lk] of d.actors) {
     let a;
-    if (id === NET.me) { a = new Actor(name, false, look.shirt, { skin: look.skin, hair: look.hair, outfit: look.outfit, female: look.female }); G.player = a; }
+    if (lk && lk.npc) { a = npcs.find(n => n.name === nm); if (!a) continue; a.remote = true; a.bot = false; a.model.visible = true; }
+    else if (id === NET.me) { a = new Actor(name, false, look.shirt, { skin: look.skin, hair: look.hair, outfit: look.outfit, female: look.female }); G.player = a; }
     else { a = new Actor(nm, false, lk.shirt ?? 0x4b9cd3, human ? { skin: lk.skin, hair: lk.hair, outfit: lk.outfit, female: lk.female } : { female: !!lk.female }); a.remote = true; a.model.add(a.tag = nameTag(a.name)); }
-    a.id = id; a.state = 'bus'; byId.set(id, a); G.actors.push(a);
+    a.id = id; a.state = lk && lk.npc ? 'ground' : 'bus'; byId.set(id, a); G.actors.push(a);
   }
   if (lobby) lobby.visible = false;
   bus = { a: new THREE.Vector3(...d.bus.a), b: new THREE.Vector3(...d.bus.b), t: 0, dur: d.bus.dur, seen: false, model: bus?.model || makeBusModel() };
   bus.model.visible = true; scene.add(bus.model); bus.model.rotation.y = Math.atan2(-(bus.b.x - bus.a.x), -(bus.b.z - bus.a.z));
-  for (const a of G.actors) busPos(0, a.pos);
+  for (const a of G.actors) if (a.state === 'bus') busPos(0, a.pos);
   G.storm = stormFromRow(d.storm, {}); stormWall.visible = true;
   const p = G.player; { const b0 = busPos(0, tmp2), B = W.bounds; p.yaw = Math.atan2(b0.x - (B[0] + B[2]) / 2, b0.z - (B[1] + B[3]) / 2); p.pitch = 0.3; }
   G.phase = 'bus'; buildMode = null; lastPlace = null; G.matchStart = G.time;
@@ -876,6 +883,10 @@ function onNetEvent(e) {
     case 'lr': { const it = loot.items.find(q => q.id === e[1]); if (it) removeItem(it); break; }
     case 'co': { const c = loot.chests.find(q => q.id === e[1]); if (c && !c.open) { c.open = true; c.openT = 0; sfx('chest', 0.6, c.pos); } break; }
     case 'storm': banner('Storm is closing in!', 'Get inside the white circle'); break;
+    case 'wb': { const o = worldAt(e[1], e[2]); if (!o) break; W.netApply = true; try { if (e[1] === 'w') damageWall(o, 1e9); else if (e[1] === 't') damageTree(o, 1e9); else breakGlass(o); } finally { W.netApply = false; } break; }
+    case 'bp': { const s = { type: e[1], ix: e[2], iy: e[3], iz: e[4], dir: e[5] }; if (!BUILDSTATE.pieces.has(BUILDSTATE.keyOf(s))) place(s, null); break; }
+    case 'bh': { const p = BUILDSTATE.pieces.get(e[1]); if (p && e[2] < p.hp) { BUILDSTATE.netApply = true; try { damagePiece(p, p.hp - e[2]); } finally { BUILDSTATE.netApply = false; } } break; }
+    case 'bx': { const p = BUILDSTATE.pieces.get(e[1]); if (p) removePiece(p); break; }
   }
 }
 
@@ -1107,15 +1118,7 @@ async function boot() {
   await new Promise(r => setTimeout(r, 30));
   spawnLoot(map); // area names are written on the map now, not floating in the sky
   bar.style.width = '100%';
-  { // line the build grid up with the buildings: strongest edge direction (mod 90°), weighted by length
-    const bins = new Float64Array(90);
-    for (const b of G.map.buildings) for (let i = 0; i < b.p.length; i++) { const p = b.p[i], q = b.p[(i + 1) % b.p.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); let a = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI; a = ((a % 90) + 90) % 90; bins[Math.floor(a) % 90] += L; }
-    let best = 0, bv = -1; for (let i = 0; i < 90; i++) { const v = bins[i] + bins[(i + 1) % 90] + bins[(i + 89) % 90]; if (v > bv) { bv = v; best = i; } }
-    let sw = 0, sa = 0; // refine: mean of the long edges of the named campus halls near the peak
-    for (const b of G.map.buildings.filter(b => b.n && b.h > 8)) for (let i = 0; i < b.p.length; i++) { const p = b.p[i], q = b.p[(i + 1) % b.p.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); let a = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI; a = ((a % 90) + 90) % 90; if (Math.abs(a - best - 0.5) < 2) { sw += L * L; sa += a * L * L; } }
-    const ang = sw ? sa / sw : best + 0.5;
-    setGridAngle(-ang * Math.PI / 180); console.log('build grid angle', ang.toFixed(2));
-  }
+  setGridAngle(-buildGridAngle(G.map) * Math.PI / 180); // line the build grid up with the buildings (same on the game server)
   $('load').classList.add('hidden'); $('menu').classList.remove('hidden'); npcPortraits();
   G.phase = 'menu';
 }
