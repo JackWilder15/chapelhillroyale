@@ -22,7 +22,8 @@ const STRONG = { spread: 0.02, react: 0.24, burst: 0.94, build: 0.8, see: 100 };
 function skillProfile(k) {
   k = Math.min(1, Math.max(0, k + ({ peaceful: -0.18, chill: -0.18, normal: 0, sweaty: 0.15 }[G.settings.difficulty] || 0)));
   const L = (a, c) => a + (c - a) * k;
-  return { k, spread: L(WEAK.spread, STRONG.spread), react: L(WEAK.react, STRONG.react), burst: L(WEAK.burst, STRONG.burst), build: L(WEAK.build, STRONG.build), see: L(WEAK.see, STRONG.see) };
+  // everyone a touch less sharp: ~12% wider aim and ~10% slower to react
+  return { k, spread: L(WEAK.spread, STRONG.spread) * 1.12, react: L(WEAK.react, STRONG.react) * 1.1, burst: L(WEAK.burst, STRONG.burst), build: L(WEAK.build, STRONG.build), see: L(WEAK.see, STRONG.see) };
 }
 // bots have made-up names, so there are no ratings or departments to show for them
 export const RMP = {};

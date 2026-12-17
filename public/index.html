@@ -62,9 +62,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .npill{display:flex;align-items:center;gap:8px;background:#fff;color:var(--navy);border-radius:999px;padding:8px 16px;font-family:"Luckiest Guy",sans-serif;font-size:19px;letter-spacing:.03em}
 .npill .dot{width:12px;height:12px;border-radius:50%;background:#3fbf5f;box-shadow:0 0 0 3px #c9f2d3}
 .who{text-align:right;line-height:1.1}.who b{font-family:"Luckiest Guy",sans-serif;font-size:24px;font-weight:400}.who small{display:block;font-size:13px;opacity:.85}
-#menu .left{grid-column:1;grid-row:2;align-self:center;padding:0 0 0 34px;display:flex;flex-direction:column;gap:16px;max-width:520px}
-#menu .logo{font-size:clamp(46px,6.4vw,96px);text-align:left}
-#menu .logo span{color:var(--cb)}
+#menu .left{grid-column:1;grid-row:2;align-self:center;padding:0 0 0 34px;display:flex;flex-direction:column;gap:12px;max-width:520px}
+#menu .logo{font-size:clamp(30px,3.6vw,46px);text-align:left;white-space:nowrap}
+#menu .logo span{color:var(--cb);display:inline;margin-left:.22em}
 .tagpill{align-self:flex-start;background:rgba(10,24,46,.7);border-radius:999px;padding:9px 20px;font-weight:900;letter-spacing:.06em;font-size:15px;text-transform:uppercase}
 .mbtn{display:flex;align-items:center;justify-content:center;gap:12px;background:#fff7e6;color:var(--navy);font-family:"Luckiest Guy",sans-serif;font-size:24px;letter-spacing:.03em;border-radius:16px;min-height:64px;box-shadow:0 5px 0 rgba(10,24,46,.55);transition:transform .1s}
 .mbtn:hover{transform:translateY(-2px)} .mbtn svg{width:28px;height:28px}
@@ -116,7 +116,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .bind{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;font-size:14px}
 .bind button,.rst{min-width:86px;font:900 14px Nunito,sans-serif;background:#fff;color:var(--navy);border:2px solid var(--navy);border-radius:10px;padding:6px 10px;cursor:pointer}
 .bind button.wait{background:var(--gold);min-width:140px}
-.skincard{display:flex;flex-direction:column;gap:12px;background:rgba(10,24,46,.55);border-radius:16px;padding:12px 18px;width:max-content}
+.skincard{display:flex;flex-direction:column;gap:9px;background:rgba(10,24,46,.55);border-radius:16px;padding:12px 18px;width:max-content}
 .skincard h4{margin:0;font-family:"Luckiest Guy",sans-serif;font-size:26px;letter-spacing:.04em;color:var(--gold)}
 .srow{display:flex;align-items:center;gap:14px}
 #outfitPick{display:flex;gap:8px;flex-wrap:wrap;max-width:330px}
@@ -156,7 +156,7 @@ input[type=range]{accent-color:var(--cb);width:170px;height:28px}
 kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-radius:6px;padding:2px 7px;box-shadow:0 2px 0 #9bb;white-space:nowrap}
 .fine{font-size:12.5px;opacity:.75;margin-top:16px;max-width:36em}
 .notes li{margin:6px 0}
-#partyPanel{background:rgba(19,41,75,.55);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+#partyPanel{background:rgba(10,24,46,.55);width:max-content;min-width:340px;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 #partyPanel.hidden,#partyOut.hidden,#partyIn.hidden{display:none}
 #partyOut{display:flex;gap:8px;align-items:center}
 #partyPanel button{background:#fff7e6;color:var(--navy);border:0;border-radius:10px;padding:7px 12px;font:900 14px Nunito,sans-serif;cursor:pointer}
@@ -175,7 +175,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 #mates .m.down{outline:2px solid #e53935}#mates .m.down i b{background:#e53935}#mates .m.out{opacity:.45;text-decoration:line-through}
 #downMsg{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:rgba(160,20,20,.85);color:#fff;border-radius:12px;padding:8px 16px;font:900 16px Nunito,sans-serif;text-align:center}
 #downMsg.hidden,#mates.hidden,#specBar.hidden,#over .btns button.hidden{display:none}
-#specBar{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:var(--panel);color:#fff;border-radius:12px;padding:7px 10px 7px 16px;font:800 15px Nunito,sans-serif;display:flex;gap:12px;align-items:center;pointer-events:auto;z-index:5}
+#specBar{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);background:var(--panel);color:#fff;border-radius:12px;padding:7px 10px 7px 16px;font:800 15px Nunito,sans-serif;display:flex;gap:12px;align-items:center;pointer-events:auto;z-index:5}
 #specBar b{color:var(--gold)}#specBar button{background:#fff7e6;color:var(--navy);border:0;border-radius:9px;padding:6px 12px;font:900 13px Nunito,sans-serif;cursor:pointer}
 
 #netWait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;background:var(--navy,#13294b);color:#fff;border:3px solid var(--gold,#f5c542);border-radius:16px;padding:18px 26px;display:flex;flex-direction:column;align-items:center;gap:8px;font:800 16px Nunito,sans-serif;box-shadow:0 8px 0 rgba(0,0,0,.25)}
@@ -221,14 +221,6 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
     </div>
     <div id="netWait" class="hidden"><b>Finding players</b><span id="netWaitTxt"></span><button id="netCancel">Cancel</button></div>
     <div id="touchNote" class="hidden">This game needs a keyboard and mouse.</div>
-  </section>
-  <section class="center"><div id="youTag" class="hidden">You</div><div id="nameBox"><label class="namerow"><input id="nameIn" maxlength="18" placeholder="Enter your name" autocomplete="off"></label><div id="nameWarn" class="hidden">Enter name</div></div></section>
-  <aside class="right">
-    <div class="party"><h3>Lobby<b>UNC</b></h3></div>
-    <div class="slots">
-      <div class="slot me"><div class="n"><span id="slotName">You</span><span class="y">YOU</span></div><div class="r">✓ READY</div></div>
-      <div class="slot" id="botsSlot"><span class="big">+</span>99 BOTS</div>
-    </div>
     <div id="partyPanel" class="hidden">
       <div id="partyOut"><button id="partyCreate">Create party</button><div class="pjoin"><input id="partyCode" maxlength="5" placeholder="CODE" autocomplete="off"><button id="partyJoin">Join</button></div></div>
       <div id="partyIn" class="hidden">
@@ -237,6 +229,14 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
         <small id="partyHint"></small>
       </div>
       <small id="partyErr"></small>
+    </div>
+  </section>
+  <section class="center"><div id="youTag" class="hidden">You</div><div id="nameBox"><label class="namerow"><input id="nameIn" maxlength="18" placeholder="Enter your name" autocomplete="off"></label><div id="nameWarn" class="hidden">Enter name</div></div></section>
+  <aside class="right">
+    <div class="party"><h3>Lobby<b>UNC</b></h3></div>
+    <div class="slots">
+      <div class="slot me"><div class="n"><span id="slotName">You</span><span class="y">YOU</span></div><div class="r">✓ READY</div></div>
+      <div class="slot" id="botsSlot"><span class="big">+</span>99 BOTS</div>
     </div>
     <div class="cast">
       <div class="cc boss"><img id="pic-boss" alt=""><div><b class="ctag red">The Duke Devil</b><small>THE QUAD · DROPS THE DUKE AR</small></div></div>
@@ -368,7 +368,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 </style>
 <div id="hud" class="hidden">
   <canvas id="mini" width="200" height="200"></canvas>
-  <div id="mates" class="hidden"></div><div id="specBar" class="hidden">Spectating <b id="specName"></b><button id="specLobby">Back to lobby</button></div><div id="downMsg" class="hidden">Knocked down! Hang on: a teammate can revive you</div><div id="zoneInfo">Storm forming…</div>
+  <div id="mates" class="hidden"></div><div id="specBar" class="hidden"><button id="specPrev" title="Previous (←)">◀</button><span>Spectating <b id="specName"></b></span><button id="specNext" title="Next (→)">▶</button><button id="specLobby">Back to lobby</button></div><div id="downMsg" class="hidden">Knocked down! Hang on: a teammate can revive you</div><div id="zoneInfo">Storm forming…</div>
   <div id="topR"><div class="pill"><small>Alive</small><span id="alive">100</span></div><div class="pill"><small>Elims</small><span id="kills">0</span></div></div>
   <div id="feed"></div>
   <div id="stormVig"></div><div id="vig"></div><div id="scope"></div>

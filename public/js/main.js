@@ -10,7 +10,7 @@ import { makeBots, updateBot, RMP, deptOf, nameTag } from './bots.js';
 import { PHASES, newStorm as newStormRules, stepStorm, newBus, busPos as busPosR, busOverMap as busOverMapR, leaveBus } from './match.js';
 import { buildGridAngle } from './world.js';
 import { PARTY, partyConnect, partyLeave, inParty, isLeader, partyMode, partyPlay } from './party.js';
-import { NET, connect, onlineAvailable, pushSample, interpolate, STATES, worldAt } from './online.js';
+import { NET, connect, onlineAvailable, pushSample, interpolate, STATES, worldAt, serverNow } from './online.js';
 import { damageWall, damageTree, breakGlass } from './world.js';
 import { initChallenges, isUnlocked, bump, setMax, renderChallenges, cheat, earnedSkin } from './challenges.js';
 import { makeNPCs, placeNPCs, updateNPC, talkTo, onNPCKilled, quadCenter } from './npcs.js';
@@ -248,7 +248,9 @@ function lockFallback() {
   if (G.phase === 'play' || G.phase === 'bus') banner('Mouse lock unavailable', 'Move the mouse to aim · push it to the screen edge to keep turning · Esc pauses');
 }
 let IN_FRAME = true; try { IN_FRAME = window.self !== window.top; } catch (e) { }
+function grabMouse() { if (lockFailed || locked) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
 function requestLock() {
+  if (locked) return; // already ours (taken on the Play click): nothing to ask
   if (lockFailed) { G.paused = false; $('pause').classList.add('hidden'); return; }
   try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(lockFallback); } catch (e) { lockFallback(); }
   setTimeout(() => { if (!locked && (G.phase === 'play' || G.phase === 'bus')) lockFallback(); }, 1500); // Safari can take a moment to grant it
@@ -258,7 +260,7 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (locked) { everLocked = true; lockFailed = false; $('resumeBtn').textContent = 'Resume'; } // a lock that arrives late still wins
   if (lockFailed) return;
-  const inGame = (G.phase === 'play' || G.phase === 'bus') && G.player?.alive && !invOpen(); // the inventory frees the mouse on purpose
+  const inGame = (G.phase === 'play' || G.phase === 'bus') && G.player?.alive && !G.spec && !invOpen(); // the inventory frees the mouse on purpose
   const quiet = performance.now() < quietLockUntil;
   $('pause').classList.toggle('hidden', locked || !inGame || quiet);
   G.paused = !locked && inGame && !quiet;
@@ -520,7 +522,7 @@ G.onKill = (t, src) => {
     const dp = deptOf(t.name), r = RMP[t.name], line = (dp ? (/^(Leadership|Athletics|Student Body President)$/.test(dp) ? dp : dp + ' department') + (r ? ' · ' : '') : '') + (r ? (r.wta != null && (r.q == null || Math.random() < 0.5) ? `${r.wta}% would take again` : `Rate My Professor score ${r.q}/5`) : dp ? '' : `${G.player.kills} elim${G.player.kills > 1 ? 's' : ''}`);
     banner('Eliminated ' + t.name, line);
   }
-  if (t === G.player) { if (partyLeft()) deathCard(); else endGame(false); }
+  if (t === G.player) { const m = partyLeft(); if (m) { banner('You\'re out', 'Watching your party · ◀ ▶ to switch'); specOn(m); document.exitPointerLock?.(); } else endGame(false); }
   else if (G.spec === t) { const n = partyLeft(); if (n) specOn(n); else if (!G.player.alive && G.phase !== 'over') endGame(false); } // whoever you were watching is out: watch the next, or it's over
   else if (!G.net && G.player.alive && G.actors.filter(a => a.alive && !a.npc).length === 1) endGame(true);
 };
@@ -912,7 +914,9 @@ function newOnlineMatch(d, look, name) {
 function stormFromRow(r, s) { if (!r) return s; const [x, z, rr, nx, nz, nr, timer, shr, ph] = r; s.cur = { x, z, r: rr }; s.next = nx == null ? null : { x: nx, z: nz, r: nr }; s.timer = timer; s.shrinking = !!shr; s.phase = ph; return s; }
 function updateBusOnline(dt) {
   if (!bus || !bus.model.visible) return;
-  bus.t = Math.min(1.1, bus.t + dt / bus.dur); busPos(Math.min(bus.t, 1), bus.model.position);
+  // where the server's bus is right now (from its last word plus the time since), eased into so it never jumps backwards
+  const want = bus.ref ? bus.ref[1] + (serverNow() - bus.ref[0]) / bus.dur : bus.t + dt / bus.dur;
+  bus.t = Math.min(1.1, Math.max(bus.t, bus.t + dt / bus.dur + (want - bus.t - dt / bus.dur) * Math.min(1, dt * 2))); busPos(Math.min(bus.t, 1), bus.model.position);
   if (busOverMap()) bus.seen = true;
   const p = G.player; if (p.state === 'bus' && ((bus.seen && !busOverMap()) || bus.t >= 1)) jumpFromBus(p);
   labels.forEach(l => l.visible = p.state !== 'ground');
@@ -922,11 +926,11 @@ function updateBusOnline(dt) {
 function onSnap(m) {
   if (!G.net) return;
   const [, t, phase, busT, storm, acts, ev] = m, p = G.player;
-  if (bus) bus.t = busT; if (G.phase === 'bus' && phase === 'play') G.phase = 'play';
+  if (bus) bus.ref = [t, busT]; if (G.phase === 'bus' && phase === 'play') G.phase = 'play';
   stormFromRow(storm, G.storm || (G.storm = {}));
   for (const r of acts) { const a = byId.get(r[0]); if (!a) continue;
     a.down = !!r[10];
-    if (a === p) { if (r[6] < p.hp + p.shield - 0.5 || r[6] + r[7] < p.hp + p.shield - 0.5) hurtT = 0.5; p.hp = r[6]; p.shield = r[7]; p.kills = r[9]; continue; }
+    if (a === p) { if (r[6] + r[7] < p.hp + p.shield - 0.5 && !(r[10] && p.down)) hurtT = 0.5; /* took real damage (not the slow bleed while knocked down) */ p.hp = r[6]; p.shield = r[7]; p.kills = r[9]; continue; }
     pushSample(a, t, r[1], r[2], r[3], r[4], r[5]); a.hp = r[6]; a.shield = r[7]; a.kills = r[9];
     const held = r[8]; if ((a.slots[0]?.id || null) !== held) { a.slots = [held ? { id: held, r: 0 } : null]; a.sel = 0; }
     if (r[5] !== 0 && !a.model.visible && a.alive) a.model.visible = true; }
@@ -978,7 +982,9 @@ function challengeTick() {
 }
 // parties: when you're out but someone from your party is still in, you can watch them (no "play again": the party goes back together)
 const partyLeft = () => G.net && G.player?.party ? G.actors.find(a => a !== G.player && a.alive && a.party === G.player.party) : null;
-function specOn(a) { G.spec = a; G.specCard = false; $('over').classList.add('hidden'); $('busTip').classList.add('hidden'); $('specBar').classList.remove('hidden'); $('specName').textContent = a.name; }
+const partyAlive = () => G.net && G.player?.party ? G.actors.filter(a => a !== G.player && a.alive && a.party === G.player.party) : [];
+function specStep(d) { const l = partyAlive(); if (!l.length) return; const i = l.indexOf(G.spec); specOn(l[(i + d + l.length) % l.length]); }
+function specOn(a) { G.spec = a; G.specCard = false; G.paused = false; $('pause').classList.add('hidden'); $('over').classList.add('hidden'); $('busTip').classList.add('hidden'); $('specBar').classList.remove('hidden'); $('specName').textContent = a.name; }
 function deathCard() { const p = G.player; G.specCard = true; setTimeout(() => { if (!G.specCard || G.phase === 'over') return;
   $('overSub').textContent = p.killer === 'storm' || !p.killer ? 'Caught in the storm' : `Eliminated by ${p.killer.name}`; $('overTitle').textContent = `#${p.place || '—'}`; $('overTitle').before($('overSub'));
   $('stPlace').textContent = fmt(G.time - G.matchStart); $('stKills').textContent = p.kills; $('stDmg').textContent = p.dmgDone;
@@ -1007,6 +1013,8 @@ function toMenu() {
 }
 $('againBtn').onclick = () => { audioInit(); G.net?.leave(); G.net = null; $('playBtn').click(); };
 $('menuBtn').onclick = toMenu; $('specLobby').onclick = toMenu;
+$('specPrev').onclick = () => specStep(-1); $('specNext').onclick = () => specStep(1);
+addEventListener('keydown', e => { if (!G.spec || G.player?.alive || G.phase === 'over') return; if (e.code === 'ArrowRight' || e.code === 'KeyD') specStep(1); else if (e.code === 'ArrowLeft' || e.code === 'KeyA') specStep(-1); });
 $('specBtn').onclick = () => { const a = partyLeft(); if (a) specOn(a); else $('specBtn').classList.add('hidden'); };
 $('playBtn').onclick = async () => {
   if (!(G.settings.name || '').trim()) { // a name is required before playing
@@ -1014,6 +1022,7 @@ $('playBtn').onclick = async () => {
   }
   refreshLocks(); audioInit();
   if (inParty()) { if (isLeader()) partyPlay(); else { const el = $('partyHint'); el.textContent = 'Waiting for the leader to press Play'; } return; } // a party starts together, when the leader says
+  grabMouse(); // now, while the click still counts: after the server check or the matchmaking wait the browser would refuse
   if (G.settings.difficulty !== 'peaceful' && !G.net && await onlineAvailable()) return startOnline(); // a game server is here: play online
   requestLock(); newMatch(); // ask for the mouse first, while the Play click still counts (Safari is strict about that)
 };
