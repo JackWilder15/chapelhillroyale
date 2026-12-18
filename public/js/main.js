@@ -373,7 +373,7 @@ function interact() {
   if (n.npc) { const el = $('maxMsg'); el.textContent = talkTo(n.npc); if (G.metGuards?.has('whiz') && G.metGuards.has('rita')) setMax('guards', 1); el.classList.toggle('long', el.textContent.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, el.textContent.length > 60 ? 7000 : 2400); return; }
   if (n.c) openChest(n.c, G.player);
   else { const id = n.e.it.id; if (takeItem(G.player, n.e)) { sfx('pickup', 0.5); itemTip(id);
-    if (id === 'jordans') { const el = $('maxMsg'); el.textContent = 'Air Jordans: jump 4 times as high'; el.classList.remove('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 3000); }
+    if (id === 'jordans') { const el = $('maxMsg'); el.textContent = 'Air Jordans: Jump 4 times as high!'; el.classList.remove('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 3000); }
     if (id === 'scooter') { const el = $('maxMsg'); el.textContent = "You picked up the special Athlete Scooter of Death. It's time to hit pedestrians as hard as you can!"; el.classList.add('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 5000); } } }
 }
 

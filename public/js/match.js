@@ -52,7 +52,7 @@ export function stepStorm(dt) {
 export function newBus(keep) {
   const a = rand(0, Math.PI * 2), off = rand(-150, 150), B = W.bounds, mx = (B[0] + B[2]) / 2, mz = (B[1] + B[3]) / 2;
   const dx = Math.cos(a), dz = Math.sin(a), px = mx - dz * off, pz = mz + dx * off, L = 760;
-  return { ...(keep || {}), a: new THREE.Vector3(px - dx * L, 230, pz - dz * L), b: new THREE.Vector3(px + dx * L, 230, pz + dz * L), t: 0, dur: 20, seen: false, yaw: Math.atan2(-dx, -dz) };
+  return { ...(keep || {}), a: new THREE.Vector3(px - dx * L, 230, pz - dz * L), b: new THREE.Vector3(px + dx * L, 230, pz + dz * L), t: 0, dur: 20 / 0.75, seen: false, yaw: Math.atan2(-dx, -dz) };
 }
 export const busPos = (bus, t, v = new THREE.Vector3()) => v.lerpVectors(bus.a, bus.b, t);
 const _bp = new THREE.Vector3();
