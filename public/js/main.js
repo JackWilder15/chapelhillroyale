@@ -61,7 +61,7 @@ const SUNZ = new THREE.Vector3(60, 140, 40).normalize(), SUNX = new THREE.Vector
 scene.add(buildGroup);
 // ---------------- graphics quality: Low / Medium / High ----------------
 // High is the full look; Medium and Low trade sharpness, shadow detail, view distance and full-detail trees for frame rate
-const GFX_P = { low: { pr: 0.75, sh: 0, far: 2600, fog: 0.0034, lod: 0.35, furn: 55 }, medium: { pr: 1, sh: 2048, far: 2600, fog: 0.0021, lod: 0.65, furn: 80 }, high: { pr: 1.5, sh: 4096, far: 4000, fog: 0.0014, lod: 1, furn: 110 } };
+const GFX_P = { low: { pr: 0.75, sh: 0, far: 4000, fog: 0.0034, lod: 0.35, furn: 55 }, medium: { pr: 1, sh: 2048, far: 4000, fog: 0.0021, lod: 0.65, furn: 80 }, high: { pr: 1.5, sh: 4096, far: 4000, fog: 0.0014, lod: 1, furn: 110 } };
 let GFX = GFX_P.high;
 function gfxGuess() { // a first guess from the hardware; the frame rate in the first match fine-tunes it
   let gpu = ''; try { const gl = renderer.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'); gpu = d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) || '' : ''; } catch (e) { }
@@ -236,7 +236,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyZ') toggleBuild('wall'); if (e.code === 'KeyX') toggleBuild('floor'); if (e.code === 'KeyC') toggleBuild('ramp');
   if (e.code === 'KeyQ' && !e.repeat) { buildMode = null; toggleInventory(); return; }
   if (e.code === 'KeyR') startReload(p);
-  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyE') { const now = performance.now(); if (now - lastE < 400 && G.net && G.teamMode) { lastE = 0; pingNow(); } else { lastE = now; interact(); } }
   if (e.code === 'KeyM') $('mapOv').classList.toggle('hidden');
 });
 addEventListener('keyup', e => { keys.delete(e.code); const c = canonKey(e.code); if (c) keys.delete(c); });
@@ -333,10 +333,44 @@ function autoPickup(p) {
     if (!p.slots.some(s => s && s.id === e.it.id && s.n < U.stack)) continue;
     if (takeItem(p, e)) sfx('pickup', 0.4); }
 }
+// ---------------- pings (Duos/Squads): double-tap E to mark a spot, or an enemy near your crosshair ----------------
+let lastE = 0; const PINGS = new Map(); // who pinged -> { at, target, until, el }
+function pingNow() {
+  const p = G.player; if (!p?.alive || p.down) return;
+  const o = camera.position.clone(), d = new THREE.Vector3(); camera.getWorldDirection(d);
+  let best = null, ba = 0.07; // ~4 degrees of the crosshair
+  for (const a of G.actors) { if (a === p || !a.alive || (a.team && a.team === p.team) || (a.npc && a.npc === 'nice')) continue;
+    const v = a.pos.clone().setY(a.pos.y + 1).sub(o), L = v.length(); if (L > 300) continue; v.normalize(); const ang = v.angleTo(d);
+    if (ang < ba && rayWorld(o, v, L) >= L - 1.5) { ba = ang; best = a; } }
+  let at; if (best) at = best.pos.clone(); else { const t = rayWorld(o, d, 500); at = o.clone().addScaledVector(d, t < 500 ? t : 150); if (!(t < 500)) at.y = 0; } // aimed at the sky: mark the ground out that way
+  G.net.ping?.(at, best ? best.id : 0); addPing(p.id, at.x, at.y, at.z, best ? best.id : 0);
+}
+function addPing(from, x, y, z, tid) {
+  const who = byId.get(from) || (from === G.player?.id ? G.player : null); if (!who) return;
+  const target = tid ? byId.get(tid) : null, old = PINGS.get(from); old?.el.remove();
+  const i = from === G.player.id ? -1 : teamAll().indexOf(who), col = i < 0 ? '#f5c542' : MATE_COLS[i % 4];
+  const el = document.createElement('div'); el.className = 'ping' + (target ? ' enemy' : ''); el.style.setProperty('--c', target ? '#e53935' : col);
+  el.innerHTML = `<i></i><span>${target ? 'Enemy' : esc(who === G.player ? 'You' : who.name)}</span><small></small>`; $('pings').append(el);
+  PINGS.set(from, { at: new THREE.Vector3(x, y, z), target, until: G.time + (target ? 7 : 10), el, col: target ? '#e53935' : col });
+  try { sfx('pickup', 0.35); } catch (e) { }
+}
+const _pv = new THREE.Vector3();
+function tickPings() {
+  for (const [k, q] of PINGS) {
+    if (G.time > q.until || G.phase === 'menu' || (q.target && !q.target.alive)) { q.el.remove(); PINGS.delete(k); continue; }
+    if (q.target) q.at.copy(q.target.pos);
+    _pv.copy(q.at).setY(q.at.y + (q.target ? 2.4 : 0.5)).project(camera);
+    let x = _pv.x, y = _pv.y; if (_pv.z > 1) { x = -x; y = -1; } // behind you: pin to the bottom edge, on the side it's on
+    x = Math.max(-0.95, Math.min(0.95, x)); y = Math.max(-0.9, Math.min(0.9, y));
+    q.el.style.transform = `translate(${(x + 1) / 2 * innerWidth}px, ${(1 - y) / 2 * innerHeight}px) translate(-50%, -100%)`;
+    q.el.lastChild.textContent = `${Math.round(q.at.distanceTo(G.player.pos))} m`;
+  }
+}
 function interact() {
   const n = nearestInteract(); if (!n) return;
+  if (n.npc && (n.npc.talk === 'whiz' || n.npc.talk === 'rita')) { (G.metGuards ||= new Set()).add(n.npc.talk); if (G.metGuards.has('whiz') && G.metGuards.has('rita')) setMax('guards', 1); } // Walk and Talk
   if (n.npc && G.net) { G.net.talk(n.npc); return; } // online: the server answers (Madison's shield, Marta's heals)
-  if (n.npc) { const el = $('maxMsg'); el.textContent = talkTo(n.npc); el.classList.toggle('long', el.textContent.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, el.textContent.length > 60 ? 7000 : 2400); return; }
+  if (n.npc) { const el = $('maxMsg'); el.textContent = talkTo(n.npc); if (G.metGuards?.has('whiz') && G.metGuards.has('rita')) setMax('guards', 1); el.classList.toggle('long', el.textContent.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, el.textContent.length > 60 ? 7000 : 2400); return; }
   if (n.c) openChest(n.c, G.player);
   else { const id = n.e.it.id; if (takeItem(G.player, n.e)) { sfx('pickup', 0.5); itemTip(id);
     if (id === 'jordans') { const el = $('maxMsg'); el.textContent = 'Air Jordans: jump 4 times as high'; el.classList.remove('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 3000); }
@@ -595,6 +629,7 @@ function npcIcon(ctx, x, y, s, a) {
 const MATE_COLS = ['#6dff5a', '#ff9800', '#e91e63', '#00bcd4'];
 const teamAll = () => G.net && G.teamMode && G.player?.team ? G.actors.filter(a => a !== G.player && a.team === G.player.team) : [];
 const teammates = () => teamAll().map((a, i) => [a, i]).filter(([a]) => a.alive); // each keeps its colour for the whole match
+function pingIcon(ctx, x, y, s, col) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.strokeStyle = '#13294b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(7, 0); ctx.lineTo(0, 9); ctx.lineTo(-7, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
 function mateIcon(ctx, x, y, s, a, i, label) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   if (label) { ctx.font = '900 12px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#13294b'; ctx.strokeText(a.name, 0, -15); ctx.fillStyle = '#fff'; ctx.fillText(a.name, 0, -15); }
@@ -619,6 +654,7 @@ function drawMinimap() {
   { const sc = scooterOnGround(); if (sc) { const x = (sc.x - cx) * k, y = (sc.z - cz) * k; if (Math.abs(x) < S / 2 && Math.abs(y) < S / 2) scooterIcon(mini, x, y, 0.7); } }
   { const sc = jordansOnGround(); if (sc) { const x = (sc.x - cx) * k, y = (sc.z - cz) * k; if (Math.abs(x) < S / 2 && Math.abs(y) < S / 2) shoeIcon(mini, x, y, 0.7); } }
   for (const a of G.actors) if (a.npc && a.alive) { const x = (a.pos.x - cx) * k, y = (a.pos.z - cz) * k; if (Math.abs(x) < S / 2 && Math.abs(y) < S / 2) npcIcon(mini, x, y, 0.65, a); }
+  for (const q of PINGS.values()) { let x = (q.at.x - cx) * k, y = (q.at.z - cz) * k; const m = Math.max(Math.abs(x), Math.abs(y)), lim = S / 2 - 8; if (m > lim) { x *= lim / m; y *= lim / m; } pingIcon(mini, x, y, 0.8, q.col); }
   teammates().forEach(([a, i]) => { let x = (a.pos.x - cx) * k, y = (a.pos.z - cz) * k; const m = Math.max(Math.abs(x), Math.abs(y)), lim = S / 2 - 10; if (m > lim) { x *= lim / m; y *= lim / m; } mateIcon(mini, x, y, 1.05, a, i); });
   mini.rotate(-p.yaw); mini.fillStyle = '#fff'; mini.strokeStyle = '#13294b'; mini.lineWidth = 2;
   mini.beginPath(); mini.moveTo(0, -9); mini.lineTo(6, 7); mini.lineTo(0, 3); mini.lineTo(-6, 7); mini.closePath(); mini.fill(); mini.stroke();
@@ -642,6 +678,7 @@ function drawBigMap() {
   { const sc = jordansOnGround(); if (sc) { const [x, y] = tf(sc.x, sc.z); shoeIcon(big, x, y, 1.2); } }
   for (const a of G.actors) if (a.npc && a.alive) { const [x, y] = tf(a.pos.x, a.pos.z); npcIcon(big, x, y, 1.1, a); }
   drawAreaNames(big, tf, 17, true);
+  for (const q of PINGS.values()) { const [x, y] = tf(q.at.x, q.at.z); pingIcon(big, x, y, 1.4, q.col); }
   teammates().forEach(([a, i]) => { const [x, y] = tf(a.pos.x, a.pos.z); mateIcon(big, x, y, 1.7, a, i, true); });
   big.font = '800 13px Nunito, sans-serif';
   const p = G.player, [px, py] = tf(p.pos.x, p.pos.z);
@@ -820,6 +857,7 @@ function makeLabels() {
 
 // ---------------- game flow ----------------
 function newMatch() {
+  G.metGuards = new Set();
   G.matchId = (G.matchId || 0) + 1;
   for (const a of G.actors) scene.remove(a.model);
   clearBuilds(); clearGrenades(); G.fx.length = 0; fxGroup.clear(); nums.forEach(n => n.el.remove()); nums.length = 0; $('feed').innerHTML = '';
@@ -878,7 +916,8 @@ function startOnline(opt = {}) {
     waiting: (names, ms) => { $('netWaitTxt').textContent = `${names.length} player${names.length === 1 ? '' : 's'} ready · match starts in ${Math.max(0, Math.ceil(ms / 1000))}s`; },
     start: d => { $('netWait').classList.add('hidden'); newOnlineMatch(d, look, name); requestLock(); },
     snap: onSnap,
-    event: e => onNetEvent(e), // things that happened while you were reconnecting
+    event: e => onNetEvent(e),
+    ping: m => { if (m[1] !== G.player?.id) addPing(m[1], m[2], m[3], m[4], m[5]); }, // things that happened while you were reconnecting
     reconnecting: on => { G.netLost = on; $('netLost').classList.toggle('hidden', !on); },
     fix: p => { const q = G.player; if (q) { q.pos.set(p[0], p[1], p[2]); q.vel.set(0, 0, 0); } }, // the server didn't accept a move: back to where it has us
     say: text => { const el = $('maxMsg'); el.textContent = text; el.classList.toggle('long', text.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, text.length > 60 ? 7000 : 2400); },
@@ -920,6 +959,7 @@ $('partyLeave').onclick = () => { partyLeave(); $('partyErr').textContent = ''; 
 $('partyModes').addEventListener('click', e => { const b = e.target.closest('button'); if (b && isLeader()) partyMode(b.dataset.v); });
 const byId = new Map();
 function newOnlineMatch(d, look, name) {
+  G.metGuards = new Set();
   G.matchId = (G.matchId || 0) + 1;
   for (const a of G.actors) scene.remove(a.model);
   clearBuilds(); clearGrenades(); G.fx.length = 0; fxGroup.clear(); nums.forEach(n => n.el.remove()); nums.length = 0; $('feed').innerHTML = '';
@@ -1151,7 +1191,7 @@ function lobbyChar() {
   if (G.lobbyHair == null) G.lobbyHair = [0x2b1d14, 0x4a2f1c, 0x1a1a1a, 0x6b4a2b][Math.floor(Math.random() * 4)];
   const ch = makeCharacter(outfitShirt(), undefined, { skin: SKIN_TONES[G.settings.skin] ?? SKIN_TONES.medium, hair: G.lobbyHair, outfit: G.settings.outfit || 'grad', female: G.settings.body === 'f' && G.settings.outfit !== 'frat' && G.settings.outfit !== 'coach' }); ch.position.y = 0.83; ch.scale.setScalar(1.25); if (old) ch.rotation.copy(old.rotation); lobby.add(ch); lobby.userData.ch = ch;
 }
-const outfitShirt = () => G.settings.outfit === 'soro' ? 0xb9bcc0 : G.settings.outfit === 'coach' ? 0xf4f4f2 : G.settings.outfit === 'frat' ? 0xf48fb1 : G.settings.outfit === 'hoop' ? CAROLINA : CAROLINA; // pink polo / Carolina-blue gown
+const outfitShirt = () => G.settings.outfit === 'guard' ? 0x26282d : G.settings.outfit === 'soro' ? 0xb9bcc0 : G.settings.outfit === 'coach' ? 0xf4f4f2 : G.settings.outfit === 'frat' ? 0xf48fb1 : G.settings.outfit === 'hoop' ? CAROLINA : CAROLINA; // pink polo / Carolina-blue gown
 function showSkin() { const lock = false, v = G.settings.skin || 'medium'; // every outfit can use any skin tone
   document.querySelectorAll('#skinPick button').forEach(b => { b.disabled = lock; b.title = lock ? 'Locked for this outfit' : b.dataset.v[0].toUpperCase() + b.dataset.v.slice(1); }); $('skinPick').classList.toggle('locked', lock); document.querySelectorAll('#skinPick button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); const o = G.settings.outfit || 'grad'; document.querySelectorAll('#outfitPick button').forEach(b => b.classList.toggle('on', b.dataset.v === o));
   // body: the Frat Boy is always male; female hair comes with the outfit
@@ -1191,6 +1231,7 @@ function tick(dt) {
   if (G.net) updateBusOnline(dt); else updateBus(dt);
   updatePlayer(dt);
   for (const a of G.actors) if (a.bot && a.alive) (a.npc ? updateNPC : updateBot)(a, dt);
+  if (PINGS.size) tickPings();
   if (G.net) { matesHUD(dt); for (const a of G.actors) { const sy = a.down && a.alive ? 0.5 : 1; if (a.model && a.model.scale.y !== sy) a.model.scale.y = sy; } // knocked down: crouched low
     for (const a of G.actors) if (a.remote && a.alive) interpolate(a, dt); if (G.time - NET.lastSend > 1 / 15 && G.player) { NET.lastSend = G.time; G.net.state(G.player); } }
   for (const a of G.actors) tickRegen(a, dt);
@@ -1251,4 +1292,4 @@ boot().catch(e => { $('loadTxt').textContent = 'Something went wrong loading the
 requestAnimationFrame(frame);
 
 // hooks for automated testing
-window.__CHR = { G, netEvent: e => onNetEvent(e), dropItem, makeCharacter, sim: (n, dt = 1 / 30) => { for (let i = 0; i < n && G.phase !== 'menu'; i++) tick(dt); }, newMatch, jumpFromBus: () => jumpFromBus(G.player), keys, setMouse: (l, r) => { mouseL = l; mouseR = r; }, setBuild: t => { buildMode = t; }, interact, bus: () => bus, W, castShot, throwG: () => throwGrenade(G.player, camera.getWorldDirection(new THREE.Vector3())), loot };
+window.__CHR = { G, netEvent: e => onNetEvent(e), ping: () => pingNow(), pings: () => [...PINGS.values()].map(q => q.el.textContent), dropItem, makeCharacter, sim: (n, dt = 1 / 30) => { for (let i = 0; i < n && G.phase !== 'menu'; i++) tick(dt); }, newMatch, jumpFromBus: () => jumpFromBus(G.player), keys, setMouse: (l, r) => { mouseL = l; mouseR = r; }, setBuild: t => { buildMode = t; }, interact, bus: () => bus, W, castShot, throwG: () => throwGrenade(G.player, camera.getWorldDirection(new THREE.Vector3())), loot };

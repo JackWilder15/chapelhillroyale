@@ -61,6 +61,8 @@ const HAIR_STYLES = ['bowl', 'buzz', 'part', 'curls'];
 function headlessModel() { const g = new THREE.Group(); g.userData = new Proxy({}, { get: (t, k) => { if (typeof k !== 'string') return undefined; if (!(k in t)) { const o = new THREE.Group(); g.add(o); t[k] = o; } return t[k]; }, set: (t, k, v) => { t[k] = v; return true; } }); return g; }
 export function makeCharacter(shirt, pants = 0x2f3b52, opt = {}) {
   if (globalThis.HEADLESS) return headlessModel();
+  // Crossing Guard: the crosswalk crew's uniform (dark jacket and trousers, hi-vis vest, no cap); locs on him, a ponytail on her
+  if (opt.outfit === 'guard') opt = { ...opt, suit: 0x1f2125, vest: true, noCap: true, locs: !opt.female, femHair: 'pony', hair: opt.hair ?? 0x1a1410 };
   const g = new THREE.Group(), outl = [], LINE = true;
   const of = opt.outfit, devil = !!opt.devil, hoop = of === 'hoop', frat = of === 'frat', coach = of === 'coach', soro = of === 'soro', suit = !!opt.suit && !devil, vest = !!opt.vest;
   const casual = !of && !suit && !devil && !vest && (opt.noCap || opt.bald || opt.longHair);
@@ -259,9 +261,9 @@ export function makeCharacter(shirt, pants = 0x2f3b52, opt = {}) {
   gSpar([0, -0.08, -0.2], [-0.55, -1.55, 0.25], 0.04); gSpar([0, -0.08, -0.2], [0.55, -1.55, 0.25], 0.04); gSpar([-0.6, -1.55, 0.25], [0.6, -1.55, 0.25], 0.05); // A-frame + bar
   for (const s of [-1, 1]) { const gStrap = mesh(new THREE.BoxGeometry(0.08, 0.5, 0.05), leatherDk, s * 0.6, -1.3, 0.25); glider.add(gStrap); }
   const gPatch = mesh(new THREE.CircleGeometry(0.32, 10), M(0xffffff, { side: THREE.DoubleSide }), 0, 0.27, -0.35); gPatch.rotation.x = -Math.PI / 2 + 0.1; glider.add(gPatch); // white badge on the gSail
-  if (opt.outfit === 'frat' || opt.outfit === 'grad' || opt.outfit === 'hoop' || opt.outfit === 'coach' || opt.outfit === 'soro') { // outfit gliders replace the default sail (keep the A-frame and straps)
+  if (opt.outfit === 'frat' || opt.outfit === 'grad' || opt.outfit === 'hoop' || opt.outfit === 'coach' || opt.outfit === 'soro' || opt.outfit === 'guard') { // outfit gliders replace the default sail (keep the A-frame and straps)
     glider.children.slice().forEach(c => { if (c.material && (opt.outfit === 'soro' || (c.material !== gWood && c.material !== leatherDk))) glider.remove(c); }); /* the tote has no frame: she holds the bag straps */
-    if (opt.outfit === 'grad') glider.add(newspaperWing()); else if (opt.outfit === 'coach') glider.add(playbookWing()); else if (opt.outfit === 'hoop') glider.add(bannerWing()); else if (opt.outfit === 'soro') glider.add(toteWing()); else glider.add(tableWing());
+    if (opt.outfit === 'grad') glider.add(newspaperWing()); else if (opt.outfit === 'coach') glider.add(playbookWing()); else if (opt.outfit === 'hoop') glider.add(bannerWing()); else if (opt.outfit === 'soro') glider.add(toteWing()); else if (opt.outfit === 'guard') glider.add(crossingWing()); else glider.add(tableWing());
   }
   glider.position.y = 3.1; glider.visible = false; g.add(glider);
   g.userData = { legL, legR, armL, armR, head, gun, glider, gunId: null, outlines: outl, olOn: true };
@@ -337,6 +339,21 @@ function playbookWing() {
   return g;
 }
 // the Hooper's glider: a white championship banner with Carolina-blue lettering, hung from a crossbar
+// Crossing Guard glider: a yellow-green pedestrian-crossing sign, tipped back 45 degrees so you can see it from behind
+function crossingWing() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const c = cv.getContext('2d');
+  const dia = (r) => { c.beginPath(); c.moveTo(256, 256 - r); c.lineTo(256 + r, 256); c.lineTo(256, 256 + r); c.lineTo(256 - r, 256); c.closePath(); };
+  c.lineJoin = 'round'; dia(246); c.fillStyle = '#dfe62a'; c.fill(); c.lineWidth = 14; c.strokeStyle = '#dfe62a'; c.stroke(); // rounded outer edge
+  dia(226); c.lineWidth = 12; c.strokeStyle = '#111'; c.stroke(); // black border inset
+  c.fillStyle = '#111'; c.beginPath(); c.arc(248, 140, 26, 0, 7); c.fill(); // walking figure
+  c.beginPath(); c.moveTo(232, 178); c.lineTo(268, 172); c.lineTo(308, 196); c.lineTo(312, 262); c.lineTo(296, 264); c.lineTo(290, 214); c.lineTo(282, 214); c.lineTo(290, 286); // torso + back arm
+  c.lineTo(322, 384); c.lineTo(300, 392); c.lineTo(262, 302); c.lineTo(236, 340); c.lineTo(220, 388); c.lineTo(196, 380); c.lineTo(214, 322); c.lineTo(240, 280); c.lineTo(232, 222); // legs
+  c.lineTo(194, 252); c.lineTo(182, 238); c.closePath(); c.fill(); // front arm
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 }));
+  sign.rotation.x = -Math.PI / 4; sign.position.set(0, 0.55, 0.1); // 45 degrees: face tipped back toward the camera
+  const g = new THREE.Group(); g.add(sign); return g;
+}
 function bannerWing() {
   const cv = document.createElement('canvas'); cv.width = 400; cv.height = 760; const c = cv.getContext('2d');
   c.fillStyle = '#f7f7f4'; c.fillRect(0, 0, 400, 760); c.strokeStyle = '#7cb8e4'; c.lineWidth = 16; c.strokeRect(8, 8, 384, 744);

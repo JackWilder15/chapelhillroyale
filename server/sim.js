@@ -151,6 +151,10 @@ export class MatchSim {
     else if (m.k === 'reviving' || m.k === 'revive') { const t = G.actors.find(q => q.id === m.id);
       if (!(t && t.down && t.alive && a.alive && t.team && t.team === a.team && Math.hypot(a.pos.x - t.pos.x, a.pos.z - t.pos.z) < 4.5)) { a.revT = null; return; }
       if (m.k === 'reviving') { a.revT = this.t; a.revId = t.id; } else if (a.revId === t.id && a.revT != null && this.t - a.revT >= 3.6) { a.revT = null; revive(t); } } // a revive takes 4 s of holding E
+    else if (m.k === 'ping') { // a teammate's marker: only your own team hears about it
+      if (!a.team || !a.alive || this.t - (a.pingT ?? -9) < 0.6 || !Array.isArray(m.p) || m.p.length !== 3 || !m.p.every(Number.isFinite)) return; a.pingT = this.t;
+      const t = G.actors.find(q => q.id === m.t && q.alive && q.team !== a.team), msg = ['ping', a.id, r2(m.p[0]), r2(m.p[1]), r2(m.p[2]), t ? t.id : 0];
+      for (const [hp, h] of this.humans) if (h.team === a.team) this.send(hp, msg); }
     else if (m.k === 'talk') { const n = G.actors.find(q => q.id === m.id && q.npc === 'nice' && q.talk); if (!n || !a.alive || a.pos.distanceTo(n.pos) > 6) return;
       const keep = G.player; G.player = a; let text = ''; try { text = talkTo(n); } finally { G.player = keep; } this.send(pid, ['say', text]); }
   }

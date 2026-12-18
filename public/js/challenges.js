@@ -2,6 +2,7 @@
 // The Graduate is free. Playing under the name "poop" unlocks every skin for as long as that name is in use; your real
 // progress is untouched and comes straight back when you change the name.
 export const CHALLENGES = [
+  { skin: 'guard', who: 'Crossing Guard', title: 'Walk and Talk',     desc: 'Say Hi to both Whiz and Rita in the same match!',          stat: 'guards',     goal: 1, msg: "You've unlocked Crossing Guard! Way to be friendly!" },
   { skin: 'frat',  who: 'Frat Boy',      title: 'RAGGHHHH',          desc: 'Drink 10 BORGs',                                           stat: 'borgs',      goal: 10, unit: 'BORGs', msg: "You've unlocked Frat Boy! RAGGHHHH!" },
   { skin: 'soro',  who: 'Sorority Girl', title: 'Expensive Taste',   desc: 'Equip all four golden rarity weapons',                     stat: 'goldHeld',   goal: 4, unit: 'gold weapons at once', msg: "You've unlocked Sorority Girl! Gold looks good on you!" },
   { skin: 'coach', who: 'Coach',         title: 'Lombardi Trophy',   desc: 'Find a special item at a little known lookout spot',       stat: 'trophy',     goal: 1, msg: "You've unlocked Coach! Enjoy the view!" },

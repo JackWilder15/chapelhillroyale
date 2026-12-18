@@ -119,9 +119,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .skincard{display:flex;flex-direction:column;gap:9px;background:rgba(10,24,46,.55);border-radius:16px;padding:12px 18px;width:max-content}
 .skincard h4{margin:0;font-family:"Luckiest Guy",sans-serif;font-size:26px;letter-spacing:.04em;color:var(--gold)}
 .srow{display:flex;align-items:center;gap:14px}
-#outfitPick{display:flex;gap:8px;flex-wrap:wrap;max-width:330px}
-#outfitPick button{display:flex;align-items:center;gap:8px;font:900 16px Nunito,sans-serif;background:#fff7e6;color:var(--navy);border:3px solid transparent;border-radius:12px;padding:8px 12px;cursor:pointer}
-#outfitPick button b{width:20px;height:26px;border-radius:5px;display:inline-block;border:2px solid var(--navy)}
+#outfitPick{display:flex;gap:7px;flex-wrap:wrap;max-width:470px}
+#outfitPick button{display:flex;align-items:center;gap:7px;font:900 15px Nunito,sans-serif;background:#fff7e6;color:var(--navy);border:3px solid transparent;border-radius:12px;padding:6px 10px;cursor:pointer}
+#outfitPick button b{width:18px;height:22px;border-radius:5px;display:inline-block;border:2px solid var(--navy)}
 #outfitPick button.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--navy)}
 .skincard small{width:74px;font-family:"Luckiest Guy",sans-serif;font-size:22px;letter-spacing:.04em}
 #skinPick{display:flex;gap:12px}
@@ -175,6 +175,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 #mates .m.down{outline:2px solid #e53935}#mates .m.down i b{background:#e53935}#mates .m.out{opacity:.45;text-decoration:line-through}
 #downMsg{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:rgba(160,20,20,.85);color:#fff;border-radius:12px;padding:8px 16px;font:900 16px Nunito,sans-serif;text-align:center}
 #netLost{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(19,41,75,.92);color:#fff;border-radius:16px;padding:16px 24px;display:flex;flex-direction:column;gap:6px;align-items:center;font:800 15px Nunito,sans-serif;z-index:30;box-shadow:0 8px 30px rgba(0,0,0,.4)} #netLost b{font:400 30px "Luckiest Guy",sans-serif;color:var(--gold)}
+#pings{position:fixed;inset:0;pointer-events:none;z-index:4}.ping{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;font:900 13px Nunito,sans-serif;color:#fff;text-shadow:0 1px 3px #000}.ping i{width:18px;height:18px;background:var(--c);border:2px solid #13294b;transform:rotate(45deg);margin-bottom:5px;box-shadow:0 0 10px var(--c)}.ping.enemy i{width:20px;height:20px}.ping small{font:800 11px Nunito,sans-serif;opacity:.9}
 #downMsg.hidden,#mates.hidden,#specBar.hidden,#over .btns button.hidden{display:none}
 #specBar{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);background:var(--panel);color:#fff;border-radius:12px;padding:7px 10px 7px 16px;font:800 15px Nunito,sans-serif;display:flex;gap:12px;align-items:center;pointer-events:auto;z-index:5}
 #specBar b{color:var(--gold)}#specBar button{background:#fff7e6;color:var(--navy);border:0;border-radius:9px;padding:6px 12px;font:900 13px Nunito,sans-serif;cursor:pointer}
@@ -215,7 +216,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
     <div class="tagpill">100 players · one campus · build to survive</div>
     <div class="skincard"><h4>SKINS</h4>
       <div id="skinMsg" class="hidden">Complete challenges to unlock this skin</div>
-      <div class="srow"><small>OUTFIT</small><div id="outfitPick"><button data-v="grad" class="on"><b style="background:#4b9cd3"></b>Graduate</button><button data-v="frat"><b style="background:linear-gradient(#f48fb1 55%,#c9b48a 55%)"></b>Frat Boy</button><button data-v="soro"><b style="background:linear-gradient(#b9bcc0 55%,#1b2440 55%)"></b>Sorority Girl</button><button data-v="coach"><b style="background:linear-gradient(#f4f4f2 55%,#8ccbf0 55%)"></b>Coach</button><button data-v="hoop"><b style="background:linear-gradient(#4b9cd3 55%,#fff 55%,#fff 62%,#4b9cd3 62%)"></b>Hooper</button></div></div>
+      <div class="srow"><small>OUTFIT</small><div id="outfitPick"><button data-v="grad" class="on"><b style="background:#4b9cd3"></b>Graduate</button><button data-v="guard"><b style="background:linear-gradient(#26282d 45%,#c8f531 45%)"></b>Crossing Guard</button><button data-v="frat"><b style="background:linear-gradient(#f48fb1 55%,#c9b48a 55%)"></b>Frat Boy</button><button data-v="soro"><b style="background:linear-gradient(#b9bcc0 55%,#1b2440 55%)"></b>Sorority Girl</button><button data-v="coach"><b style="background:linear-gradient(#f4f4f2 55%,#8ccbf0 55%)"></b>Coach</button><button data-v="hoop"><b style="background:linear-gradient(#4b9cd3 55%,#fff 55%,#fff 62%,#4b9cd3 62%)"></b>Hooper</button></div></div>
       <div class="srow"><small>BODY</small><div id="bodyPick" class="pills"><button data-v="m" class="on">Male</button><button data-v="f">Female</button></div></div>
       <div class="srow"><small>TONE</small><div id="skinPick"><button data-v="light" title="Light" style="--c:#ffdbac"></button><button data-v="medium" title="Medium" class="on" style="--c:#c68642"></button><button data-v="dark" title="Dark" style="--c:#8d5524"></button></div></div>
       <div class="srow"><small>MOUSE</small><div id="homeInput" class="pills"><button data-v="mouse" class="on">Mouse</button><button data-v="trackpad">No Mouse</button></div></div>
@@ -370,7 +371,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 </style>
 <div id="hud" class="hidden">
   <canvas id="mini" width="200" height="200"></canvas>
-  <div id="mates" class="hidden"></div><div id="specBar" class="hidden"><button id="specPrev" title="Previous (←)">◀</button><span>Spectating <b id="specName"></b></span><button id="specNext" title="Next (→)">▶</button><button id="specLobby">Back to lobby</button></div><div id="downMsg" class="hidden">Knocked down! Hang on: a teammate can revive you</div><div id="zoneInfo">Storm forming…</div>
+  <div id="pings"></div><div id="mates" class="hidden"></div><div id="specBar" class="hidden"><button id="specPrev" title="Previous (←)">◀</button><span>Spectating <b id="specName"></b></span><button id="specNext" title="Next (→)">▶</button><button id="specLobby">Back to lobby</button></div><div id="downMsg" class="hidden">Knocked down! Hang on: a teammate can revive you</div><div id="zoneInfo">Storm forming…</div>
   <div id="topR"><div class="pill"><small>Alive</small><span id="alive">100</span></div><div class="pill"><small>Elims</small><span id="kills">0</span></div></div>
   <div id="feed"></div>
   <div id="stormVig"></div><div id="vig"></div><div id="scope"></div>

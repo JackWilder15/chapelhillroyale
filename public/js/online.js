@@ -51,6 +51,7 @@ export function connect(name, look, h, opt = {}) { // opt: { m: a party's match,
     else if (k === 'full') h.full?.();
     else if (k === 'fix') h.fix?.(m[1]);
     else if (k === 'say') h.say?.(m[1]);
+    else if (k === 'ping') h.ping?.(m);
   };
   open(`${proto}://${location.host}/api/play?name=${encodeURIComponent(name)}&look=${encodeURIComponent(JSON.stringify(look))}` + (opt.m ? `&m=${opt.m}&mode=${opt.mode || 'solo'}` + (opt.team ? `&team=${opt.team}` : '') : ''));
   // what the shared game code calls while online (see actors.js)
@@ -65,6 +66,7 @@ export function connect(name, look, h, opt = {}) { // opt: { m: a party's match,
       // the inventory only goes up when it changes (and once a second anyway), so each update stays small
       const inv = JSON.stringify([p.slots, p.ammo, p.wood]), now = performance.now(); if (inv !== lastInv || now - invT > 1000) { lastInv = inv; invT = now; m.inv = p.slots; m.am = p.ammo; m.wd = p.wood; }
       send(m); },
+    ping: (at, tid) => send({ k: 'ping', p: [r2(at.x), r2(at.y), r2(at.z)], t: tid || 0 }),
     reviving: id => send({ k: 'reviving', id }),
     revive: id => send({ k: 'revive', id }),
     world: (kind, ob, amt) => { const i = worldIndex(kind, ob); if (i >= 0) send({ k: 'wdmg', w: kind, i, d: Math.round(amt) }); },

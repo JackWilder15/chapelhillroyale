@@ -169,12 +169,14 @@ function nextVerse() {
   try { localStorage.setItem('chr_verse', String(i)); } catch (e) {}
   return VERSES[i];
 }
-const WHIZ = ['Have a magnificent Monday!', 'Have a terrific Tuesday!', 'Have a wonderful Wednesday!', 'Have a thankful Thursday!', 'Have a fantastic Friday!'];
+const WHIZ = ['Have a magnificent Monday!', 'Have a terrific Tuesday!', 'Have a wonderful Wednesday!', 'Have a thankful Thursday!', 'Have a fantastic Friday!', 'You not from Durham, for real', 'You prolly from Mebane'];
 const RITA = ['Go ahead, sweetie!', 'How you doing, baby?'];
-let whizI = 0, ritaI = 0;
+const said = {}; // a random line each time, never the same one twice in a row
+const line = (k, L) => { let i; do i = Math.floor(Math.random() * L.length); while (L.length > 1 && i === said[k]); said[k] = i; return L[i]; };
 export function talkTo(npc) {
-  if (npc.talk === 'whiz') { npc.shakeT = 0.8; return `Whizthakid: "${WHIZ[whizI++ % WHIZ.length]}"`; }
-  if (npc.talk === 'rita') { npc.shakeT = 0.8; return `Miss Rita: "${RITA[ritaI++ % RITA.length]}"`; }
+  if (npc.talk === 'whiz' || npc.talk === 'rita') (G.metGuards ||= new Set()).add(npc.talk); // for the Crossing Guard challenge
+  if (npc.talk === 'whiz') { npc.shakeT = 0.8; return `Whizthakid: "${line('whiz', WHIZ)}"`; }
+  if (npc.talk === 'rita') { npc.shakeT = 0.8; return `Miss Rita: "${line('rita', RITA)}"`; }
   if (npc.talk === 'chancellor') { npc.shakeT = 1.2; G.player.shakeT = 1.2; return 'Chancellor Lee Roberts shakes your hand.'; } return npc.talk === 'madison' ? talkToMadison(npc) : talkToMarta(npc); }
 function talkToMadison(m) {
   if (m.cooldown > 0) return `Madison: "Come back in ${Math.ceil(m.cooldown)}s."`;
