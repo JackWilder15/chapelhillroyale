@@ -570,12 +570,12 @@ G.onDamage = (t, amt, src, head, shield) => {
 };
 G.onKill = (t, src) => {
   onNPCKilled(t);
-  if (t.npc === 'boss' && src === G.player) { sfx('elim', 0.8); banner('The Duke Devil is down!', 'He dropped the Duke AR'); feed(`<span class="me">${esc(src.name)}</span> took down <b>The Duke Devil</b>`); return; }
+  if (t.npc === 'boss' && src === G.player) { sfx('kill', 0.9); banner('The Duke Devil is down!', 'He dropped the Duke AR'); feed(`<span class="me">${esc(src.name)}</span> took down <b>The Duke Devil</b>`); return; }
   if (t.npc === 'boss') { feed(`${esc(src ? src.name : 'The storm')} took down <b>The Duke Devil</b>`); return; }
   const by = src ? src.name : 'The storm';
   feed(src === G.player ? `<span class="me">${esc(by)}</span> eliminated <b>${esc(t.name)}</b>` : t === G.player ? `<b>${esc(by)}</b> eliminated <span class="me">you</span>` : `${esc(by)} eliminated <b>${esc(t.name)}</b>`);
   if (src === G.player) {
-    sfx('elim', 0.6);
+    sfx('kill', 0.8); // your elimination sound
     const dp = deptOf(t.name), r = RMP[t.name], line = (dp ? (/^(Leadership|Athletics|Student Body President)$/.test(dp) ? dp : dp + ' department') + (r ? ' · ' : '') : '') + (r ? (r.wta != null && (r.q == null || Math.random() < 0.5) ? `${r.wta}% would take again` : `Rate My Professor score ${r.q}/5`) : dp ? '' : `${G.player.kills} elim${G.player.kills > 1 ? 's' : ''}`);
     banner('Eliminated ' + t.name, line);
   }

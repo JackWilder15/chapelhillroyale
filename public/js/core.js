@@ -68,7 +68,14 @@ export function audioInit() {
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)();
     master = ac.createGain(); master.gain.value = G.settings.volume; master.connect(ac.destination);
+    loadSamples();
   } catch (e) { ac = null; }
+}
+// recorded sounds (public/sfx/): used once loaded; until then, or if one fails, the built-in synth sound plays instead
+const SAMPLES = { kill: ['sfx/kill.mp3', 1, 'elim'] }; // name: [file, volume, fallback synth sound]
+const bufs = {};
+function loadSamples() {
+  for (const [k, [url]] of Object.entries(SAMPLES)) fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then(buf => { bufs[k] = buf; }).catch(() => { });
 }
 export function setVolume(v) { G.settings.volume = v; if (master) master.gain.value = v; }
 let noiseBuf;
@@ -85,6 +92,10 @@ export function sfx(kind, vol = 1, pos = null) {
     const d = G.camera.position.distanceTo(pos);
     vol *= clamp(1 - d / 160, 0, 1) ** 1.6;
     if (vol < 0.02) return;
+  }
+  if (SAMPLES[kind]) {
+    if (bufs[kind]) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = bufs[kind]; g.gain.value = vol * SAMPLES[kind][1]; s.connect(g); g.connect(master); s.start(); return; }
+    kind = SAMPLES[kind][2];
   }
   const t = ac.currentTime;
   const g = ac.createGain(); g.connect(master);
