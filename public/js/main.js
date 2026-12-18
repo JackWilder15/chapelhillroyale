@@ -394,7 +394,7 @@ function tickRevive(p, dt) {
 }
 function matesHUD(dt) { // teammates' health along the left
   if (!G.teamMode || !G.net || (matesT -= dt) > 0) return; matesT = 0.2; const p = G.player;
-  $('mates').innerHTML = G.actors.filter(a => a !== p && a.team && a.team === p.team).map(a => `<div class="m${!a.alive ? ' out' : a.down ? ' down' : ''}">${esc(a.name)}${a.down && a.alive ? ' · DOWN' : ''}<i><b style="width:${a.alive ? Math.max(0, Math.min(100, a.hp)) : 0}%"></b></i></div>`).join('');
+  $('mates').innerHTML = G.actors.filter(a => a !== p && a.team && a.team === p.team).map((a, i) => `<div style="border-left:5px solid ${MATE_COLS[i % 4]}" class="m${!a.alive ? ' out' : a.down ? ' down' : ''}">${esc(a.name)}${a.down && a.alive ? ' · DOWN' : ''}<i><b style="width:${a.alive ? Math.max(0, Math.min(100, a.hp)) : 0}%"></b></i></div>`).join('');
 }
 function updateCamera(dt) {
   const p = G.player;
@@ -568,6 +568,17 @@ function npcIcon(ctx, x, y, s, a) {
   else { ctx.beginPath(); ctx.moveTo(0, 6); ctx.bezierCurveTo(-9, -1, -5, -8, 0, -3); ctx.bezierCurveTo(5, -8, 9, -1, 0, 6); ctx.fill(); }
   ctx.restore();
 }
+// teammates on the maps (Duos/Squads): a coloured arrow each, red while knocked down; on the minimap they stick to the edge when out of view
+const MATE_COLS = ['#6dff5a', '#ff9800', '#e91e63', '#00bcd4'];
+const teamAll = () => G.net && G.teamMode && G.player?.team ? G.actors.filter(a => a !== G.player && a.team === G.player.team) : [];
+const teammates = () => teamAll().map((a, i) => [a, i]).filter(([a]) => a.alive); // each keeps its colour for the whole match
+function mateIcon(ctx, x, y, s, a, i, label) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (label) { ctx.font = '900 12px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#13294b'; ctx.strokeText(a.name, 0, -15); ctx.fillStyle = '#fff'; ctx.fillText(a.name, 0, -15); }
+  ctx.rotate(-(a.yaw || 0)); ctx.fillStyle = a.down ? '#e53935' : MATE_COLS[i % 4]; ctx.strokeStyle = '#13294b'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(8, 9); ctx.lineTo(0, 4.5); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
 function drawMinimap() {
   const p = G.player, S = 200, view = 260, k = S / view;
   const img = W.mapCanvas, ik = img.width / W.size;
@@ -585,6 +596,7 @@ function drawMinimap() {
   { const sc = scooterOnGround(); if (sc) { const x = (sc.x - cx) * k, y = (sc.z - cz) * k; if (Math.abs(x) < S / 2 && Math.abs(y) < S / 2) scooterIcon(mini, x, y, 0.7); } }
   { const sc = jordansOnGround(); if (sc) { const x = (sc.x - cx) * k, y = (sc.z - cz) * k; if (Math.abs(x) < S / 2 && Math.abs(y) < S / 2) shoeIcon(mini, x, y, 0.7); } }
   for (const a of G.actors) if (a.npc && a.alive) { const x = (a.pos.x - cx) * k, y = (a.pos.z - cz) * k; if (Math.abs(x) < S / 2 && Math.abs(y) < S / 2) npcIcon(mini, x, y, 0.65, a); }
+  teammates().forEach(([a, i]) => { let x = (a.pos.x - cx) * k, y = (a.pos.z - cz) * k; const m = Math.max(Math.abs(x), Math.abs(y)), lim = S / 2 - 10; if (m > lim) { x *= lim / m; y *= lim / m; } mateIcon(mini, x, y, 1.05, a, i); });
   mini.rotate(-p.yaw); mini.fillStyle = '#fff'; mini.strokeStyle = '#13294b'; mini.lineWidth = 2;
   mini.beginPath(); mini.moveTo(0, -9); mini.lineTo(6, 7); mini.lineTo(0, 3); mini.lineTo(-6, 7); mini.closePath(); mini.fill(); mini.stroke();
   mini.restore();
@@ -607,6 +619,7 @@ function drawBigMap() {
   { const sc = jordansOnGround(); if (sc) { const [x, y] = tf(sc.x, sc.z); shoeIcon(big, x, y, 1.2); } }
   for (const a of G.actors) if (a.npc && a.alive) { const [x, y] = tf(a.pos.x, a.pos.z); npcIcon(big, x, y, 1.1, a); }
   drawAreaNames(big, tf, 17, true);
+  teammates().forEach(([a, i]) => { const [x, y] = tf(a.pos.x, a.pos.z); mateIcon(big, x, y, 1.7, a, i, true); });
   big.font = '800 13px Nunito, sans-serif';
   const p = G.player, [px, py] = tf(p.pos.x, p.pos.z);
   big.save(); big.translate(px, py); big.rotate(-p.yaw); big.fillStyle = '#fff'; big.strokeStyle = '#13294b'; big.lineWidth = 3;
@@ -891,7 +904,7 @@ function newOnlineMatch(d, look, name) {
   byId.clear(); G.actors = [];
   const npcs = makeNPCs(); // the characters, drawn here and moved by the server
   G.teamMode = d.mode === 'duo' || d.mode === 'squad'; const myTeam = G.teamMode ? (d.actors.find(r => r[0] === NET.me)?.[5] || null) : null;
-  G.spec = null; G.specCard = false; $('specBar').classList.add('hidden');
+  G.spec = null; G.specCard = false; $('specBar').classList.add('hidden'); if (G.player) G.player.srvTot = null;
   for (const [id, nm, human, pid, lk, team, party] of d.actors) {
     let a;
     if (lk && lk.npc) { a = npcs.find(n => n.name === nm); if (!a) continue; a.remote = true; a.bot = false; a.model.visible = true; }
@@ -930,7 +943,7 @@ function onSnap(m) {
   stormFromRow(storm, G.storm || (G.storm = {}));
   for (const r of acts) { const a = byId.get(r[0]); if (!a) continue;
     a.down = !!r[10];
-    if (a === p) { if (r[6] + r[7] < p.hp + p.shield - 0.5 && !(r[10] && p.down)) hurtT = 0.5; /* took real damage (not the slow bleed while knocked down) */ p.hp = r[6]; p.shield = r[7]; p.kills = r[9]; continue; }
+    if (a === p) { const tot = r[6] + r[7]; if (p.srvTot != null && tot < p.srvTot - 0.5 && !(r[10] && p.down)) hurtT = 0.5; p.srvTot = tot; /* the server's own numbers went down: real damage (not a heal the server hasn't caught up with yet, nor the bleed while knocked down) */ p.hp = r[6]; p.shield = r[7]; p.kills = r[9]; continue; }
     pushSample(a, t, r[1], r[2], r[3], r[4], r[5]); a.hp = r[6]; a.shield = r[7]; a.kills = r[9];
     const held = r[8]; if ((a.slots[0]?.id || null) !== held) { a.slots = [held ? { id: held, r: 0 } : null]; a.sel = 0; }
     if (r[5] !== 0 && !a.model.visible && a.alive) a.model.visible = true; }
