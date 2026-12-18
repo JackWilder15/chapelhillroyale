@@ -2,6 +2,7 @@
 import { nameText, THREE, G, toon, textTexture, CAROLINA, NAVY, rand, pick, sfx } from './core.js';
 import { GeoBuf, ChunkBuf, buildHollow, indoorPlan } from './interiors.js';
 import { buildSuttons } from './suttons.js';
+import { makeCustomBreakable } from './breakable.js';
 import { buildPostOffice } from './postoffice.js';
 import { buildSouthBuilding } from './southbuilding.js';
 import { canesMural, cornerFront } from './shops.js';
@@ -1904,6 +1905,8 @@ function buildWorldSeeded(map, scene, hi) {
   bakeGroundAO(tex, map);
   W.reseed?.('step68');
   sky(scene);
+  W.reseed?.('step69');
+  const tB = performance.now(); try { W.customBodies = makeCustomBreakable(scene, { W, addSeg, addSlab, addFootprint, pointInPoly, near, inSlab, stairH }); } catch (e) { console.warn('breakable buildings', e); } W.breakMs = Math.round(performance.now() - tB); // hand-built buildings: breakable walls and solid roofs
 }
 
 // The Study Center is built 1.4x its real size so it plays well: scale the outline about the middle of the

@@ -26,12 +26,12 @@ export function loadWorld(B) {
   for (const k of ['fixedChests', 'roofChests', 'kenan', 'bounds', 'play']) W[k] = B[k];
   for (const k of ['wellTop', 'bellTop', 'kenanBoardTop']) if (B[k]) W[k] = new THREE.Vector3(B[k].x, B[k].y, B[k].z);
   // breakable walls, windows and trees: the same lists, in the same order, as every browser builds
-  W.wallPieces = B.pieces.map(p => { const pc = { hp: p.hp, maxHp: p.hp, roof: !!p.roof, mid: p.mid, obs: p.obs.map(i => B.obs[i]) }; for (const ob of pc.obs) ob.piece = pc; return pc; });
+  W.wallPieces = B.pieces.map((p, i) => { const pc = { hp: p.hp, mid: p.mid, obs: p.obs.map(i => B.obs[i]), _i: i }; if (p.roof) pc.roof = true; for (const ob of pc.obs) ob.piece = pc; return pc; }); B.pieces = null; // (lean: there are ~90k)
   W.glassList = B.glass.map(i => B.obs[i]); W.treeList = B.trees.map(i => B.obs[i]); W.damageWall = damageWall;
   Object.assign(W, B.npc); // where the characters stand
   G.map = B.map; G.scene = new THREE.Scene(); G.camera = new THREE.PerspectiveCamera(); G.renderer = { capabilities: { getMaxAnisotropy: () => 1 } };
   setGridAngle(-B.gridAng * Math.PI / 180);
-  INDEX.w = new Map(W.wallPieces.map((p, i) => [p, i])); INDEX.g = new Map(W.glassList.map((o, i) => [o, i])); INDEX.t = new Map(W.treeList.map((o, i) => [o, i]));
+  W.glassList.forEach((o, i) => { o._gi = i; }); W.treeList.forEach((o, i) => { o._ti = i; }); // each breakable thing knows its own number (no big lookup tables)
 }
 
 // ---- several matches can share this process: each keeps its own copy of the game modules' state ----
@@ -45,7 +45,7 @@ const fields = o => { const c = {}; for (const k in o) { const v = o[k]; if (v =
 const restore = (o, snap) => { for (const k in o) { const v = o[k]; if ((v === null || typeof v !== 'object') && !(k in snap)) delete o[k]; } Object.assign(o, snap); };
 let active = null;
 W.onTouch = o => { if (!active) return; if (!PRISTINE.has(o)) PRISTINE.set(o, fields(o)); active.ctx.touched.add(o); };
-W.onBreak = (kind, o) => { if (active) { const i = INDEX[kind]?.get(o); if (i != null) active.events.push(['wb', kind, i]); } };
+W.onBreak = (kind, o) => { if (active) { const i = kind === 'w' ? o._i : kind === 'g' ? o._gi : o._ti; if (i != null) active.events.push(['wb', kind, i]); } };
 function swapIn(m) {
   if (active === m) return; if (active) swapOut(active);
   for (const k of GKEYS) G[k] = m.ctx.G[k];
