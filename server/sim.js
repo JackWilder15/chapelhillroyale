@@ -123,7 +123,10 @@ export class MatchSim {
       if (typeof m.wd === 'number') a.wood = Math.max(0, Math.min(500, m.wd)); if (m.am && typeof m.am === 'object') a.ammo = m.am;
     }
     else if (a.down && ['hit', 'wdmg', 'build', 'use', 'nade', 'chest', 'revive', 'reviving'].includes(m.k)) return; // knocked down: crawl and wait
-    else if (m.k === 'hit') { const t = G.actors.find(q => q.id === m.t); const d = +m.d || 0; if (t && t !== a && this.canHit(a, t.pos.clone().setY(t.pos.y + 1), d, 2)) damage(t, d, a, !!m.h); }
+    else if (m.k === 'hit') { const t = G.actors.find(q => q.id === m.t); const d = +m.d || 0; if (!t || t === a || !t.alive) return;
+      // the shooter saw everyone a moment in the past: check the shot against where the target was on their screen (up to 0.35 s back)
+      const at = Math.max(this.t - 0.35, Math.min(this.t, +m.at || this.t)), was = posAt(t, at);
+      if (this.canHit(a, was.setY(was.y + 1), d, 2.5)) damage(t, d, a, !!m.h); }
     else if (m.k === 'wdmg') { const list = LISTS[m.w]?.(), o = list?.[m.i]; if (!o) return; const d = +m.d || 0;
       const at = m.w === 'w' ? new THREE.Vector3(o.mid[0], o.mid[1], o.mid[2]) : m.w === 't' ? new THREE.Vector3(o.x, 1.5, o.z) : new THREE.Vector3((o.ax + o.bx) / 2, (o.gy0 + o.gy1) / 2, (o.az + o.bz) / 2);
       if (!this.canHit(a, at, d, 8, true)) return;
@@ -172,6 +175,7 @@ export class MatchSim {
     if (this.phase === 'bus') { stepBus(this.bus, dt); if (G.actors.every(a => a.state !== 'bus')) this.phase = 'play'; }
     for (const a of G.actors) if (a.bot && a.alive && !a.down && a.state !== 'bus') (a.npc ? updateNPC : updateBot)(a, dt);
     for (const a of G.actors) tickRegen(a, dt);
+    for (const a of G.actors) if (a.alive) { const h = a.hist ||= []; h.push([this.t, a.pos.x, a.pos.y, a.pos.z]); if (h.length > 24) h.shift(); } // ~0.8 s of where everyone was
     if (this.phase === 'play') { if (stepStorm(dt) === 'closing') this.events.push(['storm']); }
     updateGrenades(dt);
     for (const f of G.fx) if (f.kind === 'tracer') this.events.push(['tr', r2(f.a.x), r2(f.a.y), r2(f.a.z), r2(f.b.x), r2(f.b.y), r2(f.b.z)]); else if (f.kind === 'boom') this.events.push(['boom', r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), f.r]);
@@ -198,6 +202,9 @@ export class MatchSim {
   }
 }
 const v3 = v => [r2(v.x), r2(v.y), r2(v.z)];
+function posAt(a, t) { const h = a.hist; if (!h || !h.length || t >= h[h.length - 1][0]) return a.pos.clone();
+  let i = h.length - 1; while (i > 0 && h[i - 1][0] > t) i--; const b = h[i], p = h[i - 1] || b, span = b[0] - p[0], k = span > 0 ? Math.max(0, Math.min(1, (t - p[0]) / span)) : 1;
+  return new THREE.Vector3(p[1] + (b[1] - p[1]) * k, p[2] + (b[2] - p[2]) * k, p[3] + (b[3] - p[3]) * k); }
 const lootRow = e => [e.id, e.it, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z)];
 function stormRow() { const s = G.storm; return s ? [r2(s.cur.x), r2(s.cur.z), r2(s.cur.r), s.next ? r2(s.next.x) : null, s.next ? r2(s.next.z) : null, s.next ? r2(s.next.r) : null, r2(s.timer), s.shrinking ? 1 : 0, s.phase] : null; }
 function inBounds(x, z) { const b = W.bounds; return x > b[0] - 30 && x < b[2] + 30 && z > b[1] - 30 && z < b[3] + 30; }

@@ -174,6 +174,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 #mates .m i{display:block;height:6px;border-radius:4px;background:#2f3a4d;margin-top:3px;overflow:hidden}#mates .m i b{display:block;height:100%;background:#62c13c}
 #mates .m.down{outline:2px solid #e53935}#mates .m.down i b{background:#e53935}#mates .m.out{opacity:.45;text-decoration:line-through}
 #downMsg{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:rgba(160,20,20,.85);color:#fff;border-radius:12px;padding:8px 16px;font:900 16px Nunito,sans-serif;text-align:center}
+#netLost{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(19,41,75,.92);color:#fff;border-radius:16px;padding:16px 24px;display:flex;flex-direction:column;gap:6px;align-items:center;font:800 15px Nunito,sans-serif;z-index:30;box-shadow:0 8px 30px rgba(0,0,0,.4)} #netLost b{font:400 30px "Luckiest Guy",sans-serif;color:var(--gold)}
 #downMsg.hidden,#mates.hidden,#specBar.hidden,#over .btns button.hidden{display:none}
 #specBar{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);background:var(--panel);color:#fff;border-radius:12px;padding:7px 10px 7px 16px;font:800 15px Nunito,sans-serif;display:flex;gap:12px;align-items:center;pointer-events:auto;z-index:5}
 #specBar b{color:var(--gold)}#specBar button{background:#fff7e6;color:var(--navy);border:0;border-radius:9px;padding:6px 12px;font:900 13px Nunito,sans-serif;cursor:pointer}
@@ -218,8 +219,9 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
       <div class="srow"><small>BODY</small><div id="bodyPick" class="pills"><button data-v="m" class="on">Male</button><button data-v="f">Female</button></div></div>
       <div class="srow"><small>TONE</small><div id="skinPick"><button data-v="light" title="Light" style="--c:#ffdbac"></button><button data-v="medium" title="Medium" class="on" style="--c:#c68642"></button><button data-v="dark" title="Dark" style="--c:#8d5524"></button></div></div>
       <div class="srow"><small>MOUSE</small><div id="homeInput" class="pills"><button data-v="mouse" class="on">Mouse</button><button data-v="trackpad">No Mouse</button></div></div>
+      <div class="srow"><small style="font-size:15px">GRAPHICS</small><div id="homeGfx" class="pills"><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high" class="on">High</button></div></div>
     </div>
-    <div id="netWait" class="hidden"><b>Finding players</b><span id="netWaitTxt"></span><button id="netCancel">Cancel</button></div>
+    <div id="netLost" class="hidden"><b>Reconnecting…</b><span>Your connection dropped. Hang on: your player is saved for 30 seconds.</span></div><div id="netWait" class="hidden"><b>Finding players</b><span id="netWaitTxt"></span><button id="netCancel">Cancel</button></div>
     <div id="touchNote" class="hidden">This game needs a keyboard and mouse.</div>
     <div id="partyPanel" class="hidden">
       <div id="partyOut"><button id="partyCreate">Create party</button><div class="pjoin"><input id="partyCode" maxlength="5" placeholder="CODE" autocomplete="off"><button id="partyJoin">Join</button></div></div>

@@ -23,25 +23,39 @@ export async function onlineAvailable() {
 
 export function connect(name, look, h, opt = {}) { // opt: { m: a party's match, mode, team }
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${proto}://${location.host}/api/play?name=${encodeURIComponent(name)}&look=${encodeURIComponent(JSON.stringify(look))}` + (opt.m ? `&m=${opt.m}&mode=${opt.mode || 'solo'}` + (opt.team ? `&team=${opt.team}` : '') : ''));
-  let lastInv = '', invT = 0;
-  NET.ws = ws; NET.open = false;
-  const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
-  ws.onopen = () => { NET.open = true; };
-  ws.onclose = () => { NET.open = false; if (G.net === net) G.net = null; h.closed?.(); };
-  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+  let lastInv = '', invT = 0, ws = null, mid = null, tok = null, lastN = 0, started = false, quit = false, retryUntil = 0;
+  const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  // a dropped connection mid-match: keep trying to get back in for 30 s (the server holds your character that long)
+  const lost = () => { NET.open = false; if (quit || !started || !mid || G.phase === 'over' || G.phase === 'menu') { if (G.net === net) G.net = null; h.closed?.(); return; }
+    if (!retryUntil) { retryUntil = performance.now() + 29000; h.reconnecting?.(true); }
+    if (performance.now() > retryUntil) { retryUntil = 0; if (G.net === net) G.net = null; h.reconnecting?.(false); h.closed?.(); return; }
+    setTimeout(() => open(`${proto}://${location.host}/api/play?m=${mid}&rejoin=${NET.pid}&tok=${tok}&since=${lastN}`), 1500); };
+  function open(url) {
+    const w = ws = NET.ws = new WebSocket(url); NET.open = false;
+    w.onopen = () => { NET.open = true; };
+    w.onclose = () => { if (ws === w) lost(); };
+    w.onmessage = e => { lastMsg = performance.now(); onMsg(e); };
+  }
+  // a connection that silently died (Wi-Fi hiccup) can take the browser minutes to notice: no word from the server for 4 s mid-match means it's gone
+  let lastMsg = performance.now();
+  const watch = setInterval(() => { if (quit) return clearInterval(watch);
+    if (started && !retryUntil && ws && performance.now() - lastMsg > 4000) { const w = ws; ws = null; try { w.onclose = null; w.close(); } catch (e) { } lost(); } }, 1000);
+  const onMsg = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     const k = m[0];
-    if (k === 'hello') { NET.pid = m[1]; h.waiting?.([name], m[2]); }
+    if (k === 'hello') { NET.pid = m[1]; mid = m[3]; tok = m[4]; h.waiting?.([name], m[2]); }
+    else if (k === 'rejoined') { retryUntil = 0; h.reconnecting?.(false); for (const ev of m[1]) h.event?.(ev); }
+    else if (k === 'gone') { quit = true; retryUntil = 0; h.reconnecting?.(false); }
     else if (k === 'lobby') h.waiting?.(m[1], m[2]);
-    else if (k === 'start') { NET.me = m[1].actors.find(a => a[3] === NET.pid)?.[0] || 0; G.net = net; h.start(m[1]); }
-    else if (k === 'snap') { NET.serverT = m[1]; NET.recvT = performance.now() / 1000; clockSample(m[1]); h.snap(m); }
+    else if (k === 'start') { started = true; NET.me = m[1].actors.find(a => a[3] === NET.pid)?.[0] || 0; G.net = net; h.start(m[1]); }
+    else if (k === 'snap') { NET.serverT = m[1]; NET.recvT = performance.now() / 1000; if (m[7]) lastN = m[7]; clockSample(m[1]); h.snap(m); }
     else if (k === 'full') h.full?.();
     else if (k === 'fix') h.fix?.(m[1]);
     else if (k === 'say') h.say?.(m[1]);
   };
+  open(`${proto}://${location.host}/api/play?name=${encodeURIComponent(name)}&look=${encodeURIComponent(JSON.stringify(look))}` + (opt.m ? `&m=${opt.m}&mode=${opt.mode || 'solo'}` + (opt.team ? `&team=${opt.team}` : '') : ''));
   // what the shared game code calls while online (see actors.js)
   const net = {
-    hit: (t, amt, head) => send({ k: 'hit', t: t.id, d: amt, h: head ? 1 : 0 }),
+    hit: (t, amt, head) => send({ k: 'hit', t: t.id, d: amt, h: head ? 1 : 0, at: r2(serverNow() - INTERP) }), // when you saw them where you shot them
     chest: c => send({ k: 'chest', id: c.id }),
     take: id => send({ k: 'take', id }),
     drop: (it, p) => send({ k: 'drop', it, p }),
@@ -57,7 +71,7 @@ export function connect(name, look, h, opt = {}) { // opt: { m: a party's match,
     bdmg: (key, d) => send({ k: 'bdmg', key, d: Math.round(d) }),
     build: s => send({ k: 'build', s: { type: s.type, ix: s.ix, iy: s.iy, iz: s.iz, dir: s.dir || 0 } }),
     talk: npc => send({ k: 'talk', id: npc.id }),
-    leave: () => { try { ws.close(); } catch (e) { } },
+    leave: () => { quit = true; try { ws.close(); } catch (e) { } },
   };
   return net;
 }

@@ -9,6 +9,7 @@ import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeap
 import { makeBots, updateBot, RMP, deptOf, nameTag } from './bots.js';
 import { PHASES, newStorm as newStormRules, stepStorm, newBus, busPos as busPosR, busOverMap as busOverMapR, leaveBus } from './match.js';
 import { buildGridAngle } from './world.js';
+import { LOD } from './foliage.js';
 import { PARTY, partyConnect, partyLeave, inParty, isLeader, partyMode, partyPlay } from './party.js';
 import { NET, connect, onlineAvailable, pushSample, interpolate, STATES, worldAt, serverNow } from './online.js';
 import { damageWall, damageTree, breakGlass } from './world.js';
@@ -58,6 +59,28 @@ scene.add(sun, sun.target);
 // the sun's frame: Z points at the sun, X/Y span the shadow map (same axes three.js builds for the shadow camera)
 const SUNZ = new THREE.Vector3(60, 140, 40).normalize(), SUNX = new THREE.Vector3(0, 1, 0).cross(SUNZ).normalize(), SUNY = SUNZ.clone().cross(SUNX);
 scene.add(buildGroup);
+// ---------------- graphics quality: Low / Medium / High ----------------
+// High is the full look; Medium and Low trade sharpness, shadow detail, view distance and full-detail trees for frame rate
+const GFX_P = { low: { pr: 0.75, sh: 0, far: 2600, fog: 0.0034, lod: 0.35, furn: 55 }, medium: { pr: 1, sh: 2048, far: 2600, fog: 0.0021, lod: 0.65, furn: 80 }, high: { pr: 1.5, sh: 4096, far: 4000, fog: 0.0014, lod: 1, furn: 110 } };
+let GFX = GFX_P.high;
+function gfxGuess() { // a first guess from the hardware; the frame rate in the first match fine-tunes it
+  let gpu = ''; try { const gl = renderer.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'); gpu = d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) || '' : ''; } catch (e) { }
+  if (/SwiftShader|llvmpipe|softpipe/i.test(gpu)) return 'low';
+  if (/Mali|Adreno|PowerVR|Intel\(R\) (HD|UHD) Graphics|Intel HD|Chromebook/i.test(gpu) || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) return 'medium';
+  return 'high'; }
+function applyGfx() {
+  const q = GFX_P[G.settings.gfx] ? G.settings.gfx : (G.settings.gfx = gfxGuess()); GFX = GFX_P[q];
+  renderer.setPixelRatio(Math.min(devicePixelRatio, GFX.pr)); resize?.();
+  if (GFX.sh && sun.shadow.mapSize.x !== GFX.sh) { sun.shadow.mapSize.set(GFX.sh, GFX.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  camera.far = GFX.far; camera.updateProjectionMatrix(); scene.fog.density = GFX.fog; LOD.k = GFX.lod;
+  [...($('homeGfx')?.children || [])].forEach(c => c.classList.toggle('on', c.dataset.v === q));
+}
+let fpsN = 0, fpsT = 0, fpsDowns = 0;
+function gfxWatch(dt) { // if a match runs choppy on the picked setting, step down once or twice (unless you chose it yourself)
+  if (G.settings.gfxSet || G.phase === 'menu' || G.paused || fpsDowns >= 2) { fpsN = fpsT = 0; return; }
+  fpsN++; fpsT += dt; if (fpsT < 6) return; const fps = fpsN / fpsT; fpsN = fpsT = 0;
+  if (fps < 32 && G.settings.gfx !== 'low') { G.settings.gfx = G.settings.gfx === 'high' ? 'medium' : 'low'; fpsDowns++; applyGfx(); saveSettings();
+    banner(`Graphics: ${G.settings.gfx === 'low' ? 'Low' : 'Medium'}`, 'Lowered for smoother play · change it on the home screen'); } }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
@@ -326,7 +349,7 @@ let aimZoom = 0, indoorK = 0, useLatch = false, useItem = null;
 const camOff = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 function updatePlayer(dt) {
   const p = G.player;
-  if (!p.alive) return;
+  if (!p.alive || G.netLost) return; // reconnecting: hold still until the server has us again
   tickWeapon(p, dt); autoPickup(p);
   if (lockFailed) { const e = cursorX < 0.06 ? -1 : cursorX > 0.94 ? 1 : 0; p.yaw -= e * dt * 2.4 * G.settings.sens; }
   if (p.state === 'bus') { busPos(bus.t, p.pos); return; }
@@ -855,6 +878,8 @@ function startOnline(opt = {}) {
     waiting: (names, ms) => { $('netWaitTxt').textContent = `${names.length} player${names.length === 1 ? '' : 's'} ready · match starts in ${Math.max(0, Math.ceil(ms / 1000))}s`; },
     start: d => { $('netWait').classList.add('hidden'); newOnlineMatch(d, look, name); requestLock(); },
     snap: onSnap,
+    event: e => onNetEvent(e), // things that happened while you were reconnecting
+    reconnecting: on => { G.netLost = on; $('netLost').classList.toggle('hidden', !on); },
     fix: p => { const q = G.player; if (q) { q.pos.set(p[0], p[1], p[2]); q.vel.set(0, 0, 0); } }, // the server didn't accept a move: back to where it has us
     say: text => { const el = $('maxMsg'); el.textContent = text; el.classList.toggle('long', text.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, text.length > 60 ? 7000 : 2400); },
     full: () => { $('netWaitTxt').textContent = 'That match just started. Finding another…'; setTimeout(() => startOnline(), 800); },
@@ -904,7 +929,7 @@ function newOnlineMatch(d, look, name) {
   byId.clear(); G.actors = [];
   const npcs = makeNPCs(); // the characters, drawn here and moved by the server
   G.teamMode = d.mode === 'duo' || d.mode === 'squad'; const myTeam = G.teamMode ? (d.actors.find(r => r[0] === NET.me)?.[5] || null) : null;
-  G.spec = null; G.specCard = false; $('specBar').classList.add('hidden'); if (G.player) G.player.srvTot = null;
+  G.spec = null; G.specCard = false; $('specBar').classList.add('hidden'); if (G.player) G.player.srvTot = null; G.netLost = false; $('netLost').classList.add('hidden');
   for (const [id, nm, human, pid, lk, team, party] of d.actors) {
     let a;
     if (lk && lk.npc) { a = npcs.find(n => n.name === nm); if (!a) continue; a.remote = true; a.bot = false; a.model.visible = true; }
@@ -1039,6 +1064,7 @@ $('playBtn').onclick = async () => {
   if (G.settings.difficulty !== 'peaceful' && !G.net && await onlineAvailable()) return startOnline(); // a game server is here: play online
   requestLock(); newMatch(); // ask for the mouse first, while the Play click still counts (Safari is strict about that)
 };
+$('homeGfx').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.settings.gfx = b.dataset.v; G.settings.gfxSet = true; applyGfx(); saveSettings(); });
 $('homeInput').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.settings.input = b.dataset.v; saveSettings(); inputHints(); });
 for (const id of ['diff', 'shad', 'inputMode']) $(id).addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1086,6 +1112,7 @@ function inputHints() {
   $('shiftSprint').style.display = tp ? 'none' : '';
   $('hudShiftZoom').style.display = tp ? '' : 'none'; // Shift zooms only when playing without a mouse
   for (const seg of ['inputMode', 'homeInput']) [...$(seg).children].forEach(c => c.classList.toggle('on', c.dataset.v === (G.settings.input || 'mouse')));
+  applyGfx();
 }
 function resetBinds() { G.settings.binds = {}; rebinding = null; saveSettings(); drawBinds(); }
 function saveSettings() { try { localStorage.setItem('chr-settings', JSON.stringify(G.settings)); } catch (e) { } }
@@ -1176,8 +1203,9 @@ function tick(dt) {
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
   if (!G.map) return;
+  gfxWatch(Math.min(raw, 0.5));
   updateFlag(G.time); for (const f of (W.flags || [])) f(G.time);
   { const show = G.phase !== 'menu'; for (const c of (W.carMeshes || [])) if (c.visible !== show) c.visible = show; } // no cars on the home-screen streets
   if (G.phase === 'menu') { G.time += dt; menuCamera(); labels.forEach(l => l.visible = false); } // no floating names on the home screen
@@ -1189,7 +1217,7 @@ function frame(now) {
   // keep the shadow box around the camera target
   // shadows follow the player; the box is snapped to shadow-map texels so edges don't shimmer
   const menu = G.phase === 'menu';
-  sun.castShadow = G.settings.shadows && !menu;
+  sun.castShadow = G.settings.shadows && !menu && GFX.sh > 0;
   const f = G.player && !menu ? G.player.pos : camera.position, step = 150 / 2048;
   // snap in the sun's own frame (not world x/z): the shadow-map grid then never slides under the scene, so shadow edges stop crawling
   { const a = Math.round((f.x * SUNX.x + f.y * SUNX.y + f.z * SUNX.z) / step) * step, b = Math.round((f.x * SUNY.x + f.y * SUNY.y + f.z * SUNY.z) / step) * step, c = f.x * SUNZ.x + f.y * SUNZ.y + f.z * SUNZ.z;
@@ -1197,7 +1225,7 @@ function frame(now) {
     sun.target.position.set(cx, cy, cz); sun.position.set(cx + SUNZ.x * 170, cy + SUNZ.y * 170, cz + SUNZ.z * 170); }
   // furniture tiles: only the ones near the camera are drawn (from far off you can't see inside through the windows anyway)
   if ((G.frameN = (G.frameN || 0) + 1) % 6 === 0) { const cp = camera.position; W.treeLOD?.(cp.x, cp.z); challengeTick();
-    for (const c of (W.furnChunks || [])) { const s = c.geometry.boundingSphere, v = (s.center.x - cp.x) ** 2 + (s.center.z - cp.z) ** 2 < (110 + s.radius) ** 2; if (c.visible !== v) c.visible = v; } }
+    for (const c of (W.furnChunks || [])) { const s = c.geometry.boundingSphere, v = (s.center.x - cp.x) ** 2 + (s.center.z - cp.z) ** 2 < (GFX.furn + s.radius) ** 2; if (c.visible !== v) c.visible = v; } }
   renderer.render(scene, camera);
 }
 

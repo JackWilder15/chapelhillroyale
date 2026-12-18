@@ -60,6 +60,7 @@ async function world(env) {
 export class Match extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.env = env; this.socks = new Map(); this.sim = null; this.startAt = 0; this.loop = null; this.n = 0;
+    this.away = new Map(); this.log = []; // players whose connection dropped (kept 30 s so they can come back); recent snapshot events to replay to them
   }
   async fetch(req) {
     const url = new URL(req.url);
@@ -69,15 +70,28 @@ export class Match extends DurableObject {
     let look = {}; try { look = JSON.parse(url.searchParams.get('look') || '{}'); } catch (e) { }
     this.mode ||= ['solo', 'duo', 'squad'].includes(url.searchParams.get('mode')) ? url.searchParams.get('mode') : 'solo';
     const team = (url.searchParams.get('team') || '').replace(/[^A-Z]/g, '').slice(0, 5) || null;
+    // coming back after a dropped connection: same player, same character, plus everything that happened meanwhile
+    const rj = url.searchParams.get('rejoin');
+    if (rj) { const s = this.away.get(rj);
+      if (!s || s.tok !== url.searchParams.get('tok') || !this.sim || this.sim.phase === 'over') { server.send(JSON.stringify(['gone'])); server.close(1000, 'gone'); return new Response(null, { status: 101, webSocket: client }); }
+      clearTimeout(s.timer); this.away.delete(rj); this.socks.set(rj, { ...s, ws: server, timer: null }); this.wire(rj, server);
+      const since = +url.searchParams.get('since') || 0; server.send(JSON.stringify(['rejoined', this.log.filter(e => e[0] > since).flatMap(e => e[1])])); this.report();
+      return new Response(null, { status: 101, webSocket: client }); }
     if (this.sim && this.sim.phase !== 'lobby') { server.send(JSON.stringify(['full'])); server.close(1000, 'started'); return new Response(null, { status: 101, webSocket: client }); }
-    this.socks.set(pid, { ws: server, name, look, team });
-    server.addEventListener('message', e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (this.sim && this.sim.phase !== 'lobby') this.sim.input(pid, m); });
-    const bye = () => { this.socks.delete(pid); this.report(); if (this.sim && this.sim.phase !== 'lobby') this.sim.leave(pid); if (!this.socks.size) this.stop(); };
-    server.addEventListener('close', bye); server.addEventListener('error', bye);
+    const tok = crypto.randomUUID();
+    this.socks.set(pid, { ws: server, name, look, team, tok }); this.wire(pid, server);
     if (!this.startAt) { this.startAt = Date.now() + FILL * 1000; await world(this.env); this.sim = new MatchSim((p, msg) => this.to(p, msg)); this.go(); }
-    server.send(JSON.stringify(['hello', pid, this.startAt - Date.now()])); this.report();
+    server.send(JSON.stringify(['hello', pid, this.startAt - Date.now(), this.mid, tok])); this.report();
     this.lobbyInfo();
     return new Response(null, { status: 101, webSocket: client });
+  }
+  wire(pid, ws) {
+    ws.addEventListener('message', e => { if (this.socks.get(pid)?.ws !== ws) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (this.sim && this.sim.phase !== 'lobby') this.sim.input(pid, m); });
+    const bye = () => { const s = this.socks.get(pid); if (!s || s.ws !== ws) return; this.socks.delete(pid); this.report(); // (an old socket closing after a rejoin changes nothing)
+      if (this.sim && (this.sim.phase === 'bus' || this.sim.phase === 'play')) { // hold their place for 30 s in case they come back
+        s.timer = setTimeout(() => { this.away.delete(pid); this.sim?.leave(pid); if (!this.socks.size && !this.away.size) this.stop(); }, 30000); this.away.set(pid, s); return; }
+      if (this.sim && this.sim.phase !== 'lobby') this.sim.leave(pid); if (!this.socks.size && !this.away.size) this.stop(); };
+    ws.addEventListener('close', bye); ws.addEventListener('error', bye);
   }
   // tell the lobby how many people are in this match (for the "online" count on the home screen)
   report() { if (!this.mid) return; this.lastReport = Date.now(); const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName('global'));
@@ -103,14 +117,16 @@ export class Match extends DurableObject {
   }
   // less to send: everyone within 180 m every time, people further off every third snapshot (they're specks at that range)
   sendSnap(n) {
-    const snap = this.sim.snapshot(), all = JSON.stringify(snap); if (n % 3 === 0) { for (const s of this.socks.values()) try { s.ws.send(all); } catch (e) { } return; }
+    const snap = this.sim.snapshot(); snap.push(n); // n: lets a player who drops out say what they last saw
+    if (snap[6].length) { this.log.push([n, snap[6]]); while (this.log.length && this.log[0][0] < n - 400) this.log.shift(); } // ~50 s of events to replay
+    const all = JSON.stringify(snap); if (n % 3 === 0) { for (const s of this.socks.values()) try { s.ws.send(all); } catch (e) { } return; }
     const acts = snap[5];
     for (const [pid, s] of this.socks) { const me = this.sim.humans?.get(pid);
       let msg = all; if (me && me.alive && me.state !== 'bus') { const x = me.pos.x, z = me.pos.z;
         snap[5] = acts.filter(r => r[0] === me.id || (r[1] - x) * (r[1] - x) + (r[3] - z) * (r[3] - z) < 180 * 180); msg = JSON.stringify(snap); }
       try { s.ws.send(msg); } catch (e) { } }
     snap[5] = acts; }
-  stop() { clearInterval(this.loop); this.loop = null; this.sim?.done(); this.report(); }
+  stop() { for (const s of this.away.values()) clearTimeout(s.timer); this.away.clear(); clearInterval(this.loop); this.loop = null; this.sim?.done(); this.report(); }
 }
 
 

@@ -157,6 +157,7 @@ function insideAny(map, x, z) {
 // part, no shadows) drawn when it is far. Returns a stand-in with the InstancedMesh calls the game uses (set/get matrix
 // and colour, needsUpdate flags) so chopping trees works exactly as before.
 const TILE = 90;
+export const LOD = { k: 1 }; // graphics setting: how far out full-detail trees reach (1 = High)
 export function tileInstances(scene, src, farGeo, { near = 150, shadow = true } = {}) {
   const n = src.count, M = new THREE.Matrix4(), C = new THREE.Color(), tiles = new Map(), where = new Int32Array(n * 2);
   for (let i = 0; i < n; i++) { src.getMatrixAt(i, M); const x = M.elements[12], z = M.elements[14], key = Math.floor(x / TILE) + ',' + Math.floor(z / TILE);
@@ -180,7 +181,7 @@ export function tileInstances(scene, src, farGeo, { near = 150, shadow = true } 
     getColorAt(i, c) { const t = list[where[i * 2]]; if (!t.nearM.instanceColor) return c.set(1, 1, 1); return t.nearM.getColorAt(where[i * 2 + 1], c); },
     instanceMatrix: { set needsUpdate(v) { for (const t of list) if (t.dirtyM) { t.nearM.instanceMatrix.needsUpdate = true; t.dirtyM = false; } } },
     get instanceColor() { return { set needsUpdate(v) { for (const t of list) if (t.dirtyC && t.nearM.instanceColor) { t.nearM.instanceColor.needsUpdate = true; t.dirtyC = false; } } }; },
-    update(cx, cz) { for (const t of list) { const d = Math.hypot(t.cx - cx, t.cz - cz), isNear = d < near + TILE * 0.7; t.nearM.visible = isNear; t.farM.visible = !isNear; } },
+    update(cx, cz) { for (const t of list) { const d = Math.hypot(t.cx - cx, t.cz - cz), isNear = d < near * LOD.k + TILE * 0.7; t.nearM.visible = isNear; t.farM.visible = !isNear; } },
   };
   void dirty; return proxy;
 }
