@@ -866,7 +866,7 @@ let pendingNet = null;
 async function refreshOnline() {
   if (G.phase !== 'menu') return;
   try { const r = await fetch('/api/status', { cache: 'no-store' }); if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) return; const d = await r.json();
-    const n = (d.online || 0) + 1; $('onlineCount').textContent = `${n} ONLINE`; $('partyPanel').classList.remove('hidden'); /* everyone in a match or waiting for one, plus you */ } catch (e) { } // no game server (test page): keep "BOTS 99"
+    const n = (d.online || 0) + 1; $('onlineCount').textContent = `${n} ONLINE`; $('fillNote').classList.remove('hidden'); $('partyPanel').classList.remove('hidden'); /* everyone in a match or waiting for one, plus you */ } catch (e) { } // no game server (test page): keep "BOTS 99"
 }
 refreshOnline(); setInterval(refreshOnline, 10000);
 $('netCancel').onclick = () => { pendingNet?.leave(); pendingNet = null; $('netWait').classList.add('hidden'); };
