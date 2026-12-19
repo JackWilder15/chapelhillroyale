@@ -72,7 +72,7 @@ export function audioInit() {
   } catch (e) { ac = null; }
 }
 // recorded sounds (public/sfx/): used once loaded; until then, or if one fails, the built-in synth sound plays instead
-const SAMPLES = { kill: ['sfx/kill.mp3', 1, 'elim'], sniper: ['sfx/sniper.mp3', 0.75, 'sniper'] }; // name: [file, volume, fallback synth sound]
+const SAMPLES = { kill: ['sfx/kill.mp3', 1, 'elim'], sniper: ['sfx/sniper.mp3', 0.75, 'sniper'], shotgun: ['sfx/shotgun.mp3', 0.7, 'shotgun'] }; // name: [file, volume, fallback synth sound]
 const bufs = {};
 function loadSamples() {
   for (const [k, [url]] of Object.entries(SAMPLES)) fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then(buf => { bufs[k] = buf; }).catch(() => { });
