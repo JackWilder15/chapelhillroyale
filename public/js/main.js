@@ -1128,7 +1128,7 @@ async function fillItemPics() {
 document.querySelector('[data-open="itemsModal"]')?.addEventListener('click', fillItemPics);
 document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.open; document.querySelectorAll('.modal').forEach(md => md.classList.toggle('hidden', md.id !== id)); document.querySelectorAll('.topnav .tab').forEach(t => t.classList.toggle('on', t.dataset.open === id)); }));
 document.querySelectorAll('.modal').forEach(md => md.addEventListener('click', e => { if (e.target === md || e.target.closest('[data-close]')) { md.classList.add('hidden'); document.querySelectorAll('.topnav .tab').forEach(t => t.classList.toggle('on', !t.dataset.open)); } }));
-function showMode() { const pc = G.settings.difficulty === 'peaceful'; $('modeName').textContent = pc ? 'Peaceful' : 'Battle Royale'; $('modeSub').textContent = pc ? 'OFFLINE · BOTS WON\'T SHOOT YOU · SLOW STORM' : inParty() ? PARTY_SUB[PARTY.mode] || 'PARTY' : 'SOLO'; }
+function showMode() { const pc = G.settings.difficulty === 'peaceful'; $('modeName').textContent = pc ? 'Peaceful' : 'Battle Royale'; $('modeSub').textContent = pc ? 'BOTS WON\'T SHOOT YOU · SLOW STORM' : inParty() ? PARTY_SUB[PARTY.mode] || 'PARTY' : 'SOLO'; }
 // portraits of the boss and friendly NPCs for the home screen (rendered once with a small offscreen renderer)
 function npcPortraits() {
   try {
