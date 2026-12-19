@@ -65,7 +65,7 @@ function swapOut(m) {
 
 // ---- cheat checks ----
 const MAXV = { ground: 14, fall: 34, glide: 34 }, SCOOT = 27; // m/s across the ground (sprint 11, scooter 23.4), with slack
-const dmgCap = w => w.melee ? 30 : Math.max(...[].concat(w.dmg)) * 2.1; // one hit: a headshot at most
+const dmgCap = w => w.melee ? 30 : Math.max(...[].concat(w.dmg)) * 1.7; // one hit: a headshot at most (x1.3, sniper x1.6)
 const dps = w => (w.melee ? 30 * w.rate : Math.max(...[].concat(w.dmg)) * w.rate * (w.pellets || 1) * 2.1) * 1.25;
 
 export class MatchSim {

@@ -13,7 +13,7 @@ export const WEAPONS = {
   pickaxe: { name: 'Pickaxe', dmg: 20, rate: 1.8, range: 3.4, melee: true },
   smg: { name: 'SMG', dmg: [13, 14, 15], rate: 11, mag: 30, spread: 0.055, aim: 0.035, reload: 1.9, range: 90, snd: 'smg', ammo: 60, color: 0x37474f },
   dukear: { name: 'Duke AR', dmg: [40, 40, 40, 40], rate: 6.5, mag: 35, spread: 0.024, aim: 0.005, reload: 1.8, range: 260, snd: 'shot', ammo: 150, color: 0x0b2a6f }, // boss drop: better than every AR
-  ar: { name: 'Assault Rifle', dmg: [24, 25, 27], rate: 5.5, mag: 30, spread: 0.035, aim: 0.008, reload: 2.1, range: 230, snd: 'shot', ammo: 60, color: 0x2e3b44 },
+  ar: { name: 'Assault Rifle', dmg: [24, 25, 27], rate: 5.5, mag: 30, spread: 0.022, aim: 0.004, reload: 2.1, range: 230, snd: 'shot', ammo: 60, color: 0x2e3b44 },
   shotgun: { name: 'Pump Shotgun', dmg: [8, 8.5, 9], pellets: 9, rate: 0.95, mag: 5, spread: 0.095, aim: 0.075, reload: 3.4, range: 45, snd: 'shotgun', ammo: 10, color: 0x6d4c41 },
   sniper: { name: 'Bolt Sniper', dmg: [70, 75, 80], rate: 0.45, mag: 1, spread: 0.12, aim: 0, reload: 2.3, range: 700, snd: 'sniper', ammo: 6, color: 0x1b2631, scope: true },
 };
@@ -692,7 +692,7 @@ export function fireWeapon(a, origin, dir, muzzle) {
     const d = dir.clone(); d.x += rand(-spread, spread); d.y += rand(-spread, spread) * 0.8; d.z += rand(-spread, spread); d.normalize();
     const h = castShot(origin, d, w.range, a);
     const falloff = it.id === 'shotgun' ? clamp(1.25 - h.t / 30, 0.35, 1) : 1;
-    if (h.type === 'actor') damage(h.actor, base * falloff * (h.head ? (it.id === 'sniper' ? 2 : 1.6) : 1), a, h.head);
+    if (h.type === 'actor') damage(h.actor, base * falloff * (h.head ? (it.id === 'sniper' ? 1.6 : 1.3) : 1), a, h.head); // headshots: x1.3 (sniper x1.6)
     else if (h.type === 'build') damagePiece(h.piece, base * falloff * (it.id === 'shotgun' ? 1.2 : 1));
     else if (h.tree) damageTree(h.tree, base * falloff * 0.25);
     else if (h.wall) damageWall(h.wall, base * falloff * 0.25); // bullets chip building walls slowly — the pickaxe is the real wall-breaker

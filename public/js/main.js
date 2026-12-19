@@ -429,7 +429,7 @@ function updatePlayer(dt) {
     o.addScaledVector(d, skip);
     const muzzle = p.model.userData.gun.getWorldPosition(new THREE.Vector3());
     const fired = fireWeapon(p, o, d, muzzle);
-    if (fired && p.weapon && !p.weapon.melee) kick += p.item.id === 'sniper' ? 0.06 : p.item.id === 'shotgun' ? 0.05 : 0.012;
+    if (fired && p.weapon && !p.weapon.melee) kick += p.item.id === 'sniper' ? 0.06 : p.item.id === 'shotgun' ? 0.05 : p.item.id === 'ar' ? 0.006 : 0.012; // the AR climbs half as much
     if (fired && (p.item?.id === 'shotgun' || p.item?.id === 'sniper')) mouseL = false;
   }
   // grenades: click to throw along the crosshair
