@@ -13,7 +13,7 @@ export const G = {
   scene: null, camera: null, renderer: null,
   map: null, actors: [], player: null,
   time: 0, phase: 'menu', // menu | bus | play | over
-  settings: { sens: 1, difficulty: 'normal', shadows: true, volume: 0.6, input: 'mouse' },
+  settings: { sens: 1, difficulty: 'normal', shadows: true, volume: 0.6, input: 'trackpad' },
   storm: null, loot: null, builds: null,
   killFeed: [], fx: [],
   paused: false,

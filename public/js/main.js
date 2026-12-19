@@ -1105,11 +1105,11 @@ $('playBtn').onclick = async () => {
   requestLock(); newMatch(); // ask for the mouse first, while the Play click still counts (Safari is strict about that)
 };
 $('homeGfx').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.settings.gfx = b.dataset.v; G.settings.gfxSet = true; applyGfx(); saveSettings(); });
-$('homeInput').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.settings.input = b.dataset.v; saveSettings(); inputHints(); });
+$('homeInput').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.settings.input = b.dataset.v; G.settings.inputSet = true; saveSettings(); inputHints(); });
 for (const id of ['diff', 'shad', 'inputMode']) $(id).addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   [...$(id).children].forEach(c => c.classList.toggle('on', c === b));
-  if (id === 'diff') { G.settings.difficulty = b.dataset.v; showMode(); } else if (id === 'inputMode') { G.settings.input = b.dataset.v; inputHints(); } else { G.settings.shadows = b.dataset.v === '1'; sun.castShadow = G.settings.shadows; }
+  if (id === 'diff') { G.settings.difficulty = b.dataset.v; showMode(); } else if (id === 'inputMode') { G.settings.input = b.dataset.v; G.settings.inputSet = true; inputHints(); } else { G.settings.shadows = b.dataset.v === '1'; sun.castShadow = G.settings.shadows; }
   saveSettings();
 });
 // home screen: tabs / buttons open modals; name box
@@ -1151,7 +1151,7 @@ function inputHints() {
   $('zoomHint').innerHTML = tp ? 'hold <kbd>Shift</kbd> to zoom' : 'right click zoom';
   $('shiftSprint').style.display = tp ? 'none' : '';
   $('hudShiftZoom').style.display = tp ? '' : 'none'; // Shift zooms only when playing without a mouse
-  for (const seg of ['inputMode', 'homeInput']) [...$(seg).children].forEach(c => c.classList.toggle('on', c.dataset.v === (G.settings.input || 'mouse')));
+  for (const seg of ['inputMode', 'homeInput']) [...$(seg).children].forEach(c => c.classList.toggle('on', c.dataset.v === (G.settings.input || 'trackpad')));
   applyGfx();
 }
 function resetBinds() { G.settings.binds = {}; rebinding = null; saveSettings(); drawBinds(); }
@@ -1162,7 +1162,7 @@ function loadSettings() {
   if (G.settings.difficulty !== 'peaceful') G.settings.difficulty = 'normal'; // only two modes now: Battle Royale or Peaceful
   [...$('diff').children].forEach(c => c.classList.toggle('on', c.dataset.v === G.settings.difficulty)); showMode();
   [...$('shad').children].forEach(c => c.classList.toggle('on', (c.dataset.v === '1') === G.settings.shadows));
-  if (!G.settings.input) G.settings.input = 'mouse';
+  if (!G.settings.input || !G.settings.inputSet) G.settings.input = 'trackpad'; // No Mouse unless you've picked Mouse yourself
   $('nameIn').value = G.settings.name || ''; showName();
   inputHints();
 }
