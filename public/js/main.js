@@ -565,7 +565,7 @@ function updateNums(dt) {
 }
 let hitT = 0, hurtT = 0;
 G.onDamage = (t, amt, src, head, shield) => {
-  if (src === G.player && t !== G.player) { hitT = 0.25; $('hitm').classList.toggle('head', !!head); sfx(head ? 'head' : 'hit', 0.45); dmgNumber(t.pos, amt, head ? 'h' : shield ? 's' : '', t); }
+  if (src === G.player && t !== G.player) { hitT = 0.25; $('hitm').classList.toggle('head', !!head); dmgNumber(t.pos, amt, head ? 'h' : shield ? 's' : '', t); }
   if (t === G.player) { hurtT = 0.5; sfx('hurt', 0.35); }
 };
 G.onKill = (t, src) => {
