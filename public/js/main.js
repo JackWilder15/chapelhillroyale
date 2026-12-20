@@ -176,7 +176,7 @@ function busPos(t, v = new THREE.Vector3()) { return busPosR(bus, t, v); }
 function busOverMap() { return busOverMapR(bus); }
 function jumpFromBus(a) {
   leaveBus(bus, a); a.model.visible = true;
-  if (!a.bot) { $('busTip').classList.add('hidden'); sfx('jump', 0.5); }
+  if (!a.bot) { $('busTip').classList.add('hidden'); sfx('busjump', 0.7); } // your own leap out of the bus
 }
 
 // ---------------- input ----------------
