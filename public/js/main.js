@@ -1,5 +1,5 @@
 // Chapel Hill Royale: game flow, player controls, camera, storm, HUD
-import { THREE, G, CAROLINA, NAVY, PLAYER_H, rand, pick, clamp, lerp, angleDiff, audioInit, setVolume, sfx, toon, textTexture, busMusic } from './core.js';
+import { THREE, G, CAROLINA, NAVY, PLAYER_H, rand, pick, clamp, lerp, angleDiff, audioInit, setVolume, sfx, toon, textTexture, busMusic, lobbyMusic } from './core.js';
 import { loadWorld, buildWorld, W, rayWorld, worldToMap, ceilingAt, updateFlag, inPlay, nearestPlay } from './world.js';
 import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBuilds, BUILD_COST, setGridAngle, BUILDSTATE, damagePiece, removePiece } from './builds.js';
 import { STORM_FRAG } from './stormfx.js';
@@ -1097,6 +1097,8 @@ $('menuBtn').onclick = toMenu; $('specLobby').onclick = toMenu;
 $('specPrev').onclick = () => specStep(-1); $('specNext').onclick = () => specStep(1);
 addEventListener('keydown', e => { if (!G.spec || G.player?.alive || G.phase === 'over') return; if (e.code === 'ArrowRight' || e.code === 'KeyD') specStep(1); else if (e.code === 'ArrowLeft' || e.code === 'KeyA') specStep(-1); });
 $('specBtn').onclick = () => { const a = partyLeft(); if (a) specOn(a); else $('specBtn').classList.add('hidden'); };
+// browsers only allow sound after you've clicked or pressed a key: the first one on the page starts the lobby music
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audioInit(), { capture: true, once: true });
 let starting = false;
 $('playBtn').onclick = async () => {
   if (starting || (G.phase !== 'menu' && G.phase !== 'over') || !$('netWait').classList.contains('hidden')) return; // one press starts one match (a double-click used to join two at once; any older connection is closed by connect)
@@ -1218,15 +1220,24 @@ document.querySelector('[data-open="chalModal"]')?.addEventListener('click', () 
 refreshLocks();
 document.querySelectorAll('#bodyPick button').forEach(b => b.onclick = () => { if (b.disabled) return; G.settings.body = b.dataset.v; saveSettings(); showSkin(); lobbyChar(); });
 document.querySelectorAll('#skinPick button').forEach(b => b.onclick = () => { G.settings.skin = b.dataset.v; saveSettings(); showSkin(); lobbyChar(); });
+// in the middle of the screen; on a narrow screen where the skins panel would cover it, just far enough right to clear it
+let shiftPx = 0, shiftT = 0;
+function menuShift() {
+  if (performance.now() > shiftT) { shiftT = performance.now() + 500; // (re-measured twice a second)
+    const L = document.querySelector('#menu .skincard')?.getBoundingClientRect(), R = document.querySelector('#menu .right')?.getBoundingClientRect(), mid = innerWidth / 2, half = Math.min(innerWidth, innerHeight) * 0.13;
+    let want = mid; if (L && R && L.width && mid - half < L.right + 8) want = Math.min((L.right + R.left) / 2, Math.max(mid, L.right + 8 + half));
+    shiftPx = Math.round(want - mid); }
+  if (shiftPx) camera.setViewOffset(innerWidth, innerHeight, -shiftPx, 0, innerWidth, innerHeight); else camera.clearViewOffset();
+}
 function menuCamera() {
   if (!lobby) buildLobby();
   const ch = lobby.userData.ch, sway = Math.sin(G.time * 0.25) * 0.12, base = MENU_A; // camera looks a little from the left of the character
-  const a = base + sway, r = 7.2, cx = lobby.position.x + Math.sin(a) * r, cz = lobby.position.z + Math.cos(a) * r;
+  const a = base + sway, r = 9.6, cx = lobby.position.x + Math.sin(a) * r, cz = lobby.position.z + Math.cos(a) * r;
   camera.position.set(cx, 2.3, cz);
   const t = new THREE.Vector3(lobby.position.x, 1.9, lobby.position.z);
-  // keep the character in the open gap between the skins panel (left) and the game panel (right): aim a touch to its left
-  const right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)); t.addScaledVector(right, -0.85);
-  camera.lookAt(t);
+  // the character stands in the middle of the screen (see menuShift)
+
+  camera.lookAt(t); menuShift();
   ch.rotation.y = a + Math.PI + lobbySpin + (spinDrag ? 0 : Math.sin(G.time * 0.6) * 0.15); ch.position.y = 0.83 + Math.sin(G.time * 2) * 0.03;
   ch.userData.armR.rotation.x = -0.4 + Math.sin(G.time * 1.5) * 0.08;
   if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
@@ -1254,8 +1265,10 @@ function frame(now) {
   if (!G.map) return;
   gfxWatch(Math.min(raw, 0.5));
   busMusic((G.phase === 'bus' || G.phase === 'play') && !!G.player?.alive && G.player.state === 'bus');
+  lobbyMusic(G.phase === 'menu'); // the home screen's music, on a loop
   updateFlag(G.time); for (const f of (W.flags || [])) f(G.time);
   { const show = G.phase !== 'menu'; for (const c of (W.carMeshes || [])) if (c.visible !== show) c.visible = show; } // no cars on the home-screen streets
+  if (G.phase !== 'menu' && camera.view?.enabled) camera.clearViewOffset();
   if (G.phase === 'menu') { G.time += dt; menuCamera(); labels.forEach(l => l.visible = false); } // no floating names on the home screen
   else if (!G.paused) {
     const t0 = performance.now();
@@ -1299,4 +1312,4 @@ boot().catch(e => { $('loadTxt').textContent = 'Something went wrong loading the
 requestAnimationFrame(frame);
 
 // hooks for automated testing
-window.__CHR = { G, netEvent: e => onNetEvent(e), ping: () => pingNow(), pings: () => [...PINGS.values()].map(q => q.el.textContent), dropItem, makeCharacter, sim: (n, dt = 1 / 30) => { for (let i = 0; i < n && G.phase !== 'menu'; i++) tick(dt); }, newMatch, jumpFromBus: () => jumpFromBus(G.player), keys, setMouse: (l, r) => { mouseL = l; mouseR = r; }, setBuild: t => { buildMode = t; }, interact, bus: () => bus, W, castShot, throwG: () => throwGrenade(G.player, camera.getWorldDirection(new THREE.Vector3())), loot };
+window.__CHR = { G, menuDbg: () => ({ shiftPx, L: document.querySelector("#menu .skincard")?.getBoundingClientRect().right, R: document.querySelector("#menu .right")?.getBoundingClientRect().left, view: camera.view && camera.view.offsetX }), netEvent: e => onNetEvent(e), ping: () => pingNow(), pings: () => [...PINGS.values()].map(q => q.el.textContent), dropItem, makeCharacter, sim: (n, dt = 1 / 30) => { for (let i = 0; i < n && G.phase !== 'menu'; i++) tick(dt); }, newMatch, jumpFromBus: () => jumpFromBus(G.player), keys, setMouse: (l, r) => { mouseL = l; mouseR = r; }, setBuild: t => { buildMode = t; }, interact, bus: () => bus, W, castShot, throwG: () => throwGrenade(G.player, camera.getWorldDirection(new THREE.Vector3())), loot };

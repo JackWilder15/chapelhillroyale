@@ -72,7 +72,7 @@ export function audioInit() {
   } catch (e) { ac = null; }
 }
 // recorded sounds (public/sfx/): used once loaded; until then, or if one fails, the built-in synth sound plays instead
-const SAMPLES = { kill: ['sfx/kill.mp3', 1, 'elim'], sniper: ['sfx/sniper.mp3', 0.75, 'sniper'], shotgun: ['sfx/shotgun.mp3', 0.7, 'shotgun'], shot: ['sfx/ar.mp3', 0.6, 'shot'], smg: ['sfx/smg.mp3', 0.55, 'smg'], busmusic: ['sfx/busmusic.mp3', 0.7, null], busjump: ['sfx/busjump.mp3', 0.9, 'jump'] }; // 'shot' = the AR and the Duke AR // name: [file, volume, fallback synth sound]
+const SAMPLES = { kill: ['sfx/kill.mp3', 1, 'elim'], sniper: ['sfx/sniper.mp3', 0.75, 'sniper'], shotgun: ['sfx/shotgun.mp3', 0.7, 'shotgun'], shot: ['sfx/ar.mp3', 0.6, 'shot'], smg: ['sfx/smg.mp3', 0.55, 'smg'], busmusic: ['sfx/busmusic.mp3', 0.7, null], lobbymusic: ['sfx/lobbymusic.mp3', 0.5, null], busjump: ['sfx/busjump.mp3', 0.9, 'jump'] }; // 'shot' = the AR and the Duke AR // name: [file, volume, fallback synth sound]
 const bufs = {};
 function loadSamples() {
   for (const [k, [url]] of Object.entries(SAMPLES)) fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then(buf => { bufs[k] = buf; }).catch(() => { });
@@ -86,18 +86,22 @@ function noise() {
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return noiseBuf;
 }
-// music on the battle bus: fades in when you're aboard, fades out fast when you jump
-let bm = null;
-export function busMusic(on) {
-  if (!ac) return;
-  const t = ac.currentTime;
-  if (on && !bm && bufs.busmusic) {
-    const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = bufs.busmusic; src.loop = true;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(SAMPLES.busmusic[1], t + 0.4); src.connect(g); g.connect(master); src.start(); bm = { src, g };
-  } else if (!on && bm) {
-    const { src, g } = bm; bm = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.5); src.stop(t + 0.55);
-  }
+// looping music: fades in when wanted, fades out when not (on the bus: out fast as you jump)
+function musicLoop(key, fadeIn, fadeOut) {
+  let cur = null;
+  return on => {
+    if (!ac) return;
+    const t = ac.currentTime;
+    if (on && !cur && bufs[key]) {
+      const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = bufs[key]; src.loop = true;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(SAMPLES[key][1], t + fadeIn); src.connect(g); g.connect(master); src.start(); cur = { src, g };
+    } else if (!on && cur) {
+      const { src, g } = cur; cur = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fadeOut); src.stop(t + fadeOut + 0.05);
+    }
+  };
 }
+export const busMusic = musicLoop('busmusic', 0.4, 0.5);
+export const lobbyMusic = musicLoop('lobbymusic', 1.2, 0.6);
 export function sfx(kind, vol = 1, pos = null) {
   if (!ac || vol <= 0.01) return;
   if (pos && G.player) {
