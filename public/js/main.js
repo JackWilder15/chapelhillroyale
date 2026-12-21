@@ -579,7 +579,7 @@ G.onKill = (t, src) => {
     const dp = deptOf(t.name), r = RMP[t.name], line = (dp ? (/^(Leadership|Athletics|Student Body President)$/.test(dp) ? dp : dp + ' department') + (r ? ' · ' : '') : '') + (r ? (r.wta != null && (r.q == null || Math.random() < 0.5) ? `${r.wta}% would take again` : `Rate My Professor score ${r.q}/5`) : dp ? '' : `${G.player.kills} elim${G.player.kills > 1 ? 's' : ''}`);
     banner('Eliminated ' + t.name, line);
   }
-  if (t === G.player) { const m = partyLeft(); if (m) { banner('You\'re out', 'Watching your party · ◀ ▶ to switch'); specOn(m); document.exitPointerLock?.(); } else endGame(false); }
+  if (t === G.player) { const m = partyLeft(); if (m) { banner('You\'re out', `Spectating ${m.name} · ◀ ▶ to switch`); specOn(m); document.exitPointerLock?.(); } else endGame(false); }
   else if (G.spec === t) { const n = partyLeft(); if (n) specOn(n); else if (!G.player.alive && G.phase !== 'over') endGame(false); } // whoever you were watching is out: watch the next, or it's over
   else if (!G.net && G.player.alive && G.actors.filter(a => a.alive && !a.npc).length === 1) endGame(true);
 };
@@ -1059,18 +1059,21 @@ function challengeTick() {
   if (d < 1.8 && Math.abs(p.pos.y - spot.y) < 2.2) { trophy.userData.got = true; trophy.visible = false; sfx('chest', 0.8); setMax('trophy', 1); }
 }
 // parties: when you're out but someone from your party is still in, you can watch them (no "play again": the party goes back together)
-const partyLeft = () => G.net && G.player?.party ? G.actors.find(a => a !== G.player && a.alive && a.party === G.player.party) : null;
-const partyAlive = () => G.net && G.player?.party ? G.actors.filter(a => a !== G.player && a.alive && a.party === G.player.party) : [];
+// playing with a party (Rivals, Duos or Squads): when you're out you watch someone instead of getting "play again"
+const inPartyMatch = () => !!(G.net && (G.player?.party || inParty()));
+const specRank = a => (G.player?.party && a.party === G.player.party ? 0 : a.human ? 1 : 2); // your party first, then other real players, then bots
+const partyAlive = () => inPartyMatch() ? G.actors.filter(a => a !== G.player && a.alive && !a.npc).sort((a, b) => specRank(a) - specRank(b)) : [];
+const partyLeft = () => partyAlive()[0] || null;
 function specStep(d) { const l = partyAlive(); if (!l.length) return; const i = l.indexOf(G.spec); specOn(l[(i + d + l.length) % l.length]); }
 function specOn(a) { G.spec = a; G.specCard = false; G.paused = false; $('pause').classList.add('hidden'); $('over').classList.add('hidden'); $('busTip').classList.add('hidden'); $('specBar').classList.remove('hidden'); $('specName').textContent = a.name; }
 function deathCard() { const p = G.player; G.specCard = true; setTimeout(() => { if (!G.specCard || G.phase === 'over') return;
   $('overSub').textContent = p.killer === 'storm' || !p.killer ? 'Caught in the storm' : `Eliminated by ${p.killer.name}`; $('overTitle').textContent = `#${p.place || '—'}`; $('overTitle').before($('overSub'));
   $('stPlace').textContent = fmt(G.time - G.matchStart); $('stKills').textContent = p.kills; $('stDmg').textContent = p.dmgDone;
-  $('againBtn').classList.add('hidden'); $('specBtn').classList.toggle('hidden', !partyLeft()); $('menuBtn').textContent = 'Back to lobby';
+  $('againBtn').classList.add('hidden'); $('specBtn').classList.toggle('hidden', !partyLeft()); $('menuBtn').textContent = 'Quit';
   $('over').classList.remove('hidden'); $('pause').classList.add('hidden'); document.exitPointerLock?.(); }, 1600); }
 function endGame(won) {
   const p = G.player; G.phase = 'over'; G.specCard = false; $('specBar').classList.add('hidden');
-  const party = !!(G.net && p.party); $('againBtn').classList.toggle('hidden', party); $('specBtn').classList.add('hidden'); $('menuBtn').textContent = party ? 'Back to lobby' : 'Main menu';
+  const party = inPartyMatch(); $('againBtn').classList.toggle('hidden', party); $('specBtn').classList.add('hidden'); $('menuBtn').textContent = party ? 'Quit' : 'Main menu'; // a party goes back to the lobby together: no solo "play again"
   if (won && p.slots.some(s => s && s.id === 'jordans') && !cheat()) bump('jordanWins'); // Hooper: Jordan Flu Game
   if (won) confetti();
   setTimeout(() => {
@@ -1094,14 +1097,17 @@ $('menuBtn').onclick = toMenu; $('specLobby').onclick = toMenu;
 $('specPrev').onclick = () => specStep(-1); $('specNext').onclick = () => specStep(1);
 addEventListener('keydown', e => { if (!G.spec || G.player?.alive || G.phase === 'over') return; if (e.code === 'ArrowRight' || e.code === 'KeyD') specStep(1); else if (e.code === 'ArrowLeft' || e.code === 'KeyA') specStep(-1); });
 $('specBtn').onclick = () => { const a = partyLeft(); if (a) specOn(a); else $('specBtn').classList.add('hidden'); };
+let starting = false;
 $('playBtn').onclick = async () => {
+  if (starting || (G.phase !== 'menu' && G.phase !== 'over') || !$('netWait').classList.contains('hidden')) return; // one press starts one match (a double-click used to join two at once; any older connection is closed by connect)
   if (!(G.settings.name || '').trim()) { // a name is required before playing
     const n = $('nameIn'); n.classList.add('need'); n.placeholder = 'Enter name'; $('nameWarn').classList.remove('hidden'); n.focus(); return;
   }
   refreshLocks(); audioInit();
   if (inParty()) { if (isLeader()) partyPlay(); else { const el = $('partyHint'); el.textContent = 'Waiting for the leader to press Play'; } return; } // a party starts together, when the leader says
   grabMouse(); // now, while the click still counts: after the server check or the matchmaking wait the browser would refuse
-  if (G.settings.difficulty !== 'peaceful' && !G.net && await onlineAvailable()) return startOnline(); // a game server is here: play online
+  starting = true; let on = false; try { on = G.settings.difficulty !== 'peaceful' && !G.net && await onlineAvailable(); } finally { starting = false; }
+  if (on) return startOnline(); // a game server is here: play online
   requestLock(); newMatch(); // ask for the mouse first, while the Play click still counts (Safari is strict about that)
 };
 $('homeGfx').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.settings.gfx = b.dataset.v; G.settings.gfxSet = true; applyGfx(); saveSettings(); });

@@ -21,12 +21,14 @@ export async function onlineAvailable() {
     return r.ok && (r.headers.get('content-type') || '').includes('json'); } catch (e) { return false; }
 }
 
-export function connect(name, look, h, opt = {}) { // opt: { m: a party's match, mode, team }
+let CUR = null; // the one live match connection: starting another always ends the old one
+export function connect(name, look, h, opt = {}) {
+  if (CUR) { try { CUR.leave(); } catch (e) { } } // opt: { m: a party's match, mode, team }
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   let lastInv = '', invT = 0, ws = null, mid = null, tok = null, lastN = 0, started = false, quit = false, retryUntil = 0;
   const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
   // a dropped connection mid-match: keep trying to get back in for 30 s (the server holds your character that long)
-  const lost = () => { NET.open = false; if (quit || !started || !mid || G.phase === 'over' || G.phase === 'menu') { if (G.net === net) G.net = null; h.closed?.(); return; }
+  const lost = () => { if (CUR !== net) return; NET.open = false; if (quit || !started || !mid || G.phase === 'over' || G.phase === 'menu') { if (G.net === net) G.net = null; h.closed?.(); return; }
     if (!retryUntil) { retryUntil = performance.now() + 29000; h.reconnecting?.(true); }
     if (performance.now() > retryUntil) { retryUntil = 0; if (G.net === net) G.net = null; h.reconnecting?.(false); h.closed?.(); return; }
     setTimeout(() => open(`${proto}://${location.host}/api/play?m=${mid}&rejoin=${NET.pid}&tok=${tok}&since=${lastN}`), 1500); };
@@ -40,7 +42,7 @@ export function connect(name, look, h, opt = {}) { // opt: { m: a party's match,
   let lastMsg = performance.now();
   const watch = setInterval(() => { if (quit) return clearInterval(watch);
     if (started && !retryUntil && ws && performance.now() - lastMsg > 4000) { const w = ws; ws = null; try { w.onclose = null; w.close(); } catch (e) { } lost(); } }, 1000);
-  const onMsg = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+  const onMsg = e => { if (CUR !== net) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } // (a leftover connection never touches the game)
     const k = m[0];
     if (k === 'hello') { NET.pid = m[1]; mid = m[3]; tok = m[4]; h.waiting?.([name], m[2]); }
     else if (k === 'rejoined') { retryUntil = 0; h.reconnecting?.(false); for (const ev of m[1]) h.event?.(ev); }
@@ -75,6 +77,7 @@ export function connect(name, look, h, opt = {}) { // opt: { m: a party's match,
     talk: npc => send({ k: 'talk', id: npc.id }),
     leave: () => { quit = true; try { ws.close(); } catch (e) { } },
   };
+  CUR = net;
   return net;
 }
 const r2 = v => Math.round(v * 100) / 100;
