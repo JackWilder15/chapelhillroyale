@@ -1218,8 +1218,8 @@ function menuCamera() {
   const a = base + sway, r = 7.2, cx = lobby.position.x + Math.sin(a) * r, cz = lobby.position.z + Math.cos(a) * r;
   camera.position.set(cx, 2.3, cz);
   const t = new THREE.Vector3(lobby.position.x, 1.9, lobby.position.z);
-  // keep the character in the centre column: aim a bit to its right so it sits left of the right-hand panel
-  const right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)); t.addScaledVector(right, 1.1);
+  // keep the character in the open gap between the skins panel (left) and the game panel (right): aim a touch to its left
+  const right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)); t.addScaledVector(right, -0.85);
   camera.lookAt(t);
   ch.rotation.y = a + Math.PI + lobbySpin + (spinDrag ? 0 : Math.sin(G.time * 0.6) * 0.15); ch.position.y = 0.83 + Math.sin(G.time * 2) * 0.03;
   ch.userData.armR.rotation.x = -0.4 + Math.sin(G.time * 1.5) * 0.08;
