@@ -10,6 +10,7 @@ import { makeBots, updateBot, RMP, deptOf, nameTag } from './bots.js';
 import { PHASES, newStorm as newStormRules, stepStorm, newBus, busPos as busPosR, busOverMap as busOverMapR, leaveBus } from './match.js';
 import { buildGridAngle } from './world.js';
 import { LOD } from './foliage.js';
+import { setStormTint } from './stormtint.js';
 import { PARTY, partyConnect, partyLeave, inParty, isLeader, partyMode, partyPlay } from './party.js';
 import { NET, connect, onlineAvailable, pushSample, interpolate, STATES, worldAt, serverNow } from './online.js';
 import { damageWall, damageTree, breakGlass } from './world.js';
@@ -429,6 +430,7 @@ function updatePlayer(dt) {
     o.addScaledVector(d, skip);
     const muzzle = p.model.userData.gun.getWorldPosition(new THREE.Vector3());
     const fired = fireWeapon(p, o, d, muzzle);
+    if (fired && p.weapon && !p.weapon.melee) { const r = RECOIL[p.item.id] || RECOIL.pistol; punch.p += r[0] * (p.aiming ? 0.6 : 1); punch.y += (Math.random() - 0.5) * 2 * r[1] * (p.aiming ? 0.6 : 1); }
     if (fired && p.weapon && !p.weapon.melee) kick += p.item.id === 'sniper' ? 0.06 : p.item.id === 'shotgun' ? 0.05 : p.item.id === 'ar' ? 0.006 : 0.012; // the AR climbs half as much
     if (fired && (p.item?.id === 'shotgun' || p.item?.id === 'sniper')) mouseL = false;
   }
@@ -439,6 +441,9 @@ function updatePlayer(dt) {
   // walk-over pickups: ammo & wood
   for (const e of [...loot.items]) if (e.it.kind && Math.abs(e.pos.x - p.pos.x) < 1.6 && Math.abs(e.pos.z - p.pos.z) < 1.6 && Math.abs(e.pos.y - p.pos.y) < 1.6) { if (takeItem(p, e)) sfx('pickup', 0.3); }
 }
+// recoil you can feel: each shot kicks the view up (and a touch sideways), then it springs back. [up, sideways] per weapon
+const RECOIL = { pistol: [0.022, 0.006], smg: [0.012, 0.008], ar: [0.016, 0.006], dukear: [0.014, 0.005], shotgun: [0.06, 0.012], sniper: [0.085, 0.01] };
+const punch = { p: 0, y: 0 };
 let kick = 0, crossHTML = null, maxShown = false, roadT = 0, namedRoads = null, reviveT = 0, reviveId = 0, matesT = 0;
 // teams: hold E for 4 s next to a knocked-down teammate to get them back up
 function tickRevive(p, dt) {
@@ -495,6 +500,7 @@ function updateCamera(dt) {
   if (W.bellIn && p.state === 'ground' && W.bellIn(p.pos.x, p.pos.z, p.pos.y)) W.bellClamp(camera.position, 2.05); // climbing the Bell Tower: keep the camera inside the shaft
   if (camera.position.y < 0.3) camera.position.y = 0.3;
   camera.lookAt(camera.position.x + fx, camera.position.y + fy, camera.position.z + fz);
+  if (punch.p || punch.y) { camera.rotateX(punch.p); camera.rotateY(punch.y); const k = Math.exp(-dt * 14); punch.p *= k; punch.y *= k; if (Math.abs(punch.p) + Math.abs(punch.y) < 1e-4) punch.p = punch.y = 0; }
 }
 
 // ---------------- effects ----------------
@@ -862,7 +868,6 @@ function newMatch() {
   for (const a of G.actors) scene.remove(a.model);
   clearBuilds(); clearGrenades(); G.fx.length = 0; fxGroup.clear(); nums.forEach(n => n.el.remove()); nums.length = 0; $('feed').innerHTML = '';
   spawnLoot(G.map);
-  if (W.bellTop) dropItem({ id: 'sniper', r: 1, mag: WEAPONS.sniper.mag }, W.bellTop.x + 1.6, W.bellTop.y, W.bellTop.z + 1.6); // Rare (blue) sniper at the top of the Bell Tower
   const p = new Actor((G.settings.name || '').trim() || 'You', false, outfitShirt(), { skin: SKIN_TONES[G.settings.skin] ?? SKIN_TONES.medium, hair: G.lobbyHair, outfit: G.settings.outfit || 'grad', female: G.settings.body === 'f' && G.settings.outfit !== 'frat' && G.settings.outfit !== 'coach' }); G.player = p;
   if (lobby) lobby.visible = false;
   G.actors = [p, ...makeBots(BOTS), ...makeNPCs()];
@@ -1266,6 +1271,7 @@ function frame(now) {
   gfxWatch(Math.min(raw, 0.5));
   busMusic((G.phase === 'bus' || G.phase === 'play') && !!G.player?.alive && G.player.state === 'bus');
   lobbyMusic(G.phase === 'menu'); // the home screen's music, on a loop
+  setStormTint(G.storm, stormWall.visible && G.phase !== 'menu'); // tint everything outside the safe circle, line at its edge
   updateFlag(G.time); for (const f of (W.flags || [])) f(G.time);
   { const show = G.phase !== 'menu'; for (const c of (W.carMeshes || [])) if (c.visible !== show) c.visible = show; } // no cars on the home-screen streets
   if (G.phase !== 'menu' && camera.view?.enabled) camera.clearViewOffset();

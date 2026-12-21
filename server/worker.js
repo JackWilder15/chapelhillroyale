@@ -41,10 +41,11 @@ export class Lobby extends DurableObject {
     const solo = this.cur.solo;
     if (url.pathname === '/status') return Response.json({ online, filling: solo && now < solo.until ? { players: solo.n, startsIn: Math.ceil((solo.until - now) / 1000) } : null });
     let want = { mode: 'solo', n: 1 }; try { want = { ...want, ...(await req.json()) }; } catch (e) { }
+    if (!this.loaded) { this.cur = (await this.ctx.storage.get('cur')) || {}; this.loaded = true; } // (the lobby can be unloaded between players: keep the filling matches)
     const mode = ['solo', 'duo', 'squad'].includes(want.mode) ? want.mode : 'solo', n = Math.max(1, Math.min(4, want.n | 0));
     let c = this.cur[mode]; // the match of this mode that's filling up; a party only joins one it fits in, with time to connect
     if (!c || now >= c.until - 3000 || c.n + n > MAX_HUMANS) c = this.cur[mode] = { id: crypto.randomUUID(), until: now + FILL * 1000, n: 0 };
-    c.n += n;
+    c.n += n; await this.ctx.storage.put('cur', this.cur); // so the next player joins this one, even if the lobby was unloaded in between
     return Response.json({ match: c.id, mode, startsAt: c.until });
   }
 }

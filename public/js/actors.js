@@ -1040,6 +1040,7 @@ export function spawnLoot(map) {
     const it = q < 0.3 ? randomWeapon(0, [86, 13, 1]) : { id: sm, n: (USES[sm] || THROWS[sm]).pick };
     dropItem(it, x, 0, z); fl++;
   }
+  if (W.bellTop) dropItem({ id: 'sniper', r: 1, mag: WEAPONS.sniper.mag }, W.bellTop.x + 1.6, W.bellTop.y, W.bellTop.z + 1.6); // a Rare (blue) sniper always waits on top of the Bell Tower (online too)
 }
 function nearTree(x, z) { return W.circles.some(c => Math.abs(c.x - x) < 1.5 && Math.abs(c.z - z) < 1.5); }
 
