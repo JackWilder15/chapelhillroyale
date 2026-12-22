@@ -84,7 +84,11 @@ export function makeCustomBreakable(scene, H) {
       const pts = [[cx, cz], [cx - 1, cz - 1], [cx + 1, cz - 1], [cx - 1, cz + 1], [cx + 1, cz + 1]], ys = pts.map(([x, z]) => topAt(x, z, 2.4, 40));
       if (ys.filter(y => y > 0).length < 4) continue;
       const y = Math.max(...ys); if (held(cx, cz, y)) continue;
-      addSlab([[cx - GC / 2, cz - GC / 2], [cx + GC / 2, cz - GC / 2], [cx + GC / 2, cz + GC / 2], [cx - GC / 2, cz + GC / 2]], [], y);
+      const sl = addSlab([[cx - GC / 2, cz - GC / 2], [cx + GC / 2, cz - GC / 2], [cx + GC / 2, cz + GC / 2], [cx - GC / 2, cz + GC / 2]], [], y);
+      /* a pitched roof added on top of a regular building's flat roof belongs to that roof: hitting it damages the roof, and when the roof
+         breaks the slope goes with it, so you drop straight into the building instead of onto the flat roof hidden underneath */
+      let rp = null; near(cx, cz, 0.1, ob => { if (!rp && ob.kind === 'slab' && ob.piece && ob.piece.roof && ob.piece.ranges?.length && ob.y < y && y - ob.y < 14 && inSlab(ob, cx, cz)) rp = ob.piece; });
+      if (rp) { sl.piece = rp; rp.obs.push(sl); }
     }
   }
   tm.canopy = Math.round(performance.now() - tq);

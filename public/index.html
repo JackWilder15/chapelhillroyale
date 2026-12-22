@@ -351,10 +351,10 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 #cross .par{border:2.5px solid transparent;border-radius:50%}
 #cross .par.l{border-left-color:#fff}
 #cross .par.r{border-right-color:#fff}
-/* hit marker: a bold X around the crosshair that pops in on every hit, red for headshots */
+/* hit marker: a bold red X around the crosshair that pops in on every hit */
 #hitm{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;opacity:0;pointer-events:none}
-#hitm i{position:absolute;left:15.5px;top:0;width:3px;height:10px;background:#fff;border-radius:1px;transform-origin:1.5px 17px;box-shadow:0 0 0 1px rgba(0,0,0,.55)}
-#hitm.head i{background:#ff3b30}
+#hitm i{position:absolute;left:15.5px;top:0;width:3px;height:10px;background:#ff3b30;border-radius:1px;transform-origin:1.5px 17px;box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+#hitm.head{width:42px;height:42px;margin:-21px}#hitm.head i{left:19.5px;height:13px;transform-origin:1.5px 21px} /* every hit flashes red; headshots pop a size bigger */
 #prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:var(--panel);padding:6px 14px;border-radius:10px;font-weight:800}
 #prompt .r{font-weight:900}
 #banner{position:absolute;left:50%;top:15%;transform:translateX(-50%);text-align:center;font-size:30px;text-shadow:0 3px 0 #13294b;white-space:nowrap;transition:opacity .4s}

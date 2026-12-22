@@ -8,7 +8,9 @@ export const STORM_TINT = { c: { value: new THREE.Vector2() }, r: { value: 1e6 }
 const C = THREE.ShaderChunk;
 C.fog_pars_vertex += '\n#ifdef USE_FOG\nvarying vec2 vStormW;\n#endif\n';
 C.fog_vertex += `
-#ifdef USE_FOG
+#if defined(USE_FOG) && defined(STORM_SPRITE)
+  vStormW = vec2(modelMatrix[3][0], modelMatrix[3][2]);   // sprites (name tags, glows) have no vertex position here: use their centre
+#elif defined(USE_FOG)
   vec4 stw = vec4(transformed, 1.0);
   #ifdef USE_BATCHING
     stw = batchingMatrix * stw;
@@ -19,6 +21,7 @@ C.fog_vertex += `
   vStormW = (modelMatrix * stw).xz;
 #endif
 `;
+THREE.ShaderLib.sprite.vertexShader = '#define STORM_SPRITE\n' + THREE.ShaderLib.sprite.vertexShader;
 C.fog_pars_fragment += '\n#ifdef USE_FOG\nvarying vec2 vStormW; uniform vec2 stormC; uniform float stormR; uniform float stormOn;\n#endif\n';
 C.fog_fragment += `
 #ifdef USE_FOG

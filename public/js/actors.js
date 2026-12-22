@@ -189,7 +189,7 @@ export function makeCharacter(shirt, pants = 0x2f3b52, opt = {}) {
   else if (style === 'part') { hairCap(0.26, 0.21); const sw = blob(0.3, 0.09, 0.2, 0.7, hairM, 0.1, 0.36, -0.22, head); sw.rotation.z = -0.25; } // side part with a soft sweep
   else if (style === 'curls') { hairCap(0.27, 0.25); } // a full, rounded crop (no row of curl balls across the front)
   else if (style === 'long') { hairCap(0.28, 0.2); blob(0.42, 0.36, 0.14, 0.7, hairM, 0, -0.18, 0.3, head); for (const sd of [-1, 1]) blob(0.09, 0.3, 0.14, 0.7, hairM, sd * 0.44, -0.16, 0.08, head); }
-  else if (style === 'locs') { hairCap(); for (let k = 0; k < 12; k++) { const a = Math.PI * 0.2 + k / 11 * Math.PI * 1.6, l = P(cap(0.03, 0.18), hairM, Math.sin(a) * 0.44, -0.05, Math.cos(a) * 0.36 + 0.05, head); l.rotation.set(Math.cos(a) * 0.3, 0, -Math.sin(a) * 0.3); } }
+  else if (style === 'locs') { hairCap(); } /* close-cropped: the hanging strands read as drips under the hairline, so they're gone */
   else if (style === 'short') { hairCap(0.2, 0.2); }
   else if (style === 'flow') { // long hair as one curtain: centre-part bangs plus a single sheet wrapping the sides and back down past the shoulders
     if (!grad) hairCap(0.28, 0.2); /* under a mortarboard the hair only shows below the cap, never over the blue skull cap */
@@ -662,6 +662,13 @@ function raySphere(o, d, cx, cy, cz, r) {
   const fx = o.x - cx, fy = o.y - cy, fz = o.z - cz, b = fx * d.x + fy * d.y + fz * d.z, c = fx * fx + fy * fy + fz * fz - r * r;
   const disc = b * b - c; if (disc < 0) return Infinity; const t = -b - Math.sqrt(disc); return t > 0 ? t : Infinity;
 }
+/* the breakable brick piece under a window's sill, found once per window: the closest piece along the same wall line whose middle sits below the glass */
+function sillPiece(g) {
+  if (g.sillPc !== undefined) return g.sillPc && !g.sillPc.dead ? g.sillPc : null;
+  const mx = (g.ax + g.bx) / 2, mz = (g.az + g.bz) / 2, L = Math.hypot(g.bx - g.ax, g.bz - g.az); let best = null, bd = 1e9;
+  for (const pc of W.wallPieces || []) { if (pc.roof || pc.mid[1] > g.gy0) continue; const d = Math.hypot(pc.mid[0] - mx, pc.mid[2] - mz); if (d < Math.max(0.6, L * 0.25) && d < bd) { bd = d; best = pc; } }
+  g.sillPc = best; return best && !best.dead ? best : null;
+}
 export function castShot(o, d, range, shooter) {
   let t = rayWorld(o, d, range), res = { t, type: 'world' }; const glassOb = W.rayHit && W.rayHit.glass !== undefined ? W.rayHit : null, wallPc = W.rayHit && W.rayHit.piece, treeOb = W.rayHit && W.rayHit.tree ? W.rayHit : null;
   const bh = rayBuilds(o, d, t); if (bh && bh.t < res.t) res = { t: bh.t, type: 'build', piece: bh.piece };
@@ -675,7 +682,10 @@ export function castShot(o, d, range, shooter) {
     if (tt < res.t) res = { t: tt, type: 'actor', actor: a, head: th <= tt + 1e-6 && th < Infinity };
   }
   res.point = o.clone().addScaledVector(d, res.t);
-  if (glassOb && res.type === 'world' && res.t === t) { breakGlass(glassOb); res.glass = true; }
+  if (glassOb && res.type === 'world' && res.t === t) {
+    /* a window's collider reaches down over the brick under its sill: a hit there lands on that brick piece, not the glass */
+    const sill = res.point.y < glassOb.gy0 - 0.03 ? sillPiece(glassOb) : null;
+    if (sill) res.wall = sill; else if (res.point.y < glassOb.gy0 - 0.03) { /* sill with no piece: just a wall */ } else { breakGlass(glassOb); res.glass = true; } }
   if (wallPc && res.type === 'world' && res.t === t) res.wall = wallPc;
   if (treeOb && res.type === 'world' && res.t === t) res.tree = treeOb; // any hit shatters a window
   return res;
@@ -691,10 +701,10 @@ export function fireWeapon(a, origin, dir, muzzle) {
     if (h.type === 'actor') { damage(h.actor, w.dmg, a, false); }
     else if (h.type === 'build') { damagePiece(h.piece, 50); a.wood = Math.min(500, a.wood + 5); }
     else if (h.t < w.range + (a.bot ? 0 : 2.5)) { const breakable = (h.wall && !h.wall.dead && h.wall.hp > 0) || (h.tree && h.tree.tree && h.tree.tree.hp > 0);
-      /* the player's swings can land on a glowing weak spot: double damage, double wood, then it jumps somewhere else */
+      /* the player's swings can land on a glowing weak spot: double damage, then it jumps somewhere else */
       const tgt = h.wall || h.tree, wk = G.weak, crit = !a.bot && !globalThis.HEADLESS && breakable && wk && wk.obj === tgt && h.point.distanceTo(wk.pos) < 0.75;
       if (h.wall) damageWall(h.wall, 85 * (crit ? 2 : 1)); if (h.tree) damageTree(h.tree, 55 * (crit ? 2 : 1));
-      const gain = breakable ? (crit ? 20 : 10) : 0; if (gain) a.wood = Math.min(500, a.wood + gain); /* wood only from things that break */
+      const gain = breakable ? 10 : 0; /* always +10 wood; a weak spot just breaks it faster */ if (gain) a.wood = Math.min(500, a.wood + gain); /* wood only from things that break */
       G.fx.push({ kind: 'chip', pos: h.point, t: 0 }); if (!a.bot) sfx(crit ? 'crit' : 'build', crit ? 0.5 : 0.3);
       if (!a.bot && gain && !globalThis.HEADLESS) { G.onHarvest?.(h.point, gain, crit);
         const alive = h.wall ? !h.wall.dead && h.wall.hp > 0 : h.tree.tree.hp > 0; G.weak = null;
@@ -924,12 +934,12 @@ function itemMesh(it) {
   const r = it.r ?? 0;
   if (!it.kind && r >= 1) {
     const special = r >= 2, H = r >= 3 ? 18 : special ? 14 : 3; /* Gold and Special loot throw a tall, bright column of light you can spot from far off */ // Special (red) loot throws a tall, bright column of light
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(special ? 0.25 : 0.05, special ? 0.6 : 0.25, H, 10, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: special ? 0.55 : 0.25, depthWrite: false, blending: special ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide }));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(special ? 0.25 : 0.05, special ? 0.6 : 0.25, H, 10, 1, true), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xff8a1e : col, transparent: true, opacity: special ? 0.55 : 0.25, depthWrite: false, blending: special ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide }));
     beam.position.y = H / 2; g.add(beam);
     if (special) {
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, H, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd0d0, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })); core.position.y = H / 2; g.add(core);
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(1.3, 16, 12), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); halo.position.y = 0.6; g.add(halo);
-      g.userData.pulse = [beam, halo];
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, H, 8, 1, true), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xffb27a : 0xffd0d0, transparent: true, opacity: r === 2 ? 0.35 : 0.8, depthWrite: false, blending: THREE.AdditiveBlending })); core.position.y = H / 2; g.add(core);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(1.3, 16, 12), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xff8a1e : col, transparent: true, opacity: r === 2 ? 0.16 : 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); halo.position.y = 0.6; g.add(halo);
+      g.userData.pulse = [beam, halo]; g.userData.pulseK = r === 2 ? 0.55 : 1; /* gold glows softer */
     }
   }
   return g;
@@ -957,12 +967,12 @@ const chestTex = (() => { const c = document.createElement('canvas'); c.width = 
     x.fillStyle = 'rgba(255,220,170,.18)'; x.fillRect(0, y + 3, 256, 3); x.fillStyle = 'rgba(40,20,5,.55)'; x.fillRect(0, y + 29, 256, 3);
     for (let k = 0; k < 6; k++) { x.strokeStyle = 'rgba(70,35,10,.35)'; x.lineWidth = 1.5; x.beginPath(); const gx = (k * 47 + i * 29) % 256; x.moveTo(gx, y + 9); x.bezierCurveTo(gx + 20, y + 6, gx + 30, y + 18, gx + 55, y + 15); x.stroke(); } }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
-const chestMats = { wood: new THREE.MeshStandardMaterial({ color: 0x8d5a2b, roughness: 0.8, emissive: 0x6b4a12, emissiveIntensity: 0.5 }), /* plain brown with a soft golden glow */ gold: new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.35, metalness: 0.55, emissive: 0x8a6418, emissiveIntensity: 0.6 }),
-  halo: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 6, 64, 64, 64); gr.addColorStop(0, 'rgba(255,215,120,.55)'); gr.addColorStop(.5, 'rgba(255,200,90,.18)'); gr.addColorStop(1, 'rgba(255,190,80,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); })(),
+const chestMats = { wood: new THREE.MeshStandardMaterial({ color: 0x8d5a2b, roughness: 0.8, emissive: 0x6b3510, emissiveIntensity: 0.4 }), /* plain brown with a soft orange glow */ gold: new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.35, metalness: 0.55, emissive: 0x8a4512, emissiveIntensity: 0.45 }),
+  halo: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 6, 64, 64, 64); gr.addColorStop(0, 'rgba(255,150,55,.38)'); gr.addColorStop(.5, 'rgba(255,125,40,.12)'); gr.addColorStop(1, 'rgba(255,110,30,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); })(),
   dark: new THREE.MeshStandardMaterial({ color: 0x3a2412, roughness: 0.9 }),
-  glow: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(255,224,130,.9)'); gr.addColorStop(.45, 'rgba(255,205,90,.35)'); gr.addColorStop(1, 'rgba(255,200,80,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+  glow: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(255,170,85,.6)'); gr.addColorStop(.45, 'rgba(255,135,50,.22)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 }); })(),
-  spark: new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }) };
+  spark: new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }) };
 function chestMesh() {
   if (globalThis.HEADLESS) return headlessModel();
   const g = new THREE.Group(), box = (w, h, d, m, x, y, z, parent = g, line = true) => { const me = new THREE.Mesh(cgeo(`cb${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)), m); me.position.set(x, y, z); me.castShadow = true; parent.add(me);
@@ -1137,19 +1147,19 @@ export function updateLoot(dt) {
       const land = f.t > 0.55 && f.t < 0.62 ? 1 - (f.t - 0.55) / 0.07 : 0; /* squash on touchdown */
       const sc = f.t < 0 ? 0.01 : k < 1 ? 0.35 + 0.65 * Math.min(1, k * 1.6) : 1; e.mesh.scale.set(sc * (1 + land * 0.25), sc * (1 - land * 0.25), sc * (1 + land * 0.25)); if (f.t > 0.8) { e.mesh.scale.setScalar(1); e.fly = null; } }
     e.spin += dt; e.mesh.children[0].rotation.y = e.spin; e.mesh.children[0].position.y = 0.5 + Math.sin(e.spin * 2) * 0.08;
-    const pu = e.mesh.userData.pulse; if (pu) { const k = 0.75 + Math.sin(G.time * 5) * 0.25; pu[0].material.opacity = 0.45 + k * 0.25; pu[1].scale.setScalar(0.85 + k * 0.4); } }
+    const pu = e.mesh.userData.pulse; if (pu) { const k = 0.75 + Math.sin(G.time * 5) * 0.25; pu[0].material.opacity = (0.45 + k * 0.25) * (e.mesh.userData.pulseK || 1); pu[1].scale.setScalar(0.85 + k * 0.4); } }
   for (const c of loot.chests) {
     const ud = c.mesh.userData;
     if (c.open) { c.openT += dt; const k = Math.min(1, c.openT / 0.4), back = 1 + 0.12 * Math.sin(Math.min(1, c.openT / 0.6) * Math.PI); // lid swings up with a little overshoot, then settles
       ud.lid.rotation.x = 1.75 * (1 - (1 - k) ** 3) * (c.openT < 0.6 ? back : 1);
       ud.glow.material = ud.glow.material; const gl = Math.max(0, 1 - c.openT / 0.9); ud.glow.scale.setScalar(1 + (1 - gl) * 0.8); ud.glow.visible = gl > 0.01; if (ud.glow.visible) { if (!ud.glowOwn) { ud.glow.material = ud.glow.material.clone(); ud.glowOwn = true; } ud.glow.material.opacity = gl; }
       if (!ud.burst && c.openT < 0.7) { /* a burst of golden light: a column shooting up out of the chest and a ring rushing out along the ground */
-        const M = o => new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+        const M = o => new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 1, 14, 1, true), M(0.7)), ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 36), M(0.8));
         ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; ud.burst = [col, ring]; c.mesh.add(col, ring); }
       if (ud.burst) { const [col, ring] = ud.burst, t = c.openT, a = Math.max(0, 1 - t / 0.7);
-        col.scale.set(1 + t, 0.3 + Math.min(1, t / 0.18) * 6, 1 + t); col.position.y = 0.4 + col.scale.y / 2; col.material.opacity = 0.7 * a;
-        ring.scale.setScalar(0.5 + Math.sqrt(t) * 3.4); ring.material.opacity = 0.8 * a;
+        col.scale.set(1 + t, 0.3 + Math.min(1, t / 0.18) * 6, 1 + t); col.position.y = 0.4 + col.scale.y / 2; col.material.opacity = 0.42 * a;
+        ring.scale.setScalar(0.5 + Math.sqrt(t) * 3.4); ring.material.opacity = 0.5 * a;
         if (a <= 0) { for (const m of ud.burst) { c.mesh.remove(m); m.geometry.dispose(); m.material.dispose(); } ud.burst = false; } }
       ud.halo.visible = c.openT < 0.5; ud.sparks.forEach((sp, i) => { const q = c.openT * 2.2 + i * 0.15; sp.visible = q < 1.6; sp.position.set(Math.sin(i * 2.4) * 0.3 * q, 0.6 + q * 1.1, Math.cos(i * 2.4) * 0.3 * q); sp.scale.setScalar(Math.max(0.01, 1.6 - q)); });
       if (c.openT > 6) c.mesh.scale.setScalar(Math.max(0.01, 1 - (c.openT - 6) * 2)); } // opened chests stay open a while, then shrink away
