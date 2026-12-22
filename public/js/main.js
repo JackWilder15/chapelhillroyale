@@ -1,5 +1,5 @@
 // Chapel Hill Royale: game flow, player controls, camera, storm, HUD
-import { THREE, G, CAROLINA, NAVY, PLAYER_H, rand, pick, clamp, lerp, angleDiff, audioInit, setVolume, sfx, toon, textTexture, busMusic, lobbyMusic } from './core.js';
+import { THREE, G, CAROLINA, NAVY, PLAYER_H, rand, pick, clamp, lerp, angleDiff, audioInit, setVolume, sfx, toon, textTexture, busMusic, windLoop, lobbyMusic } from './core.js';
 import { loadWorld, buildWorld, W, rayWorld, worldToMap, ceilingAt, updateFlag, inPlay, nearestPlay } from './world.js';
 import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBuilds, BUILD_COST, setGridAngle, BUILDSTATE, damagePiece, removePiece } from './builds.js';
 import { STORM_FRAG } from './stormfx.js';
@@ -1334,6 +1334,7 @@ function frame(now) {
   gfxWatch(Math.min(raw, 0.5));
   busMusic((G.phase === 'bus' || G.phase === 'play') && !!G.player?.alive && G.player.state === 'bus');
   lobbyMusic(G.phase === 'menu'); // the home screen's music, on a loop
+  windLoop(G.phase !== 'menu' && !!G.player?.alive && G.player.state === 'fall' && !G.paused); // rushing wind while diving
   setStormTint(G.storm, stormWall.visible && G.phase !== 'menu'); // tint everything outside the safe circle, line at its edge
   updateFlag(G.time); for (const f of (W.flags || [])) f(G.time);
   { const show = G.phase !== 'menu'; for (const c of (W.carMeshes || [])) if (c.visible !== show) c.visible = show; } // no cars on the home-screen streets
