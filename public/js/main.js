@@ -1318,7 +1318,7 @@ function frame(now) {
   gfxWatch(Math.min(raw, 0.5));
   busMusic((G.phase === 'bus' || G.phase === 'play') && !!G.player?.alive && G.player.state === 'bus');
   lobbyMusic(G.phase === 'menu'); // the home screen's music, on a loop
-  { const p = G.player, air = G.phase !== 'menu' && !!p?.alive && !G.paused; windLoop(air && p.state === 'fall' ? 'play' : air && p.state === 'glide' ? 'pause' : 'stop'); } // rushing wind while diving
+  { const p = G.player, air = G.phase !== 'menu' && !!p?.alive && !G.paused; windLoop(air && p.state === 'fall' ? 'dive' : air && p.state === 'glide' ? 'glide' : 'stop'); } // rushing wind while diving
   setStormTint(G.storm, stormWall.visible && G.phase !== 'menu'); // tint everything outside the safe circle, line at its edge
   updateFlag(G.time); for (const f of (W.flags || [])) f(G.time);
   { const show = G.phase !== 'menu'; for (const c of (W.carMeshes || [])) if (c.visible !== show) c.visible = show; } // no cars on the home-screen streets

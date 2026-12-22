@@ -101,16 +101,13 @@ function musicLoop(key, fadeIn, fadeOut) {
   };
 }
 export const busMusic = musicLoop('busmusic', 0.4, 0.5);
-/* skydiving wind: plays while diving, pauses (keeping its place) while the glider is open, carries on from there if you
-   close it and dive again, and starts from the top on your next jump. mode: 'play' | 'pause' | 'stop' */
-export const windLoop = (() => { let cur = null, offset = 0, startAt = 0;
-  return mode => { if (!ac) return; const t = ac.currentTime, on = mode === 'play';
-    if (on && !cur && bufs.wind) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = bufs.wind; src.loop = true;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(SAMPLES.wind[1], t + 0.15); src.connect(g); g.connect(master);
-      src.start(t, offset % bufs.wind.duration); startAt = t - offset; cur = { src, g }; }
-    else if (!on && cur) { const { src, g } = cur; cur = null; offset = mode === 'pause' ? (t - startAt) % bufs.wind.duration : 0;
-      g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.12); src.stop(t + 0.17); }
-    else if (mode === 'stop') offset = 0; }; })();
+/* skydiving wind: full volume while diving, dips to 40% while the glider is open, fades out when you land.
+   mode: 'dive' | 'glide' | 'stop' */
+export const windLoop = (() => { let cur = null, last = 'stop';
+  return mode => { if (!ac || mode === last && (cur || mode === 'stop')) return; const t = ac.currentTime, full = SAMPLES.wind[1];
+    if (mode === 'stop') { if (cur) { const { src, g } = cur; cur = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.15); src.stop(t + 0.2); } last = mode; return; }
+    if (!cur) { if (!bufs.wind) return; const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = bufs.wind; src.loop = true; g.gain.setValueAtTime(0, t); src.connect(g); g.connect(master); src.start(t); cur = { src, g }; }
+    const to = mode === 'glide' ? full * 0.4 : full; cur.g.gain.cancelScheduledValues(t); cur.g.gain.setValueAtTime(cur.g.gain.value, t); cur.g.gain.linearRampToValueAtTime(to, t + 0.3); last = mode; }; })();
 export const lobbyMusic = musicLoop('lobbymusic', 1.2, 0.6);
 /* walking over an item: one of five pops, a different one from last time */
 let lastPop = 0;
