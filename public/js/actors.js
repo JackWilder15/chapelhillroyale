@@ -11,7 +11,7 @@ export const RARITY = [
 // regular guns hit about 20% softer; the Duke AR (special boss drop) is unchanged
 export const WEAPONS = {
   pickaxe: { name: 'Pickaxe', dmg: 20, rate: 1.8, range: 3.4, melee: true },
-  smg: { name: 'SMG', dmg: [13, 14, 15], rate: 11, mag: 30, spread: 0.055, aim: 0.035, reload: 1.9, range: 90, snd: 'smg', ammo: 60, color: 0x37474f },
+  smg: { name: 'SMG', dmg: [13, 14, 15], rate: 11, mag: 30, spread: 0.032, aim: 0.014, reload: 1.9, range: 90, snd: 'smg', ammo: 60, color: 0x37474f },
   dukear: { name: 'Duke AR', dmg: [40, 40, 40, 40], rate: 6.5, mag: 35, spread: 0.024, aim: 0.005, reload: 1.8, range: 260, snd: 'shot', ammo: 150, color: 0x0b2a6f }, // boss drop: better than every AR
   ar: { name: 'Assault Rifle', dmg: [24, 25, 27], rate: 5.5, mag: 30, spread: 0.022, aim: 0.004, reload: 2.1, range: 230, snd: 'shot', ammo: 60, color: 0x2e3b44 },
   shotgun: { name: 'Pump Shotgun', dmg: [8, 8.5, 9], pellets: 9, rate: 0.95, mag: 5, spread: 0.095, aim: 0.075, reload: 3.4, range: 45, snd: 'shotgun', ammo: 10, color: 0x6d4c41 },
@@ -790,7 +790,7 @@ export function damage(t, amt, src, head, hpOnly = false) {
 }
 export function kill(t, src, cause) {
   t.alive = false; t.hp = 0; t.down = false; t.state = 'dead'; t.model.visible = false; t.killer = src;
-  const alive = G.actors.filter(a => a.alive && !a.npc).length; t.place = alive + 1;
+  const alive = G.actors.filter(a => a.alive && !a.npc).length; t.place = Math.min(100, alive + 1);
   if (src && src !== t) src.kills++;
   if (!t.npc) dropAll(t); // the boss drops only his special loot (see npcs.js)
   G.fx.push({ kind: 'poof', pos: t.pos.clone(), t: 0 });

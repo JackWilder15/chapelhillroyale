@@ -442,7 +442,7 @@ function updatePlayer(dt) {
   for (const e of [...loot.items]) if (e.it.kind && Math.abs(e.pos.x - p.pos.x) < 1.6 && Math.abs(e.pos.z - p.pos.z) < 1.6 && Math.abs(e.pos.y - p.pos.y) < 1.6) { if (takeItem(p, e)) sfx('pickup', 0.3); }
 }
 // recoil you can feel: each shot kicks the view up (and a touch sideways), then it springs back. [up, sideways] per weapon
-const RECOIL = { pistol: [0.022, 0.006], smg: [0.012, 0.008], ar: [0.016, 0.006], dukear: [0.014, 0.005], shotgun: [0.06, 0.012], sniper: [0.085, 0.01] };
+const RECOIL = { pistol: [0.022, 0.006], smg: [0.009, 0.0025], ar: [0.016, 0.006], dukear: [0.014, 0.005], shotgun: [0.06, 0.012], sniper: [0.085, 0.01] };
 const punch = { p: 0, y: 0 };
 let kick = 0, crossHTML = null, maxShown = false, roadT = 0, namedRoads = null, reviveT = 0, reviveId = 0, matesT = 0;
 // teams: hold E for 4 s next to a knocked-down teammate to get them back up
@@ -1075,7 +1075,7 @@ function onSnap(m) {
 function onNetEvent(e) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   switch (e[0]) {
-    case 'kill': { const t = byId.get(e[1]), s = byId.get(e[2]) || null; if (t && t.alive) { t.alive = false; t.hp = 0; t.state = 'dead'; t.model.visible = false; t.killer = s || 'storm'; t.place = G.actors.filter(a => a.alive).length + 1; G.fx.push({ kind: 'poof', pos: t.pos.clone(), t: 0 }); G.onKill(t, s); } break; }
+    case 'kill': { const t = byId.get(e[1]), s = byId.get(e[2]) || null; if (t && t.alive) { t.alive = false; t.hp = 0; t.state = 'dead'; t.model.visible = false; t.killer = s || 'storm'; t.place = Math.min(100, G.actors.filter(a => a.alive && !a.npc).length + 1); /* campus characters aren't players */ G.fx.push({ kind: 'poof', pos: t.pos.clone(), t: 0 }); G.onKill(t, s); } break; }
     case 'over': if (G.phase === 'over') break; if (e[2] ? e[2] === G.player.team : e[1] === NET.me) endGame(true); else if (G.teamMode || !G.player.alive) endGame(false); break;
     case 'down': { const t = byId.get(e[1]), s = byId.get(e[2]); if (!t) break; t.down = true; feed(`${esc(s ? s.name : 'The storm')} knocked down ${t === G.player ? '<span class="me">you</span>' : `<b>${esc(t.name)}</b>`}`); if (t === G.player) { buildMode = null; mouseL = false; } break; }
     case 'up': { const t = byId.get(e[1]); if (!t) break; t.down = false; if (t === G.player) banner('Back on your feet!', 'A teammate revived you'); else if (t.team && t.team === G.player.team) feed(`<b>${esc(t.name)}</b> is back up`); break; }
