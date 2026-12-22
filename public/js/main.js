@@ -481,6 +481,12 @@ function updateCamera(dt) {
     const t = p.killer && p.killer.alive ? p.killer : null; const c = t ? t.pos : p.pos;
     const a = G.time * 0.25; camera.position.set(c.x + Math.cos(a) * 9, c.y + 6, c.z + Math.sin(a) * 9); camera.lookAt(c.x, c.y + 1.2, c.z); return;
   }
+  if (G.phase === 'over' && G.won) { /* victory: the camera swings in close and circles you */
+    const t = (performance.now() - G.wonAt) / 1000, c = p.pos, a = p.yaw + 0.6 + t * 0.42, r = 9 - 3.6 * Math.min(1, t / 1.6) ** 2 * (3 - 2 * Math.min(1, t / 1.6));
+    const h = tmp2.set(c.x, c.y + 1.3, c.z), d = tmp.set(Math.sin(a), (0.6 + Math.max(0, 1.2 - t)) / r, Math.cos(a)).normalize(); /* keep the camera on your side of any wall */
+    const hitT = rayWorld(h, d, r + 0.5), rr = Math.max(1.6, Math.min(r, hitT - 0.45));
+    p.model.visible = true; camera.position.copy(h).addScaledVector(d, rr); camera.lookAt(c.x, c.y + 1.15 - 1.5 * Math.min(1, t / 3), c.z); return; /* tilts down as the summary comes up, so you stay in the top half */
+  }
   if (p.state === 'bus') {
     const bp = busPos(bus.t, tmp2);
     const a = p.yaw; camera.position.set(bp.x + Math.sin(a) * 40 * Math.cos(p.pitch * 0.5), bp.y + 12 - p.pitch * 25, bp.z + Math.cos(a) * 40);
@@ -584,6 +590,28 @@ function dmgNumber(pos, amt, cls, who) {
   if (prev) { prev.amt += amt; prev.el.textContent = Math.round(prev.amt); if (cls === 'h' || (cls === 's' && prev.el.className === '')) prev.el.className = cls; return; }
   const el = document.createElement('div'); el.textContent = amt; el.className = cls; dmgLayer.appendChild(el);
   nums.push({ el, who, amt, pos: pos.clone().add(new THREE.Vector3(rand(-.4, .4), 2.2, rand(-.4, .4))), t: 0 }); el.textContent = Math.round(amt);
+}
+/* harvesting: a floating "+10" with the wood icon where the pickaxe landed (bigger and blue on a weak-spot hit) */
+function woodNumber(pos, n, crit) {
+  const el = document.createElement('div'); el.className = 'wd' + (crit ? ' crit' : '');
+  el.innerHTML = ($('wood').querySelector('svg')?.outerHTML || '') + '<b>+' + n + '</b>'; dmgLayer.appendChild(el);
+  nums.push({ el, amt: n, pos: pos.clone().add(new THREE.Vector3(rand(-.2, .2), 0.35, rand(-.2, .2))), t: 0 });
+}
+/* the glowing weak spot on the wall or tree you're harvesting: a bright ring that pulses, facing you */
+const weakMesh = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.22, 'rgba(160,240,255,0.95)'); gr.addColorStop(0.5, 'rgba(60,200,255,0.45)'); gr.addColorStop(1, 'rgba(40,160,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128); x.strokeStyle = 'rgba(255,255,255,0.95)'; x.lineWidth = 7; x.beginPath(); x.arc(64, 64, 38, 0, Math.PI * 2); x.stroke();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, fog: false }));
+  m.visible = false; m.renderOrder = 4; scene.add(m); return m;
+})();
+G.onHarvest = (pt, n, crit) => { woodNumber(pt, n, crit); if (crit) hitT = 0.25, $('hitm').classList.remove('head'); };
+function updateWeak(dt) {
+  const w = G.weak, p = G.player;
+  if (w) { w.t += dt; const gone = w.obj.dead || (w.obj.hp !== undefined && w.obj.hp <= 0) || (w.obj.tree && w.obj.tree.hp <= 0);
+    if (gone || w.t > 6 || !p?.alive || p.item?.id !== 'pickaxe' || p.pos.distanceTo(w.pos) > 9) { G.weak = null; } }
+  weakMesh.visible = !!G.weak;
+  if (G.weak) { weakMesh.position.copy(G.weak.pos); weakMesh.lookAt(tmp.copy(G.weak.pos).add(G.weak.n)); weakMesh.scale.setScalar(Math.min(1, G.weak.t / 0.12) * (1 + Math.sin(G.time * 9) * 0.12)); }
 }
 function updateNums(dt) {
   for (let i = nums.length - 1; i >= 0; i--) {
@@ -717,8 +745,9 @@ function drawBigMap() {
 }
 function updateHud(dt) {
   const p = G.player; if (!p) return;
+  updateWeak(dt);
   hitT -= dt; hurtT -= dt; bannerT -= dt;
-  $('hitm').style.opacity = hitT > 0 ? 1 : 0;
+  $('hitm').style.opacity = hitT > 0 ? Math.min(1, hitT / 0.08) : 0; $('hitm').style.transform = `scale(${1 + Math.max(0, hitT - 0.17) * 5})`;
   $('vig').style.opacity = Math.max(0, hurtT * 1.6) + (p.alive && p.hp < 30 ? 0.35 : 0);
   if (bannerT < 0) $('banner').style.opacity = 0;
   const s = G.storm, out = s && p.state === 'ground' && Math.hypot(p.pos.x - s.cur.x, p.pos.z - s.cur.z) > s.cur.r;
@@ -1052,7 +1081,11 @@ function onNetEvent(e) {
     case 'up': { const t = byId.get(e[1]); if (!t) break; t.down = false; if (t === G.player) banner('Back on your feet!', 'A teammate revived you'); else if (t.team && t.team === G.player.team) feed(`<b>${esc(t.name)}</b> is back up`); break; }
     case 'tr': if (Math.hypot(e[1] - G.player.pos.x, e[3] - G.player.pos.z) < 160) { G.fx.push({ kind: 'tracer', a: V(e[1], e[2], e[3]), b: V(e[4], e[5], e[6]), t: 0 }); { const fa = V(e[1], e[2], e[3]), fd = V(e[4], e[5], e[6]).sub(fa).normalize(); G.fx.push({ kind: 'mflash', pos: fa, dir: fd, t: 0 }); } sfx('shot', 0.35, V(e[1], e[2], e[3])); } break;
     case 'boom': { const pos = V(e[1], e[2], e[3]); G.fx.push({ kind: 'boom', pos, t: 0, r: e[4] }); sfx('boom', 0.9, pos); break; }
-    case 'la': { if (!loot.items.some(q => q.id === e[1])) dropItem(e[2], e[3], e[4], e[5]).id = e[1]; break; }
+    case 'la': { if (loot.items.some(q => q.id === e[1])) break; const d = dropItem(e[2], e[3], e[4], e[5]); d.id = e[1];
+      /* loot from a chest that just opened flies out of it, one item after another, like offline */
+      const c = loot.chests.find(q => q.open && q.openT < 1 && Math.hypot(q.pos.x - e[3], q.pos.z - e[5]) < 4);
+      if (c) { c.flyN = (c.flyN || 0) + 1; d.fly = { fx: c.pos.x, fy: c.pos.y + 0.55, fz: c.pos.z, tx: d.pos.x, ty: d.pos.y, tz: d.pos.z, t: -0.12 - (c.flyN - 1) * 0.09 }; d.pos.set(c.pos.x, c.pos.y + 0.55, c.pos.z); d.mesh.scale.setScalar(0.01); }
+      break; }
     case 'lr': { const it = loot.items.find(q => q.id === e[1]); if (it) removeItem(it); break; }
     case 'co': { const c = loot.chests.find(q => q.id === e[1]); if (c && !c.open) { c.open = true; c.openT = 0; sfx('chest', 0.6, c.pos); } break; }
     case 'storm': banner('Storm is closing in!', 'Get inside the white circle'); break;
@@ -1104,17 +1137,23 @@ function endGame(won) {
   const p = G.player; G.phase = 'over'; G.specCard = false; $('specBar').classList.add('hidden');
   const party = inPartyMatch(); $('againBtn').classList.toggle('hidden', party); $('specBtn').classList.add('hidden'); $('menuBtn').textContent = party ? 'Quit' : 'Main menu'; // a party goes back to the lobby together: no solo "play again"
   if (won && p.slots.some(s => s && s.id === 'jordans') && !cheat()) bump('jordanWins'); // Hooper: Jordan Flu Game
-  if (won) confetti();
+  G.won = !!won && p.alive; G.wonAt = performance.now();
+  if (won) { confetti(9000); sfx('win', 0.6); banner('VICTORY!', "You're king of the hill!"); }
   setTimeout(() => {
     $('overSub').textContent = won ? 'Last one standing' : p.killer === 'storm' || !p.killer ? 'Caught in the storm' : `Eliminated by ${p.killer.name}` + (deptOf(p.killer.name) ? ` · ${/^(Leadership|Athletics|Student Body President)$/.test(deptOf(p.killer.name)) ? deptOf(p.killer.name) : deptOf(p.killer.name) + ' department'}` : '');
     $('overTitle').textContent = won ? '#1 Chapel Hill Royale' : `#${p.place}`;
     if (won) $('overSub').textContent = "You're king of the hill!";
     if (won) $('overTitle').after($('overSub')); else $('overTitle').before($('overSub')); // on a win the line sits under the heading
-    $('stPlace').textContent = fmt(G.time - G.matchStart); $('stKills').textContent = p.kills; $('stDmg').textContent = p.dmgDone;
+    $('stPlace').textContent = fmt(G.time - G.matchStart); $('stRank').textContent = '#' + (won ? 1 : p.place || '?');
+    const acc = p.shots ? Math.round(p.hits / p.shots * 100) : 0;
+    countUp($('stKills'), p.kills); countUp($('stDmg'), Math.round(p.dmgDone)); countUp($('stAcc'), acc, '%'); countUp($('stLong'), Math.round(p.longest), ' m');
+    $('over').classList.toggle('win', !!won);
     $('over').classList.remove('hidden'); $('pause').classList.add('hidden');
     document.exitPointerLock?.();
-  }, won ? 800 : 1600);
+  }, won ? 3600 : 1600); /* a win gets a few seconds of the victory orbit before the summary */
 }
+/* summary numbers roll up from zero */
+function countUp(el, to, unit = '') { const t0 = performance.now(), d = 900; const step = () => { const k = Math.min(1, (performance.now() - t0) / d); el.textContent = Math.round(to * (1 - (1 - k) ** 3)) + unit; if (k < 1) requestAnimationFrame(step); }; step(); }
 function toMenu() {
   if (G.net) { G.net.leave(); G.net = null; }
   G.spec = null; G.specCard = false; $('specBar').classList.add('hidden');

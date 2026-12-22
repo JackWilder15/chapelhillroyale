@@ -132,6 +132,7 @@ export function sfx(kind, vol = 1, pos = null) {
     hurt: ['sawtooth', 200, 90, 0.2, 0.3], break: ['square', 180, 60, 0.18, 0.3],
     elim: ['triangle', 880, 1320, 0.25, 0.3], empty: ['square', 300, 300, 0.03, 0.1],
     jump: ['sine', 300, 500, 0.12, 0.15], heal: ['sine', 500, 800, 0.2, 0.15],
+    crit: ['triangle', 990, 1480, 0.12, 0.32], thunk: ['sine', 150, 62, 0.13, 0.55], win: ['triangle', 523, 1046, 0.5, 0.35],
   }[kind];
   if (!tones) return;
   o.type = tones[0]; o.frequency.setValueAtTime(tones[1], t); o.frequency.exponentialRampToValueAtTime(tones[2], t + tones[3]);

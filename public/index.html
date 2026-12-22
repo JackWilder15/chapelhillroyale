@@ -351,9 +351,10 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 #cross .par{border:2.5px solid transparent;border-radius:50%}
 #cross .par.l{border-left-color:#fff}
 #cross .par.r{border-right-color:#fff}
-#hitm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0}
-#hitm i{position:absolute;left:12px;top:0;width:2px;height:8px;background:#fff;transform-origin:1px 13px}
-#hitm.head i{background:#ffd84a}
+/* hit marker: a bold X around the crosshair that pops in on every hit, red for headshots */
+#hitm{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;opacity:0;pointer-events:none}
+#hitm i{position:absolute;left:15.5px;top:0;width:3px;height:10px;background:#fff;border-radius:1px;transform-origin:1.5px 17px;box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+#hitm.head i{background:#ff3b30}
 #prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:var(--panel);padding:6px 14px;border-radius:10px;font-weight:800}
 #prompt .r{font-weight:900}
 #banner{position:absolute;left:50%;top:15%;transform:translateX(-50%);text-align:center;font-size:30px;text-shadow:0 3px 0 #13294b;white-space:nowrap;transition:opacity .4s}
@@ -368,6 +369,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 body.scoped #cross{display:none}
 #dmgLayer div{position:absolute;font:900 20px Nunito,sans-serif;color:#fff;text-shadow:0 2px 0 #13294b;transform:translate(-50%,-50%)}
 #dmgLayer .s{color:#8fd3ff}#dmgLayer .h{color:#ffd84a;font-size:24px}
+#dmgLayer .wd{display:flex;align-items:center;gap:4px;font-size:22px;color:#ffe2a8}#dmgLayer .wd svg{width:26px;height:20px}#dmgLayer .wd.crit{color:#8ff0ff;font-size:28px}
 #busTip{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);background:var(--panel);padding:10px 18px;border-radius:12px;font-weight:800;font-size:17px}
 </style>
 <div id="hud" class="hidden">
@@ -396,6 +398,7 @@ body.scoped #cross{display:none}
 
 <style>
 .overlay{position:fixed;inset:0;display:grid;place-items:center;z-index:30;background:rgba(19,41,75,.55)}
+#over.win{place-items:end center;padding-bottom:5vh;background:linear-gradient(rgba(19,41,75,0) 30%,rgba(19,41,75,.75))} /* a win: the summary sits low so the victory orbit stays in view */
 .play{font-family:"Luckiest Guy",sans-serif;font-size:34px;padding:14px 46px;background:var(--gold);color:var(--navy);box-shadow:0 6px 0 #b8901e}
 .overlay .card{text-align:center;min-width:min(420px,90vw)}
 .big{font-size:clamp(34px,5.6vw,64px);line-height:1;margin:4px 0 10px;text-shadow:0 4px 0 #13294b}
@@ -406,7 +409,7 @@ body.scoped #cross{display:none}
 #mapOv canvas{width:min(86vh,92vw);height:min(86vh,92vw);border-radius:16px;border:4px solid #fff}
 </style>
 <div id="pause" class="overlay hidden"><div class="card"><div class="big hd">Paused</div><p>Click to jump back in.</p><div class="btns"><button class="play" id="resumeBtn" style="font-size:26px">Resume</button><button class="sec" id="quitBtn">Quit to menu</button></div></div></div>
-<div id="over" class="overlay hidden"><div class="card"><div id="overSub" style="font-weight:800;opacity:.8"></div><div class="big hd" id="overTitle"></div><div class="stats"><div><span id="stPlace"></span><small>Survived</small></div><div><span id="stKills"></span><small>Elims</small></div><div><span id="stDmg"></span><small>Damage</small></div></div><div class="btns"><button class="play" id="againBtn" style="font-size:26px">Play again</button><button class="play hidden" id="specBtn" style="font-size:26px">Spectate</button><button class="sec" id="menuBtn">Main menu</button></div></div></div>
+<div id="over" class="overlay hidden"><div class="card"><div id="overSub" style="font-weight:800;opacity:.8"></div><div class="big hd" id="overTitle"></div><div class="stats"><div><span id="stRank"></span><small>Placement</small></div><div><span id="stKills"></span><small>Elims</small></div><div><span id="stDmg"></span><small>Damage</small></div><div><span id="stAcc"></span><small>Accuracy</small></div><div><span id="stLong"></span><small>Longest hit</small></div><div><span id="stPlace"></span><small>Survived</small></div></div><div class="btns"><button class="play" id="againBtn" style="font-size:26px">Play again</button><button class="play hidden" id="specBtn" style="font-size:26px">Spectate</button><button class="sec" id="menuBtn">Main menu</button></div></div></div>
 <div id="mapOv" class="overlay hidden"><canvas id="bigMap" width="900" height="900"></canvas></div>
 
 <script type="module" src="js/main.js"></script>

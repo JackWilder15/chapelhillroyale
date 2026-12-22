@@ -90,7 +90,7 @@ export function place(s, owner) {
   if (s.type === 'wall') cl.push(s.dir === 0 ? [s.ix - 1, s.iz] : [s.ix, s.iz - 1]);
   p.cells = cl.map(([a, b]) => ck(a, b));
   for (const c of p.cells) { let l = cells.get(c); if (!l) cells.set(c, l = []); l.push(p); }
-  sfx('build', 0.5, g.getWorldPosition(new THREE.Vector3()));
+  { const at = g.getWorldPosition(new THREE.Vector3()); sfx('build', 0.35, at); sfx('thunk', 0.6, at); }
   return p;
 }
 export function damagePiece(p, dmg) {
@@ -112,7 +112,9 @@ export function removePiece(p) {
   G.fx.push({ kind: 'debris', pos: wp, t: 0 });
 }
 export function clearBuilds() { for (const p of [...pieces.values()]) { pieces.delete(p.key); buildGroup.remove(p.g); } cells.clear(); }
-export function updateBuilds(dt) { for (const p of pieces.values()) if (p.g.scale.x < 1) p.g.scale.setScalar(Math.min(1, p.g.scale.x + dt * 6)); }
+/* pop-in: the piece springs up from small, overshoots a touch and settles, in about a quarter second */
+const popIn = k => k >= 1 ? 1 : 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2);
+export function updateBuilds(dt) { for (const p of pieces.values()) if (!p.popped) { const k = Math.min(1, (G.time - p.born) / 0.24); p.g.scale.setScalar(Math.max(0.05, popIn(k))); if (k >= 1) p.popped = true; } }
 
 function rampHeight(p, x, z) {
   const fx = (x - p.ix * GS) / GS, fz = (z - p.iz * GS) / GS;

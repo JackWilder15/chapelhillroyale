@@ -506,7 +506,7 @@ export class Actor {
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.yaw = 0; this.pitch = 0; this.hp = 100; this.shield = 0; this.alive = true;
     this.slots = [{ id: 'pickaxe', r: 0 }, null, null, null, null, null]; this.sel = 0;
-    this.ammo = {}; this.wood = 0; this.kills = 0; this.dmgDone = 0;
+    this.ammo = {}; this.wood = 0; this.kills = 0; this.dmgDone = 0; this.shots = 0; this.hits = 0; this.longest = 0; /* for the end-of-match summary */
     this.state = 'bus'; this.onGround = false; this.standingOn = null;
     this.fireCd = 0; this.reloadT = 0; this.useT = 0; this.aiming = false; this.anim = 0; this.swing = 0;
     this.model = makeCharacter(shirt, undefined, opt); this.model.visible = false; G.scene.add(this.model);
@@ -690,7 +690,19 @@ export function fireWeapon(a, origin, dir, muzzle) {
     const h = castShot(origin, dir, w.range + (a.bot ? 0 : 2.5), a);
     if (h.type === 'actor') { damage(h.actor, w.dmg, a, false); }
     else if (h.type === 'build') { damagePiece(h.piece, 50); a.wood = Math.min(500, a.wood + 5); }
-    else if (h.t < w.range + (a.bot ? 0 : 2.5)) { const breakable = (h.wall && !h.wall.dead && h.wall.hp > 0) || (h.tree && h.tree.tree && h.tree.tree.hp > 0); if (h.wall) damageWall(h.wall, 85); if (h.tree) damageTree(h.tree, 55); if (breakable) a.wood = Math.min(500, a.wood + 8); /* wood only from things that break */ G.fx.push({ kind: 'chip', pos: h.point, t: 0 }); if (!a.bot) sfx('build', 0.3); }
+    else if (h.t < w.range + (a.bot ? 0 : 2.5)) { const breakable = (h.wall && !h.wall.dead && h.wall.hp > 0) || (h.tree && h.tree.tree && h.tree.tree.hp > 0);
+      /* the player's swings can land on a glowing weak spot: double damage, double wood, then it jumps somewhere else */
+      const tgt = h.wall || h.tree, wk = G.weak, crit = !a.bot && !globalThis.HEADLESS && breakable && wk && wk.obj === tgt && h.point.distanceTo(wk.pos) < 0.75;
+      if (h.wall) damageWall(h.wall, 85 * (crit ? 2 : 1)); if (h.tree) damageTree(h.tree, 55 * (crit ? 2 : 1));
+      const gain = breakable ? (crit ? 20 : 10) : 0; if (gain) a.wood = Math.min(500, a.wood + gain); /* wood only from things that break */
+      G.fx.push({ kind: 'chip', pos: h.point, t: 0 }); if (!a.bot) sfx(crit ? 'crit' : 'build', crit ? 0.5 : 0.3);
+      if (!a.bot && gain && !globalThis.HEADLESS) { G.onHarvest?.(h.point, gain, crit);
+        const alive = h.wall ? !h.wall.dead && h.wall.hp > 0 : h.tree.tree.hp > 0; G.weak = null;
+        if (alive) for (let k = 0; k < 8; k++) { /* a fresh spot on the same surface: aim a test ray a little off the hit point and keep it if it lands on the same wall or tree */
+          const tp = h.point.clone().add(new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(h.tree ? rand(-0.15, 0.15) : rand(-0.9, 0.9))); tp.y += rand(-0.5, 0.8);
+          const d2 = tp.sub(origin).normalize(), t2 = rayWorld(origin, d2, w.range + 4), hit = W.rayHit;
+          if (t2 < w.range + 4 && hit && (h.wall ? hit.piece === h.wall : hit === h.tree)) { G.weak = { obj: tgt, pos: origin.clone().addScaledVector(d2, t2 - 0.03), n: d2.clone().negate(), t: 0 }; break; } }
+      } }
     return true;
   }
   if (it.mag <= 0) { startReload(a); if (!a.bot) sfx('empty', 0.4); a.fireCd = 0.25; return false; }
@@ -701,11 +713,12 @@ export function fireWeapon(a, origin, dir, muzzle) {
   let spread = a.aiming ? w.aim : w.spread;
   if (!a.onGround) spread += 0.03; else if (Math.hypot(a.vel.x, a.vel.z) > 1) spread += 0.012;
   if (a.bot) spread += a.botSpread || 0;
-  const n = w.pellets || 1;
+  const n = w.pellets || 1; let landed = false; a.shots++;
   for (let i = 0; i < n; i++) {
     const d = dir.clone(); d.x += rand(-spread, spread); d.y += rand(-spread, spread) * 0.8; d.z += rand(-spread, spread); d.normalize();
     const h = castShot(origin, d, w.range, a);
     const falloff = it.id === 'shotgun' ? clamp(1.25 - h.t / 30, 0.35, 1) : 1;
+    if (h.type === 'actor' && h.actor.alive && !h.actor.npc) { landed = true; a.longest = Math.max(a.longest, Math.hypot(h.actor.pos.x - a.pos.x, h.actor.pos.z - a.pos.z)); }
     if (h.type === 'actor') damage(h.actor, base * falloff * (h.head ? (it.id === 'sniper' ? 1.6 : 1.3) : 1), a, h.head); // headshots: x1.3 (sniper x1.6)
     else if (h.type === 'build') damagePiece(h.piece, base * falloff * (it.id === 'shotgun' ? 1.2 : 1));
     else if (h.tree) damageTree(h.tree, base * falloff * 0.25);
@@ -714,6 +727,7 @@ export function fireWeapon(a, origin, dir, muzzle) {
     if (h.type !== 'actor' && h.t < w.range && i < 4) G.fx.push({ kind: 'puff', pos: h.point, t: 0 });
     if (h.type !== 'actor' && h.t < w.range) bulletHole(h.point, d, h.normal);
   }
+  if (landed) a.hits++;
   if (it.mag <= 0 && (a.ammo[it.id] || 0) > 0) startReload(a);
   return true;
 }
@@ -909,7 +923,7 @@ function itemMesh(it) {
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
   const r = it.r ?? 0;
   if (!it.kind && r >= 1) {
-    const special = r >= 3, H = special ? 18 : r === 2 ? 4.5 : 3; // Special (red) loot throws a tall, bright column of light
+    const special = r >= 2, H = r >= 3 ? 18 : special ? 14 : 3; /* Gold and Special loot throw a tall, bright column of light you can spot from far off */ // Special (red) loot throws a tall, bright column of light
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(special ? 0.25 : 0.05, special ? 0.6 : 0.25, H, 10, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: special ? 0.55 : 0.25, depthWrite: false, blending: special ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide }));
     beam.position.y = H / 2; g.add(beam);
     if (special) {
@@ -1118,8 +1132,10 @@ export function updateLoot(dt) {
   { const k = 0.5 + Math.sin(G.time * 2.4) * 0.18; chestMats.wood.emissiveIntensity = k; chestMats.gold.emissiveIntensity = k + 0.15; } // a slow golden breathing glow
   for (let i = loot.chests.length - 1; i >= 0; i--) { const c = loot.chests[i]; if (c.open && c.openT > 6.5) { lootGroup.remove(c.mesh); loot.chests.splice(i, 1); } }
   for (const e of loot.items) { if (e.fly) { const f = e.fly; f.t += dt; const k = Math.max(0, Math.min(1, f.t / 0.55)), ke = 1 - (1 - k) ** 3; // arc out, land with a little squash
-      e.pos.set(f.fx + (f.tx - f.fx) * ke, f.fy + (f.ty - f.fy) * ke + Math.sin(k * Math.PI) * 1.3, f.fz + (f.tz - f.fz) * ke);
-      const sc = f.t < 0 ? 0.01 : k < 1 ? 0.35 + 0.65 * Math.min(1, k * 1.6) : Math.max(1, 1.18 - (f.t - 0.55) * 1.2); e.mesh.scale.setScalar(sc); if (f.t > 0.75) { e.mesh.scale.setScalar(1); e.fly = null; } }
+      const hop = f.t > 0.55 ? Math.max(0, Math.sin(Math.min(1, (f.t - 0.55) / 0.22) * Math.PI)) * 0.3 : 0; /* one small bounce after landing */
+      e.pos.set(f.fx + (f.tx - f.fx) * ke, f.fy + (f.ty - f.fy) * ke + Math.sin(k * Math.PI) * 1.6 + hop, f.fz + (f.tz - f.fz) * ke);
+      const land = f.t > 0.55 && f.t < 0.62 ? 1 - (f.t - 0.55) / 0.07 : 0; /* squash on touchdown */
+      const sc = f.t < 0 ? 0.01 : k < 1 ? 0.35 + 0.65 * Math.min(1, k * 1.6) : 1; e.mesh.scale.set(sc * (1 + land * 0.25), sc * (1 - land * 0.25), sc * (1 + land * 0.25)); if (f.t > 0.8) { e.mesh.scale.setScalar(1); e.fly = null; } }
     e.spin += dt; e.mesh.children[0].rotation.y = e.spin; e.mesh.children[0].position.y = 0.5 + Math.sin(e.spin * 2) * 0.08;
     const pu = e.mesh.userData.pulse; if (pu) { const k = 0.75 + Math.sin(G.time * 5) * 0.25; pu[0].material.opacity = 0.45 + k * 0.25; pu[1].scale.setScalar(0.85 + k * 0.4); } }
   for (const c of loot.chests) {
@@ -1127,6 +1143,14 @@ export function updateLoot(dt) {
     if (c.open) { c.openT += dt; const k = Math.min(1, c.openT / 0.4), back = 1 + 0.12 * Math.sin(Math.min(1, c.openT / 0.6) * Math.PI); // lid swings up with a little overshoot, then settles
       ud.lid.rotation.x = 1.75 * (1 - (1 - k) ** 3) * (c.openT < 0.6 ? back : 1);
       ud.glow.material = ud.glow.material; const gl = Math.max(0, 1 - c.openT / 0.9); ud.glow.scale.setScalar(1 + (1 - gl) * 0.8); ud.glow.visible = gl > 0.01; if (ud.glow.visible) { if (!ud.glowOwn) { ud.glow.material = ud.glow.material.clone(); ud.glowOwn = true; } ud.glow.material.opacity = gl; }
+      if (!ud.burst && c.openT < 0.7) { /* a burst of golden light: a column shooting up out of the chest and a ring rushing out along the ground */
+        const M = o => new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 1, 14, 1, true), M(0.7)), ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 36), M(0.8));
+        ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; ud.burst = [col, ring]; c.mesh.add(col, ring); }
+      if (ud.burst) { const [col, ring] = ud.burst, t = c.openT, a = Math.max(0, 1 - t / 0.7);
+        col.scale.set(1 + t, 0.3 + Math.min(1, t / 0.18) * 6, 1 + t); col.position.y = 0.4 + col.scale.y / 2; col.material.opacity = 0.7 * a;
+        ring.scale.setScalar(0.5 + Math.sqrt(t) * 3.4); ring.material.opacity = 0.8 * a;
+        if (a <= 0) { for (const m of ud.burst) { c.mesh.remove(m); m.geometry.dispose(); m.material.dispose(); } ud.burst = false; } }
       ud.halo.visible = c.openT < 0.5; ud.sparks.forEach((sp, i) => { const q = c.openT * 2.2 + i * 0.15; sp.visible = q < 1.6; sp.position.set(Math.sin(i * 2.4) * 0.3 * q, 0.6 + q * 1.1, Math.cos(i * 2.4) * 0.3 * q); sp.scale.setScalar(Math.max(0.01, 1.6 - q)); });
       if (c.openT > 6) c.mesh.scale.setScalar(Math.max(0.01, 1 - (c.openT - 6) * 2)); } // opened chests stay open a while, then shrink away
     else { const p = 1 + Math.sin(G.time * 3 + c.pos.x) * 0.06; ud.glow.scale.setScalar(p);
@@ -1134,7 +1158,7 @@ export function updateLoot(dt) {
   }
   // only draw loot near the camera
   const cp = G.camera.position;
-  for (const e of loot.items) { const r = e.indoor ? 40 : 110; e.mesh.visible = Math.abs(e.pos.x - cp.x) < r && Math.abs(e.pos.z - cp.z) < r && (!e.indoor || Math.abs(e.pos.y - cp.y) < 14); }
+  for (const e of loot.items) { const r = e.indoor ? 40 : !e.it.kind && (e.it.r ?? 0) >= 2 ? 240 : 110; e.mesh.visible = Math.abs(e.pos.x - cp.x) < r && Math.abs(e.pos.z - cp.z) < r && (!e.indoor || Math.abs(e.pos.y - cp.y) < 14); }
   for (const c of loot.chests) { const r = c.indoor ? 40 : 150; c.mesh.visible = Math.abs(c.pos.x - cp.x) < r && Math.abs(c.pos.z - cp.z) < r && (!c.indoor || Math.abs(c.pos.y - cp.y) < 14); } // chests inside buildings only draw when you are close
 }
 
