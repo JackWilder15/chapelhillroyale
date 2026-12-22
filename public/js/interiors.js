@@ -32,6 +32,29 @@ export class GeoBuf {
     this.quad(P(L, 1, y0), P(L, -1, y0), P(L, -1, y1), P(L, 1, y1), [dx, 0, dz], [[u1, v0], [u1 + t, v0], [u1 + t, v1], [u1, v1]], col);
     this.quad(P(0, 1, y1), P(L, 1, y1), P(L, -1, y1), P(0, -1, y1), [0, 1, 0], [[0, 0], [0, 0], [0, 0], [0, 0]], col);
   }
+  /* a band running right round a footprint (cornices, belt courses): one closed ring, half outside and half inside the wall line,
+     its corners mitred so neighbouring sides meet edge to edge, never overlapping (overlaps flicker) or leaving a notch */
+  ring(P, y0, y1, t, col) {
+    const n = P.length; if (n < 3) return;
+    let ar = 0; for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; ar += p[0] * q[1] - q[0] * p[1]; }
+    const sgn = ar > 0 ? 1 : -1; // outward normal of edge (dx,dz) is (dz,-dx)*sgn for a counter-clockwise ring
+    const off = d => P.map((p, i) => { const a = P[(i + n - 1) % n], c = P[(i + 1) % n];
+      let e1x = p[0] - a[0], e1z = p[1] - a[1], e2x = c[0] - p[0], e2z = c[1] - p[1]; const l1 = Math.hypot(e1x, e1z) || 1, l2 = Math.hypot(e2x, e2z) || 1; e1x /= l1; e1z /= l1; e2x /= l2; e2z /= l2;
+      const n1x = e1z * sgn, n1z = -e1x * sgn, n2x = e2z * sgn, n2z = -e2x * sgn; let mx = n1x + n2x, mz = n1z + n2z; const ml = Math.hypot(mx, mz);
+      if (ml < 1e-3) { mx = n2x; mz = n2z; } else { mx /= ml; mz /= ml; }
+      const k = Math.min(3, 1 / Math.max(0.33, mx * n2x + mz * n2z)); return [p[0] + mx * d * k, p[1] + mz * d * k]; });
+    const O = off(t / 2), I = off(-t / 2), Y = (q, y) => [q[0], y, q[1]];
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, ex = P[j][0] - P[i][0], ez = P[j][1] - P[i][1], L = Math.hypot(ex, ez) || 1, nx = ez / L * sgn, nz = -ex / L * sgn;
+      const f = (a, b, c, d, N) => { /* wind each face to look along its normal, whichever way round the corners came */
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - b[0], vy = c[1] - b[1], vz = c[2] - b[2];
+        const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+        if (cx * N[0] + cy * N[1] + cz * N[2] < 0) [a, b, c, d] = [d, c, b, a];
+        this.quad(a, b, c, d, N, [[0, 0], [0, 0], [0, 0], [0, 0]], col); };
+      if (sgn > 0) { f(Y(O[i], y0), Y(O[j], y0), Y(O[j], y1), Y(O[i], y1), [nx, 0, nz]); f(Y(I[j], y0), Y(I[i], y0), Y(I[i], y1), Y(I[j], y1), [-nx, 0, -nz]);
+        f(Y(O[i], y1), Y(O[j], y1), Y(I[j], y1), Y(I[i], y1), [0, 1, 0]); f(Y(I[i], y0), Y(I[j], y0), Y(O[j], y0), Y(O[i], y0), [0, -1, 0]); }
+      else { f(Y(O[j], y0), Y(O[i], y0), Y(O[i], y1), Y(O[j], y1), [nx, 0, nz]); f(Y(I[i], y0), Y(I[j], y0), Y(I[j], y1), Y(I[i], y1), [-nx, 0, -nz]);
+        f(Y(O[j], y1), Y(O[i], y1), Y(I[i], y1), Y(I[j], y1), [0, 1, 0]); f(Y(I[j], y0), Y(I[i], y0), Y(O[i], y0), Y(O[j], y0), [0, -1, 0]); } }
+  }
   // axis-aligned-in-local-frame box given 4 world corners at the base
   block(c, y0, y1, col) {
     let ar = 0; for (let i = 0; i < 4; i++) { const p = c[i], q = c[(i + 1) % 4]; ar += p[0] * q[1] - q[0] * p[1]; }

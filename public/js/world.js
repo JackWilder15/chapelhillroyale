@@ -690,13 +690,9 @@ function buildBuildings(map, scene) {
     // stone cornice at the roofline and belt courses between floors (warm cream on brick, white on painted)
     if (b.h > 3.5) {
       const tc = new THREE.Color(stone ? '#ece6da' : brick ? '#efe4cf' : '#ffffff'), nF = Math.max(1, Math.floor(b.h / 4.3));
-      for (let i = 0; i < b.p.length; i++) {
-        const p = b.p[i], q = b.p[(i + 1) % b.p.length];
-        // tiny per-edge offsets so overlapping corner pieces never share a face (no flicker)
-        const j = (i % 3) * 0.015;
-        trim.wall(p[0], p[1], q[0], q[1], b.h - 0.5 - j, b.h + 0.15 + j, 0.8 + j * 2, tc);
-        if (brick && !rows.has(b)) for (let f = 1; f < nF; f++) trim.wall(p[0], p[1], q[0], q[1], f * b.h / nF - 0.12 - j, f * b.h / nF + 0.08 + j, 0.5 + j * 2, tc);
-      }
+      /* one mitred ring per band: corners join cleanly, nothing overlaps, so nothing flickers */
+      trim.ring(b.p, b.h - 0.5, b.h + 0.15, 0.8, tc);
+      if (brick && !rows.has(b)) for (let f = 1; f < nF; f++) trim.ring(b.p, f * b.h / nF - 0.12, f * b.h / nF + 0.08, 0.5, tc);
       if (polyArea(b.p) > 250) { // rooftop units
         let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
         for (let k = 0; k < 2; k++) { const ox = cx + rand(-3, 3), oz = cz + rand(-3, 3); if (!pointInPoly(ox, oz, b.p)) continue; const r = rand(0.9, 1.5); bufs.roof.block([[ox - r, oz - r * 0.7], [ox + r, oz - r * 0.7], [ox + r, oz + r * 0.7], [ox - r, oz + r * 0.7]], b.h, b.h + rand(0.9, 1.4), new THREE.Color('#b7bcc0')); }
