@@ -153,11 +153,14 @@ export function collideBuilds(wpos, r, feet, head, prev) {
 }
 function collideLocal(pos, r, feet, head, pv) {
   const ix = Math.floor(pos.x / GS), iz = Math.floor(pos.z / GS); let hit = false;
+  /* standing on a ramp: a wall whose top is within a step of your feet is the lip where the ramp meets it, so you walk over it */
+  let onRamp = false; for (const p of cells.get(ck(ix, iz)) || []) if (p.type === 'ramp' && Math.abs(rampHeight(p, pos.x, pos.z) + 0.15 - feet) < 0.35) onRamp = true;
+  const clear = onRamp ? 0.75 : 0.3;
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
     const l = cells.get(ck(ix + a, iz + b)); if (!l) continue;
     for (const p of l) {
       if (p.type !== 'wall') continue;
-      const y0 = p.iy * GS, y1 = y0 + GS; if (feet >= y1 - 0.3 || head <= y0) continue;
+      const y0 = p.iy * GS, y1 = y0 + GS; if (feet >= y1 - clear || head <= y0) continue;
       let ax, az, bx, bz;
       if (p.dir === 0) { ax = bx = p.ix * GS; az = p.iz * GS; bz = az + GS; } else { az = bz = p.iz * GS; ax = p.ix * GS; bx = ax + GS; }
       const ex = bx - ax, ez = bz - az, L = ex * ex + ez * ez;
