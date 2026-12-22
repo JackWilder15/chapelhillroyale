@@ -486,8 +486,8 @@ function updateCamera(dt) {
     const a = p.yaw; camera.position.set(bp.x + Math.sin(a) * 40 * Math.cos(p.pitch * 0.5), bp.y + 12 - p.pitch * 25, bp.z + Math.cos(a) * 40);
     camera.lookAt(bp.x - Math.sin(a) * 90, bp.y - 38, bp.z - Math.cos(a) * 90); return; // look past the bus down at campus
   }
-  if (p.state === 'fall' || p.state === 'glide') { dist = 8.2; side = 0; up = 2.7; }
-  else { dist = lerp(lerp(4.0, 2.6, indoorK), 2.4, aimZoom); side = lerp(lerp(0.75, 0.6, indoorK), 0.95, aimZoom); up = lerp(lerp(0.15, 0.4, indoorK), 0.1, aimZoom); }
+  if (p.state === 'fall' || p.state === 'glide') { dist = 9; side = 0; up = 2.7; }
+  else { dist = lerp(lerp(4.6, 2.9, indoorK), 2.4, aimZoom); /* a little further back than before; aiming unchanged */ side = lerp(lerp(0.75, 0.6, indoorK), 0.95, aimZoom); up = lerp(lerp(0.15, 0.4, indoorK), 0.1, aimZoom); }
   pivot = tmp.set(p.pos.x, p.pos.y + 1.65 + up, p.pos.z);
   const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
   const fx = -Math.sin(p.yaw) * cp, fy = sp, fz = -Math.cos(p.yaw) * cp;
@@ -1112,7 +1112,6 @@ $('playBtn').onclick = async () => {
   }
   refreshLocks(); audioInit();
   if (inParty()) { if (isLeader()) partyPlay(); else { const el = $('partyHint'); el.textContent = 'Waiting for the leader to press Play'; } return; } // a party starts together, when the leader says
-  grabMouse(); // now, while the click still counts: after the server check or the matchmaking wait the browser would refuse
   starting = true; let on = false; try { on = G.settings.difficulty !== 'peaceful' && !G.net && await onlineAvailable(); } finally { starting = false; }
   if (on) return startOnline(); // a game server is here: play online
   requestLock(); newMatch(); // ask for the mouse first, while the Play click still counts (Safari is strict about that)
@@ -1237,7 +1236,7 @@ function menuShift() {
 function menuCamera() {
   if (!lobby) buildLobby();
   const ch = lobby.userData.ch, sway = Math.sin(G.time * 0.25) * 0.12, base = MENU_A; // camera looks a little from the left of the character
-  const a = base + sway, r = 9.6, cx = lobby.position.x + Math.sin(a) * r, cz = lobby.position.z + Math.cos(a) * r;
+  const a = base + sway, r = 6.4, cx = lobby.position.x + Math.sin(a) * r, cz = lobby.position.z + Math.cos(a) * r;
   camera.position.set(cx, 2.3, cz);
   const t = new THREE.Vector3(lobby.position.x, 1.9, lobby.position.z);
   // the character stands in the middle of the screen (see menuShift)
