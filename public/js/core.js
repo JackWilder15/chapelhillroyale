@@ -101,7 +101,16 @@ function musicLoop(key, fadeIn, fadeOut) {
   };
 }
 export const busMusic = musicLoop('busmusic', 0.4, 0.5);
-export const windLoop = musicLoop('wind', 0.25, 0.2); /* plays while diving; cut quickly when the glider opens or you land */
+/* skydiving wind: plays while diving, pauses (keeping its place) while the glider is open, carries on from there if you
+   close it and dive again, and starts from the top on your next jump. mode: 'play' | 'pause' | 'stop' */
+export const windLoop = (() => { let cur = null, offset = 0, startAt = 0;
+  return mode => { if (!ac) return; const t = ac.currentTime, on = mode === 'play';
+    if (on && !cur && bufs.wind) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = bufs.wind; src.loop = true;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(SAMPLES.wind[1], t + 0.15); src.connect(g); g.connect(master);
+      src.start(t, offset % bufs.wind.duration); startAt = t - offset; cur = { src, g }; }
+    else if (!on && cur) { const { src, g } = cur; cur = null; offset = mode === 'pause' ? (t - startAt) % bufs.wind.duration : 0;
+      g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.12); src.stop(t + 0.17); }
+    else if (mode === 'stop') offset = 0; }; })();
 export const lobbyMusic = musicLoop('lobbymusic', 1.2, 0.6);
 /* walking over an item: one of five pops, a different one from last time */
 let lastPop = 0;

@@ -338,7 +338,21 @@ export function breakGlass(ob) {
 // ---------------- breakable building walls & roofs ----------------
 // every wall piece / roof of a walk-in building has hit points; at 0 it collapses (geometry and collision removed)
 // a damaged wall piece reddens/darkens as its hit points run out (it keeps its size), then breaks
+/* pieces with no colours of their own (the landmarks' breakable chunks and roof tiles) get a dark-red skin over them that
+   deepens with each hit, so every wall shows it's about to give */
+const DMG_MAT = new THREE.MeshBasicMaterial({ color: 0x5a1408, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+function damageSkin(pc, k) {
+  const ob = pc.obs && pc.obs[0]; if (!ob || !W.scene || globalThis.HEADLESS) return;
+  if (!pc.skin) { let geo, m;
+    if (ob.kind === 'seg') { const L = Math.hypot(ob.bx - ob.ax, ob.bz - ob.az), t = (ob.r || 0.2) * 2 + 0.06; geo = new THREE.BoxGeometry(L + 0.04, ob.y1 - ob.y0 + 0.04, t);
+      m = new THREE.Mesh(geo, DMG_MAT.clone()); m.position.set((ob.ax + ob.bx) / 2, (ob.y0 + ob.y1) / 2, (ob.az + ob.bz) / 2); m.rotation.y = -Math.atan2(ob.bz - ob.az, ob.bx - ob.ax); }
+    else if (ob.kind === 'slab') { geo = new THREE.BoxGeometry(ob.x1 - ob.x0 + 0.04, 0.12, ob.z1 - ob.z0 + 0.04); m = new THREE.Mesh(geo, DMG_MAT.clone()); m.position.set((ob.x0 + ob.x1) / 2, ob.y - 0.02, (ob.z0 + ob.z1) / 2); }
+    else return;
+    m.renderOrder = 3; W.scene.add(m); pc.skin = m; }
+  pc.skin.material.opacity = 0.16 + 0.5 * (1 - k); pc.skin.visible = true;
+}
 function crumble(pc) {
+  if (!(pc.ranges || []).some(([buf]) => buf.geo?.attributes.color)) { damageSkin(pc, Math.max(0, pc.hp / pc.maxHp)); return; }
   const k = Math.max(0, pc.hp / pc.maxHp), sh = 1, tint = [1, 0.55 + 0.45 * k, 0.5 + 0.5 * k], dk = 0.55 + 0.45 * k;
   for (const [buf, s, e] of pc.ranges || []) {
     const g = buf.geo; if (!g) continue;
@@ -385,7 +399,7 @@ export function damageWall(pc, amt, quiet = false) {
   if (!pc.maxHp) pc.maxHp = pc.hp;
   pc.hp -= amt;
   if (pc.hp > 0) { crumble(pc); return false; }
-  pc.dead = true; if (!quiet) W.onBreak?.('w', pc);
+  pc.dead = true; if (!quiet) W.onBreak?.('w', pc); if (pc.skin) { pc.skin.parent?.remove(pc.skin); pc.skin.geometry.dispose(); pc.skin.material.dispose(); pc.skin = null; }
   for (const [buf, s, e] of pc.ranges || []) {
     const g = buf.geo; if (!g) continue; const a = g.attributes.position.array, bx = a[s * 3], by = a[s * 3 + 1], bz = a[s * 3 + 2];
     for (let i = s; i < e; i++) { a[i * 3] = bx; a[i * 3 + 1] = by; a[i * 3 + 2] = bz; }
@@ -1733,6 +1747,7 @@ export function buildGridAngle(map) {
     return ang;
 }
 export function buildWorld(map, scene, hi) {
+  W.scene = scene; /* for damage overlays added later */
   const real = Math.random; let s = 0x2f6b9d1; Math.random = () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   // restart the sequence from a key at each building and each build step: a small difference in one place (text widths,
   // canvas pixels) can't then shift every random choice that comes after it

@@ -597,22 +597,7 @@ function woodNumber(pos, n, crit) {
   el.innerHTML = ($('wood').querySelector('svg')?.outerHTML || '') + '<b>+' + n + '</b>'; dmgLayer.appendChild(el);
   nums.push({ el, amt: n, pos: pos.clone().add(new THREE.Vector3(rand(-.2, .2), 0.35, rand(-.2, .2))), t: 0 });
 }
-/* the glowing weak spot on the wall or tree you're harvesting: a bright ring that pulses, facing you */
-const weakMesh = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.22, 'rgba(160,240,255,0.95)'); gr.addColorStop(0.5, 'rgba(60,200,255,0.45)'); gr.addColorStop(1, 'rgba(40,160,255,0)');
-  x.fillStyle = gr; x.fillRect(0, 0, 128, 128); x.strokeStyle = 'rgba(255,255,255,0.95)'; x.lineWidth = 7; x.beginPath(); x.arc(64, 64, 38, 0, Math.PI * 2); x.stroke();
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, fog: false }));
-  m.visible = false; m.renderOrder = 4; scene.add(m); return m;
-})();
-G.onHarvest = (pt, n, crit) => { woodNumber(pt, n, crit); if (crit) hitT = 0.25, $('hitm').classList.remove('head'); };
-function updateWeak(dt) {
-  const w = G.weak, p = G.player;
-  if (w) { w.t += dt; const gone = w.obj.dead || (w.obj.hp !== undefined && w.obj.hp <= 0) || (w.obj.tree && w.obj.tree.hp <= 0);
-    if (gone || w.t > 6 || !p?.alive || p.item?.id !== 'pickaxe' || p.pos.distanceTo(w.pos) > 9) { G.weak = null; } }
-  weakMesh.visible = !!G.weak;
-  if (G.weak) { weakMesh.position.copy(G.weak.pos); weakMesh.lookAt(tmp.copy(G.weak.pos).add(G.weak.n)); weakMesh.scale.setScalar(Math.min(1, G.weak.t / 0.12) * (1 + Math.sin(G.time * 9) * 0.12)); }
-}
+G.onHarvest = (pt, n) => woodNumber(pt, n, false);
 function updateNums(dt) {
   for (let i = nums.length - 1; i >= 0; i--) {
     const n = nums[i]; n.t += dt; n.pos.y += dt * 1.2;
@@ -745,7 +730,6 @@ function drawBigMap() {
 }
 function updateHud(dt) {
   const p = G.player; if (!p) return;
-  updateWeak(dt);
   hitT -= dt; hurtT -= dt; bannerT -= dt;
   $('hitm').style.opacity = hitT > 0 ? Math.min(1, hitT / 0.08) : 0; $('hitm').style.transform = `scale(${1 + Math.max(0, hitT - 0.17) * 5})`;
   $('vig').style.opacity = Math.max(0, hurtT * 1.6) + (p.alive && p.hp < 30 ? 0.35 : 0);
@@ -1160,7 +1144,7 @@ function toMenu() {
   G.phase = 'menu'; if (lobby) lobby.visible = true; stormWall.visible = false; $('over').classList.add('hidden'); $('hud').classList.add('hidden'); $('menu').classList.remove('hidden');
   document.exitPointerLock?.(); showGhost(null);
 }
-$('againBtn').onclick = () => { audioInit(); G.net?.leave(); G.net = null; $('playBtn').click(); };
+$('againBtn').onclick = () => { audioInit(); toMenu(); $('playBtn').click(); }; /* leave the finished match and go straight to the joining countdown, like the first Play */
 $('menuBtn').onclick = toMenu; $('specLobby').onclick = toMenu;
 $('specPrev').onclick = () => specStep(-1); $('specNext').onclick = () => specStep(1);
 addEventListener('keydown', e => { if (!G.spec || G.player?.alive || G.phase === 'over') return; if (e.code === 'ArrowRight' || e.code === 'KeyD') specStep(1); else if (e.code === 'ArrowLeft' || e.code === 'KeyA') specStep(-1); });
@@ -1334,7 +1318,7 @@ function frame(now) {
   gfxWatch(Math.min(raw, 0.5));
   busMusic((G.phase === 'bus' || G.phase === 'play') && !!G.player?.alive && G.player.state === 'bus');
   lobbyMusic(G.phase === 'menu'); // the home screen's music, on a loop
-  windLoop(G.phase !== 'menu' && !!G.player?.alive && G.player.state === 'fall' && !G.paused); // rushing wind while diving
+  { const p = G.player, air = G.phase !== 'menu' && !!p?.alive && !G.paused; windLoop(air && p.state === 'fall' ? 'play' : air && p.state === 'glide' ? 'pause' : 'stop'); } // rushing wind while diving
   setStormTint(G.storm, stormWall.visible && G.phase !== 'menu'); // tint everything outside the safe circle, line at its edge
   updateFlag(G.time); for (const f of (W.flags || [])) f(G.time);
   { const show = G.phase !== 'menu'; for (const c of (W.carMeshes || [])) if (c.visible !== show) c.visible = show; } // no cars on the home-screen streets

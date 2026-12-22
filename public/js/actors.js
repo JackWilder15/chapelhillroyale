@@ -699,20 +699,12 @@ export function fireWeapon(a, origin, dir, muzzle) {
     a.fireCd = 1 / w.rate; a.swing = 1; sfx('swing', a.bot ? 0.3 : 0.5, a.pos);
     const h = castShot(origin, dir, w.range + (a.bot ? 0 : 2.5), a);
     if (h.type === 'actor') { damage(h.actor, w.dmg, a, false); }
-    else if (h.type === 'build') { damagePiece(h.piece, 50); a.wood = Math.min(500, a.wood + 5); }
+    else if (h.type === 'build') { damagePiece(h.piece, 38); a.wood = Math.min(500, a.wood + 5); } /* 4 swings to break a build */
     else if (h.t < w.range + (a.bot ? 0 : 2.5)) { const breakable = (h.wall && !h.wall.dead && h.wall.hp > 0) || (h.tree && h.tree.tree && h.tree.tree.hp > 0);
-      /* the player's swings can land on a glowing weak spot: double damage, then it jumps somewhere else */
-      const tgt = h.wall || h.tree, wk = G.weak, crit = !a.bot && !globalThis.HEADLESS && breakable && wk && wk.obj === tgt && h.point.distanceTo(wk.pos) < 0.75;
-      if (h.wall) damageWall(h.wall, 85 * (crit ? 2 : 1)); if (h.tree) damageTree(h.tree, 55 * (crit ? 2 : 1));
-      const gain = breakable ? 10 : 0; /* always +10 wood; a weak spot just breaks it faster */ if (gain) a.wood = Math.min(500, a.wood + gain); /* wood only from things that break */
-      G.fx.push({ kind: 'chip', pos: h.point, t: 0 }); if (!a.bot) sfx(crit ? 'crit' : 'build', crit ? 0.5 : 0.3);
-      if (!a.bot && gain && !globalThis.HEADLESS) { G.onHarvest?.(h.point, gain, crit);
-        const alive = h.wall ? !h.wall.dead && h.wall.hp > 0 : h.tree.tree.hp > 0; G.weak = null;
-        if (alive) for (let k = 0; k < 8; k++) { /* a fresh spot on the same surface: aim a test ray a little off the hit point and keep it if it lands on the same wall or tree */
-          const tp = h.point.clone().add(new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(h.tree ? rand(-0.15, 0.15) : rand(-0.9, 0.9))); tp.y += rand(-0.5, 0.8);
-          const d2 = tp.sub(origin).normalize(), t2 = rayWorld(origin, d2, w.range + 4), hit = W.rayHit;
-          if (t2 < w.range + 4 && hit && (h.wall ? hit.piece === h.wall : hit === h.tree)) { G.weak = { obj: tgt, pos: origin.clone().addScaledVector(d2, t2 - 0.03), n: d2.clone().negate(), t: 0 }; break; } }
-      } }
+      if (h.wall) damageWall(h.wall, 65); if (h.tree) damageTree(h.tree, 55); /* about 4 swings to bring down a wall */
+      const gain = breakable ? 10 : 0; if (gain) a.wood = Math.min(500, a.wood + gain); /* always +10 wood; wood only from things that break */
+      G.fx.push({ kind: 'chip', pos: h.point, t: 0 }); if (!a.bot) sfx('build', 0.3);
+      if (!a.bot && gain && !globalThis.HEADLESS) G.onHarvest?.(h.point, gain); }
     return true;
   }
   if (it.mag <= 0) { startReload(a); if (!a.bot) sfx('empty', 0.4); a.fireCd = 0.25; return false; }
