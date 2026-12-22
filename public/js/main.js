@@ -1112,6 +1112,7 @@ $('playBtn').onclick = async () => {
   }
   refreshLocks(); audioInit();
   if (inParty()) { if (isLeader()) partyPlay(); else { const el = $('partyHint'); el.textContent = 'Waiting for the leader to press Play'; } return; } // a party starts together, when the leader says
+  grabMouse(); // now, while the click still counts: after the server check or the matchmaking wait the browser would refuse
   starting = true; let on = false; try { on = G.settings.difficulty !== 'peaceful' && !G.net && await onlineAvailable(); } finally { starting = false; }
   if (on) return startOnline(); // a game server is here: play online
   requestLock(); newMatch(); // ask for the mouse first, while the Play click still counts (Safari is strict about that)
