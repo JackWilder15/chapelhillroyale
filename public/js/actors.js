@@ -14,7 +14,7 @@ export const WEAPONS = {
   smg: { name: 'SMG', dmg: [13, 14, 15], rate: 11, mag: 30, spread: 0.032, aim: 0.014, reload: 1.9, range: 90, snd: 'smg', ammo: 60, color: 0x37474f },
   dukear: { name: 'Duke AR', dmg: [40, 40, 40, 40], rate: 6.5, mag: 35, spread: 0.024, aim: 0.005, reload: 1.8, range: 260, snd: 'shot', ammo: 150, color: 0x0b2a6f }, // boss drop: better than every AR
   ar: { name: 'Assault Rifle', dmg: [24, 25, 27], rate: 5.5, mag: 30, spread: 0.022, aim: 0.004, reload: 2.1, range: 230, snd: 'shot', ammo: 60, color: 0x2e3b44 },
-  shotgun: { name: 'Pump Shotgun', dmg: [8, 8.5, 9], pellets: 9, rate: 0.95, mag: 5, spread: 0.095, aim: 0.075, reload: 3.4, range: 45, snd: 'shotgun', ammo: 10, color: 0x6d4c41 },
+  shotgun: { name: 'Pump Shotgun', dmg: [8, 8.5, 9], pellets: 9, rate: 0.95, mag: 5, spread: 0.062, aim: 0.045, reload: 3.4, range: 45, snd: 'shotgun', ammo: 10, color: 0x6d4c41 },
   sniper: { name: 'Bolt Sniper', dmg: [70, 75, 80], rate: 0.45, mag: 1, spread: 0.12, aim: 0, reload: 2.3, range: 700, snd: 'sniper', ammo: 6, color: 0x1b2631, scope: true },
 };
 export const USES = {
