@@ -5,6 +5,7 @@ import { THREE, toon, textTexture } from './core.js';
 import { pointInPoly, addCircle, addSlab, addPoly } from './world.js';
 
 export const FRATS = ['Sigma Chi', 'Pi Kappa Alpha', 'Alpha Epsilon Pi', 'Sigma Nu', 'Sigma Alpha Epsilon'];
+export const STREET_FRATS = { 'Delta Kappa Epsilon': 'West Cameron Avenue', 'Beta Theta Pi': 'South Columbia Street' };
 
 const nearestOn = (pts, x, z) => {
   let best = 1e9, out = pts[0];
@@ -40,6 +41,14 @@ export function prepFrats(map) {
     const F = courtFacade(b, road); if (!F) continue;
     b.e = [[F.mx, F.mz]]; b.frat = F; out[n] = { b, F };
     b._signs = 99; // no building-name sign over the door: the Greek letters on the white entablature say who lives here
+  }
+  /* houses off the court, each turned to face its own street (the nearest stretch of it) */
+  for (const [n, street] of Object.entries(STREET_FRATS)) {
+    const b = map.buildings.find(q => q.n === n); if (!b) continue;
+    let cx = 0, cz = 0; for (const [x, z] of b.p) { cx += x; cz += z; } cx /= b.p.length; cz /= b.p.length;
+    let best = null, bd = 1e9; for (const r of map.roads) if (r.n === street && r.p.length > 1) { const [px, pz] = nearestOn(r.p, cx, cz), d = Math.hypot(px - cx, pz - cz); if (d < bd) { bd = d; best = r.p; } }
+    if (!best) continue; const F = courtFacade(b, best); if (!F) continue;
+    b.e = [[F.mx, F.mz]]; b.frat = F; out[n] = { b, F }; b._signs = 99; b.wallC ||= '#8a4230'; /* red brick, like the photos */
   }
   return out;
 }
@@ -102,6 +111,12 @@ export const FRAT_STYLES = {
   'Sigma Alpha Epsilon': { letters: 'ΣΑΕ', portico: { w: 4.2, cols: 2, d: 2.6, balcony: true }, sidePorch: true, dormers: 1, chimneys: 1, shutters: true, door: 0x2d2a28, benches: true, wall: true },
   'Alpha Epsilon Pi': { letters: 'ΑΕΠ', fullPorch: true, dormers: 3, chimneys: 0, shutters: false, door: 0x8fc0e0, benches: false, steps: false, wall: true, doorUp: 0.9 },
   'Sigma Chi': { letters: 'ΣΧ', tallPortico: true, dormers: 0, chimneys: 2, shutters: false, door: 0xf6f4ee, benches: true, lowRoof: true },
+  /* DKE: a two-storey portico of four white columns under a pediment, D·K·E on the frieze, a railed balcony over a fanlit door,
+     a dark slate roof with three arched dormers, a white side porch, benches either side of the walk */
+  'Delta Kappa Epsilon': { letters: 'D·K·E', tallPortico: { cols: 4, wf: 0.36, pediment: true, balcony: true }, sidePorch: true, dormers: 3, archDormers: true, chimneys: 1, shutters: false, door: 0xf6f4ee, benches: true },
+  /* Beta Theta Pi: a long two-storey portico of six white columns with a railed roof deck, ΒΘΠ over the middle, black shutters,
+     a row of five dormers on a slate roof, two chimneys */
+  'Beta Theta Pi': { letters: 'ΒΘΠ', tallPortico: { cols: 6, wf: 0.78, roofRail: true }, dormers: 5, chimneys: 2, shutters: true, door: 0xf6f4ee, benches: false },
   'Pi Kappa Alpha': { letters: 'ΠΚΑ', portico: { w: 3.6, cols: 2, d: 2.2, balcony: false }, dormers: 3, chimneys: 2, shutters: true, arches: true, door: 0x1d2623, benches: true, wall: true },
 };
 export function buildFratHouse(scene, b, F, windows, st, { addRealWindow, hipRoofPoly }) {
@@ -133,10 +148,19 @@ export function buildFratHouse(scene, b, F, windows, st, { addRealWindow, hipRoo
     for (let k = 0; k < 5; k++) { box(pw - 0.4 - k * 0.05, 0.18, 0.42, 0xb9b5ad, 0, DK - 0.09 - k * 0.18, d + 0.21 + k * 0.42); const sw = (pw - 0.4 - k * 0.05) / 2; solid(-sw, sw, d + k * 0.42, d + 0.42 + k * 0.42, 0, DK - k * 0.18); } // steps down from the deck, each one walkable
     for (const sx of [-1, 1]) { box(0.6, DK + 0.2, 2.3, 0x9fa3a6, sx * (pw / 2 - 0.1), (DK + 0.2) / 2, d + 1.15); const [wx, wz] = toW(sx * (pw / 2 - 0.1), d + 1.15); addCircle(wx, wz, 0.5, DK + 0.2); } // grey cheek walls
     for (const sx of [-1, 1]) { const bx = sx * (pw / 2 + 2.6); box(3.4, 0.12, 0.9, WOOD, bx, DK + 0.75, 1.3); box(3.4, 0.7, 0.1, WOOD, bx, DK + 1.15, 0.85); for (const e of [-1.5, 1.5]) box(0.12, 0.75, 0.8, WOOD, bx + e, DK + 0.37, 1.3); } }
-  if (st.tallPortico) { const w = Math.min(L * 0.42, 11), d = 3.2, CH = H - 0.6; // two-storey portico: four tall columns to the cornice
-    for (const x of [-w / 2 + 0.3, -w / 6, w / 6, w / 2 - 0.3]) col(x, d, CH); for (const x of [-w / 2 + 0.3, w / 2 - 0.3]) box(0.5, CH, 0.3, WHITE, x, CH / 2, 0.2); // pilasters
+  if (st.tallPortico) { const tp = typeof st.tallPortico === 'object' ? st.tallPortico : {}, nc = tp.cols || 4, w = Math.min(L * (tp.wf || 0.42), nc > 4 ? 20 : 11), d = 3.2, CH = H - 0.6; // two-storey portico: tall columns to the cornice
+    for (let k = 0; k < nc; k++) col(-w / 2 + 0.3 + k * (w - 0.6) / (nc - 1), d, CH); for (const x of [-w / 2 + 0.3, w / 2 - 0.3]) box(0.5, CH, 0.3, WHITE, x, CH / 2, 0.2); // pilasters
     box(w + 0.6, 0.9, d + 0.6, WHITE, 0, CH + 0.55, d / 2); box(w + 1, 0.3, d + 1.2, 0xb5b0a6, 0, 0.15, d / 2 + 0.3);
-    letters(st.letters, CH + 0.55, d + 0.32, 1.8); slab(-w / 2 - 0.3, w / 2 + 0.3, 0, d + 0.3, CH + 1.0);
+    letters(st.letters, CH + 0.55, d + 0.32, st.letters.length > 3 ? 2.4 : 1.8); slab(-w / 2 - 0.3, w / 2 + 0.3, 0, d + 0.3, CH + 1.0);
+    if (tp.pediment) { /* a white triangular gable over the columns, its face set back a touch, with a cornice along its sloping edges */
+      const sh = new THREE.Shape([new THREE.Vector2(-w / 2 - 0.4, 0), new THREE.Vector2(w / 2 + 0.4, 0), new THREE.Vector2(0, Math.min(2.6, w * 0.28))]);
+      const ped = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d + 0.7, bevelEnabled: false }), toon(WHITE)); ped.position.set(0, CH + 1.0, -0.1); g.add(ped);
+      const tri = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-w / 2 + 0.2, 0.25), new THREE.Vector2(w / 2 - 0.2, 0.25), new THREE.Vector2(0, Math.min(2.6, w * 0.28) - 0.35)])), toon(0xe9e6de)); tri.position.set(0, CH + 1.0, d + 0.61); g.add(tri);
+      const roofP = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-w / 2 - 0.6, -0.05), new THREE.Vector2(w / 2 + 0.6, -0.05), new THREE.Vector2(0, Math.min(2.6, w * 0.28) + 0.2)]), { depth: d + 0.9, bevelEnabled: false }), toon(0x3d4650));
+      roofP.position.set(0, CH + 1.05, -0.2); roofP.scale.set(1, 1, 1); g.add(roofP); ped.position.z = -0.05; }
+    if (tp.balcony) { /* a small railed balcony on the second floor between the middle columns, over the door */
+      const bw = 3.4, by = PH + 0.15; box(bw, 0.22, 1.3, WHITE, 0, by, 0.65); rail(-bw / 2, bw / 2, 1.25, 1.25, by + 0.1); rail(-bw / 2, -bw / 2, 0.05, 1.25, by + 0.1); rail(bw / 2, bw / 2, 0.05, 1.25, by + 0.1); slab(-bw / 2, bw / 2, 0, 1.3, by + 0.11); }
+    if (tp.roofRail) { /* a railing round the flat portico roof */ const y = CH + 1.0; rail(-w / 2 - 0.2, w / 2 + 0.2, d + 0.2, d + 0.2, y); rail(-w / 2 - 0.2, -w / 2 - 0.2, 0, d + 0.2, y); rail(w / 2 + 0.2, w / 2 + 0.2, 0, d + 0.2, y); }
     for (let k = 0; k < 3; k++) box(3.2, 0.18, 0.45, 0xa8a49b, 0, 0.09 + k * 0.18, d + 1.1 + (2 - k) * 0.45); }
   if (st.sidePorch) { const x0 = -L / 2 - 3.2, d = 3.0; for (const z of [0.4, d]) col(x0 + 0.3, z, PH); box(3.4, 0.5, d + 0.6, WHITE, -L / 2 - 1.5, PH + 0.5, d / 2); rail(x0, -L / 2, d + 0.25, d + 0.25, PH + 0.75); rail(x0, x0, 0, d + 0.25, PH + 0.75); slab(x0 - 0.1, -L / 2, -0.2, d + 0.35, PH + 0.75); }
   // door with a white surround and fanlight
@@ -159,7 +183,8 @@ export function buildFratHouse(scene, b, F, windows, st, { addRealWindow, hipRoo
   const nD = st.dormers || 0;
   for (let k = 0; k < nD; k++) { const x = nD === 1 ? -L * 0.18 : (k - (nD - 1) / 2) * Math.min(5, L / nD), z = -1.4;
     box(1.7, 2.0, 2.2, WHITE, x, H + 1.1, z); const r = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 1.35, 0.9, 4, 1), toon(0x4f5862)); r.rotation.y = Math.PI / 4; r.scale.set(1, 1, 1.5); r.position.set(x, H + 2.55, z); g.add(r);
-    const [ax, az] = toW(x - 0.5, z + 1.12), [bx, bz] = toW(x + 0.5, z + 1.12); addRealWindow(scene, ax, az, bx, bz, H + 0.55, H + 1.75, { backing: true, nx: F.nx, nz: F.nz }); }
+    const [ax, az] = toW(x - 0.5, z + 1.12), [bx, bz] = toW(x + 0.5, z + 1.12); addRealWindow(scene, ax, az, bx, bz, H + 0.55, H + 1.75, { backing: true, nx: F.nx, nz: F.nz });
+    if (st.archDormers) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 18, 1, false, -Math.PI / 2, Math.PI), toon(WHITE)); a.rotation.set(-Math.PI / 2, 0, 0); a.position.set(x, H + 1.78, z + 1.14); g.add(a); } }
   for (let k = 0; k < (st.chimneys || 0); k++) { const x = st.chimneys === 1 ? -L * 0.35 : (k ? 1 : -1) * (L / 2 - 1.4); box(1.3, 3.2, 1.1, BRICK, x, H + 1.9, -3.4); box(1.5, 0.25, 1.3, 0x6e3324, x, H + 3.55, -3.4); }
   // front deck benches either side of the steps, and a low stone retaining wall at the front of the yard
   if (st.benches) for (const s of [-1, 1]) { const bx = s * (st.fullPorch ? L * 0.32 : 4.2), bz = st.fullPorch ? 4.2 : 1.6; box(3.2, 0.12, 0.9, WOOD, bx, 0.75, bz); box(3.2, 0.7, 0.1, WOOD, bx, 1.15, bz - 0.45); for (const e of [-1.4, 1.4]) box(0.12, 0.75, 0.8, WOOD, bx + e, 0.37, bz); }
