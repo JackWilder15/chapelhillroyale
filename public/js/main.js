@@ -5,7 +5,7 @@ import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBui
 import { STORM_FRAG } from './stormfx.js';
 import { initInventory, toggleInventory, invOpen, cardCol } from './inventory.js';
 import { itemPic } from './itempics.js';
-import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, placeChest, removeItem, throwGrenade, updateGrenades, clearGrenades, tickHoles, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
+import { lootGroup, SKIN_TONES, makeCharacter, Actor, physics, animate, fireWeapon, gunTip, startReload, tickWeapon, tickUse, takeItem, openChest, loot, spawnLoot, tickRegen, castShot, deployGlider, stowGlider, SPECIALS, updateLoot, dropItem, placeChest, removeItem, throwGrenade, updateGrenades, clearGrenades, tickHoles, THROWS, WEAPONS, USES, RARITY, itemName, kill, damage, randomWeapon } from './actors.js';
 import { makeBots, updateBot, RMP, deptOf, nameTag } from './bots.js';
 import { PHASES, newStorm as newStormRules, stepStorm, newBus, busPos as busPosR, busOverMap as busOverMapR, leaveBus } from './match.js';
 import { buildGridAngle } from './world.js';
@@ -463,7 +463,7 @@ function updateCamera(dt) {
   if (!p) return;
   const zoomT = p.aiming ? 1 : 0; aimZoom = lerp(aimZoom, zoomT, Math.min(1, dt * 12));
   const sniper = p.item?.id === 'sniper' && aimZoom > 0.6;
-  $('scope').style.display = sniper ? 'block' : 'none';
+  $('scope').style.display = sniper ? 'block' : 'none'; document.body.classList.toggle('scoped', sniper);
   p.model.visible = p.alive && p.state !== 'bus' && !sniper;
   // indoors (a ceiling overhead): pull the camera in, lift it a little and widen the view
   const inBell = p.alive && p.state === 'ground' && W.bellIn && W.bellIn(p.pos.x, p.pos.z, p.pos.y);
@@ -507,6 +507,22 @@ function updateCamera(dt) {
 const fxGroup = new THREE.Group(); scene.add(fxGroup);
 const puffGeo = new THREE.SphereGeometry(0.25, 6, 4), cubeGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3);
 const puffMat = new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0.8 });
+/* muzzle flash: a spiky cartoon star facing out of the barrel, two flame petals along it and a soft glow, all additive; shared, never disposed */
+const FLASH = (() => {
+  const add = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const star = (n, r0, r1) => { const sh = new THREE.Shape(); for (let k = 0; k <= n * 2; k++) { const a = k / (n * 2) * Math.PI * 2, r = k % 2 ? r0 : r1; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(r, 0); } return new THREE.ShapeGeometry(sh); };
+  const petal = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.09, -0.12), new THREE.Vector2(0, -0.55), new THREE.Vector2(-0.09, -0.12)])); petal.rotateX(Math.PI / 2); /* lies along -z */
+  const glow = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(0.35, 'rgba(255,190,80,0.55)'); gr.addColorStop(1, 'rgba(255,140,40,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  return { outer: star(7, 0.09, 0.3), inner: star(5, 0.05, 0.16), petal, mO: add(0xff9a2e), mI: add(0xfff4c0), mP: add(0xffc14d),
+    mG: new THREE.SpriteMaterial({ map: glow, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }) };
+})();
+const FLASH_SIZE = { smg: 0.95, ar: 1.15, dukear: 1.15, shotgun: 1.7, sniper: 1.9 };
+function makeFlash(size) {
+  const g = new THREE.Group(), o = new THREE.Mesh(FLASH.outer, FLASH.mO), i = new THREE.Mesh(FLASH.inner, FLASH.mI); i.position.z = -0.005;
+  g.add(o, i); for (const r of [0, Math.PI / 2]) { const p = new THREE.Mesh(FLASH.petal, FLASH.mP); p.rotation.z = r; g.add(p); }
+  const s = new THREE.Sprite(FLASH.mG); s.scale.setScalar(1.1); g.add(s);
+  g.rotation.z = Math.random() * Math.PI; g.userData.s = size * (0.85 + Math.random() * 0.3); g.scale.setScalar(g.userData.s); g.renderOrder = 5; return g;
+}
 function updateFx(dt) {
   tickHoles(dt);
   for (let i = G.fx.length - 1; i >= 0; i--) {
@@ -533,9 +549,17 @@ function updateFx(dt) {
         f.balls = []; for (let k = 0; k < 9; k++) { const d = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8 + 0.1, Math.random() - 0.5).normalize(), b = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), M(0xffa01f)); b.userData = { d, s: 0.45 + Math.random() * 0.4, sp: 0.5 + Math.random() * 0.5 }; f.obj.add(b); f.balls.push(b); }
         f.ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40), M(0xfff1c2, 0.8)); f.ring.rotation.x = -Math.PI / 2; f.ring.position.y = -0.06; f.obj.add(f.ring);
         f.sparks = []; for (let k = 0; k < 12; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.5), M(0xffe14d)); s.userData.v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 + 0.2, Math.random() - 0.5).normalize().multiplyScalar(9 + Math.random() * 6); f.obj.add(s); f.sparks.push(s); }
+      } else if (f.kind === 'mflash') {
+        const a = f.actor, size = FLASH_SIZE[f.id] || 0.9;
+        if (a) { const tip = a.model && a.model.visible && a.model.userData.gun && gunTip(a);
+          if (!tip || a.pos.distanceToSquared(camera.position) > 150 * 150) { G.fx.splice(i, 1); continue; }
+          f.obj = makeFlash(size); f.obj.position.copy(tip); a.model.userData.gun.add(f.obj); /* rides on the gun */
+        } else { f.obj = makeFlash(size); f.obj.position.copy(f.pos); f.obj.lookAt(f.pos.clone().sub(f.dir)); fxGroup.add(f.obj); }
+        continue;
       } else { f.obj = new THREE.Mesh(puffGeo, puffMat); f.obj.position.copy(f.pos); }
       fxGroup.add(f.obj);
     }
+    if (f.kind === 'mflash') { const k = f.t / 0.06; f.obj.scale.setScalar(f.obj.userData.s * (1 + 0.35 * Math.max(0, Math.min(1, k)))); f.obj.visible = k < 1; if (k >= 1) { f.obj.parent?.remove(f.obj); G.fx.splice(i, 1); } continue; }
     const life = { tracer: 0.07, puff: 0.3, chip: 0.25, poof: 0.9, debris: 0.7, boom: 1.1, shards: 0.8 }[f.kind];
     if (f.kind === 'boom') { const t = f.t, R = f.r, pop = x => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2); // ease-out with a springy overshoot
       // comic burst: snaps open, wobbles, faces the camera, then shrinks away
@@ -1026,7 +1050,7 @@ function onNetEvent(e) {
     case 'over': if (G.phase === 'over') break; if (e[2] ? e[2] === G.player.team : e[1] === NET.me) endGame(true); else if (G.teamMode || !G.player.alive) endGame(false); break;
     case 'down': { const t = byId.get(e[1]), s = byId.get(e[2]); if (!t) break; t.down = true; feed(`${esc(s ? s.name : 'The storm')} knocked down ${t === G.player ? '<span class="me">you</span>' : `<b>${esc(t.name)}</b>`}`); if (t === G.player) { buildMode = null; mouseL = false; } break; }
     case 'up': { const t = byId.get(e[1]); if (!t) break; t.down = false; if (t === G.player) banner('Back on your feet!', 'A teammate revived you'); else if (t.team && t.team === G.player.team) feed(`<b>${esc(t.name)}</b> is back up`); break; }
-    case 'tr': if (Math.hypot(e[1] - G.player.pos.x, e[3] - G.player.pos.z) < 160) { G.fx.push({ kind: 'tracer', a: V(e[1], e[2], e[3]), b: V(e[4], e[5], e[6]), t: 0 }); sfx('shot', 0.35, V(e[1], e[2], e[3])); } break;
+    case 'tr': if (Math.hypot(e[1] - G.player.pos.x, e[3] - G.player.pos.z) < 160) { G.fx.push({ kind: 'tracer', a: V(e[1], e[2], e[3]), b: V(e[4], e[5], e[6]), t: 0 }); { const fa = V(e[1], e[2], e[3]), fd = V(e[4], e[5], e[6]).sub(fa).normalize(); G.fx.push({ kind: 'mflash', pos: fa, dir: fd, t: 0 }); } sfx('shot', 0.35, V(e[1], e[2], e[3])); } break;
     case 'boom': { const pos = V(e[1], e[2], e[3]); G.fx.push({ kind: 'boom', pos, t: 0, r: e[4] }); sfx('boom', 0.9, pos); break; }
     case 'la': { if (!loot.items.some(q => q.id === e[1])) dropItem(e[2], e[3], e[4], e[5]).id = e[1]; break; }
     case 'lr': { const it = loot.items.find(q => q.id === e[1]); if (it) removeItem(it); break; }

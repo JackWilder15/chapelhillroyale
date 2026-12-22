@@ -362,9 +362,10 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 #useBar i{display:block;height:100%;background:#fff;width:0}
 #vig{position:absolute;inset:0;opacity:0;background:radial-gradient(circle,transparent 55%,rgba(220,30,30,.6))}
 #stormVig{position:absolute;inset:0;opacity:0;background:radial-gradient(circle,rgba(110,60,200,.15) 30%,rgba(90,30,170,.65))}
-#scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0 31vmin,#000 31.3vmin);display:none}
-#scope::before,#scope::after{content:"";position:absolute;background:#000}
-#scope::before{left:50%;top:0;bottom:0;width:2px}#scope::after{top:50%;left:0;right:0;height:2px}
+/* sniper scope: a big round lens whose edge darkens softly into black, a thin reticle with thick outer posts, range ticks below and a red centre dot */
+#scope{position:absolute;inset:0;z-index:-1;display:none;pointer-events:none;background:radial-gradient(circle at center,transparent 0 33vmin,rgba(0,0,0,.18) 37vmin,rgba(0,0,0,.6) 41vmin,#000 43.5vmin)}
+#scope svg{position:absolute;left:50%;top:50%;width:87vmin;height:87vmin;transform:translate(-50%,-50%);overflow:visible}
+body.scoped #cross{display:none}
 #dmgLayer div{position:absolute;font:900 20px Nunito,sans-serif;color:#fff;text-shadow:0 2px 0 #13294b;transform:translate(-50%,-50%)}
 #dmgLayer .s{color:#8fd3ff}#dmgLayer .h{color:#ffd84a;font-size:24px}
 #busTip{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);background:var(--panel);padding:10px 18px;border-radius:12px;font-weight:800;font-size:17px}
@@ -374,7 +375,11 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
   <div id="pings"></div><div id="mates" class="hidden"></div><div id="specBar" class="hidden"><button id="specPrev" title="Previous (←)">◀</button><span>Spectating <b id="specName"></b></span><button id="specNext" title="Next (→)">▶</button><button id="specLobby">Quit</button></div><div id="downMsg" class="hidden">Knocked down! Hang on: a teammate can revive you</div><div id="zoneInfo">Storm forming…</div>
   <div id="topR"><div class="pill"><small>Alive</small><span id="alive">100</span></div><div class="pill"><small>Elims</small><span id="kills">0</span></div></div>
   <div id="feed"></div>
-  <div id="stormVig"></div><div id="vig"></div><div id="scope"></div>
+  <div id="stormVig"></div><div id="vig"></div><div id="scope"><svg viewBox="-100 -100 200 200" aria-hidden="true"><g stroke="#000" stroke-linecap="butt" fill="none">
+<path d="M0 -100V-3M-100 0H-3M3 0H100M0 3V100" stroke-width=".32"/>
+<path d="M-101 0H-46M46 0H101M0 54V101" stroke-width="1.5"/>
+<path d="M-3 10H3M-4 20H4M-3 30H3M-4 40H4" stroke-width=".32"/></g>
+<circle r=".75" fill="#e8322a"/></svg></div>
   <div id="dmgLayer"></div>
   <div id="cross"></div>
   <div id="roadName"></div>

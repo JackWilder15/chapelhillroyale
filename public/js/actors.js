@@ -417,6 +417,19 @@ function tableWing() {
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.2, 14), new THREE.MeshStandardMaterial({ color: 0xc9ced3, metalness: 0.7, roughness: 0.3 })); cup.position.set(-1.4, -1.15, -0.2 + (D / 2 - 0.2)); g.add(cup);
   return g;
 }
+/* the barrel's end in the held gun's own space: the front-most point of the gun's front-most parts, worked out once per gun */
+export function gunTip(a) {
+  const ud = a.model && a.model.userData; if (!ud || !ud.gun) return null;
+  if (ud.tipFor === ud.gunId && ud.tip) return ud.tip;
+  ud.gun.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(ud.gun.matrixWorld).invert(), boxes = [];
+  ud.gun.traverse(o => { if (!o.isMesh || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    boxes.push(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); });
+  if (!boxes.length) return null;
+  const front = Math.min(...boxes.map(b => b.min.z)), near = boxes.filter(b => b.min.z < front + 0.06);
+  const y = near.reduce((s, b) => s + (b.min.y + b.max.y) / 2, 0) / near.length, x = near.reduce((s, b) => s + (b.min.x + b.max.x) / 2, 0) / near.length;
+  ud.tipFor = ud.gunId; ud.tip = new THREE.Vector3(x, y, front - 0.02); return ud.tip;
+}
 function gunMesh(id, rarity) {
   const w = WEAPONS[id], grp = new THREE.Group();
   if (id === 'pickaxe') {
@@ -683,6 +696,7 @@ export function fireWeapon(a, origin, dir, muzzle) {
   if (it.mag <= 0) { startReload(a); if (!a.bot) sfx('empty', 0.4); a.fireCd = 0.25; return false; }
   it.mag--; a.fireCd = 1 / w.rate;
   sfx(w.snd, a.bot ? 0.55 : 0.6, a.bot ? a.pos : null);
+  G.fx.push({ kind: 'mflash', actor: a, id: it.id, t: 0 });
   const base = dmgOf(w, it.r);
   let spread = a.aiming ? w.aim : w.spread;
   if (!a.onGround) spread += 0.03; else if (Math.hypot(a.vel.x, a.vel.z) > 1) spread += 0.012;
