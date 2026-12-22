@@ -40,6 +40,7 @@ import { buildCrispGround, macroCanvas } from './ground.js';
 import { buildWilson, wilsonFacade } from './wilson.js';
 import { buildStores, storesFacade, buildLenoir } from './stores.js';
 import { prepFrats, buildSigmaNu, buildFratHouse, FRAT_STYLES } from './frats.js';
+import { buildBusShelter } from './busstop.js';
 import { PAINTINGS, POSTERS, paintingTexture, posterTexture, disposeArt } from './art.js';
 
 const CELL = 10;
@@ -523,6 +524,11 @@ function bayTexture(kind) {
     x.fillStyle = '#d6ccba'; x.fillRect(0, 0, S, S);                       // warm limestone ashlar
     const rh = S / 6;
     for (let r = 0; r < 6; r++) for (let k = -1; k < 4; k++) { const v = Math.random(); x.fillStyle = v < .5 ? '#f0e8d8' : v < .8 ? '#ebe2d0' : '#f4eee2'; x.fillRect(k * 96 + (r % 2) * 48 + 1.5, r * rh + 1.5, 93, rh - 3); }
+  } else if (kind === 'tanbrick') { /* pale tan brick (Abernathy Hall); its own little random sequence so the world's stays put */
+    let q = 99; const rr = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    x.fillStyle = '#e9e2d6'; x.fillRect(0, 0, S, S); const bh = S / 26;
+    for (let r = 0; r < 26; r++) for (let k = -1; k < 9; k++) { const bx = k * 32 + (r % 2) * 16, v = rr();
+      x.fillStyle = v < 0.33 ? '#c7ad93' : v < 0.66 ? '#bda287' : v < 0.9 ? '#d2b99f' : '#b2967c'; x.fillRect(bx + 1, r * bh + 1, 30, bh - 1.6); }
   } else if (kind === 'brick') {
     x.fillStyle = '#e2d5c2'; x.fillRect(0, 0, S, S);                       // mortar
     const bh = S / 26;
@@ -629,11 +635,17 @@ function buildBuildings(map, scene) {
   const sides = [], caps = [], lines = [];
   const sutt = pickSuttons(map); if (sutt) sutt.b.solid = true; W.suttons = sutt;
   const wtex = windowTexture(), btex = bayTexture('brick'), stex = bayTexture('stone'), rtex = roofTexture();
-  const trim = new GeoBuf(), extB = new GeoBuf(), extP = new GeoBuf(), extS = new GeoBuf(), sidesB = [], extSolid = [], blankB = [];
+  const trim = new GeoBuf(), extB = new GeoBuf(), extP = new GeoBuf(), extS = new GeoBuf(), extT = new GeoBuf(), sidesB = [], extSolid = [], blankB = [];
   const southB = map.buildings.find(q => q.n === 'South Building'), wilsonB = map.buildings.find(q => q.n === 'Louis Round Wilson Library');
   let wilsonF = null;
   for (const b of map.buildings) if (b.n === 'Walter Royal Davis Library') b.h = 8 * 4.35; // Davis: 8 storeys
   const frats = prepFrats(map); // Big Frat Court: every house's front door faces the court
+  /* the S Columbia St bus shelter is mapped as a tiny 10 m-tall "building": take it out, and build a proper shelter in its place below */
+  let shelter = null;
+  { const i = map.buildings.findIndex(q => { if (q.n) return false; let x = 0, z = 0; for (const [a, c] of q.p) { x += a; z += c; } return Math.hypot(x / q.p.length + 330.8, z / q.p.length - 72.3) < 1.5; });
+    if (i >= 0) { const q = map.buildings.splice(i, 1)[0]; let x = 0, z = 0, best = 0, dx = 1, dz = 0; for (const [a, c] of q.p) { x += a; z += c; } x /= q.p.length; z /= q.p.length;
+      for (let k = 0; k < q.p.length; k++) { const p0 = q.p[k], p1 = q.p[(k + 1) % q.p.length], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (L > best) { best = L; dx = (p1[0] - p0[0]) / L; dz = (p1[1] - p0[1]) / L; } }
+      shelter = { A: [x - dx * best / 2, z - dz * best / 2], B: [x + dx * best / 2, z + dz * best / 2] }; } }
   if (wilsonB && southB) { let sx = 0, sz = 0; southB.p.forEach(q => { sx += q[0]; sz += q[1]; }); wilsonF = wilsonFacade(wilsonB, [sx / southB.p.length, sz / southB.p.length]); W.wilsonF = wilsonF; if (wilsonF) { wilsonB.e = [[wilsonF.mx, wilsonF.mz], ...(wilsonB.e || [])]; wilsonB._signs = 99; wilsonB.lib = true; } }
   const extI = new GeoBuf();
   const bufs = { ext: extP, extInner: extI, innerC: new THREE.Color('#efe9df'), int: new GeoBuf(), floor: new GeoBuf(), ceil: new GeoBuf(), roof: new GeoBuf(), stairs: new GeoBuf(), furn: new ChunkBuf(), spots: W.spots, ceilC: new THREE.Color('#e9e4da') };
@@ -685,7 +697,8 @@ function buildBuildings(map, scene) {
     const roofC = new THREE.Color(pick(['#8e9296', '#9a9890', '#868b91', '#a3a199']));
     const brick = !b.paint && b.n === 'Lenoir Hall' || !b.paint && !(b.t === 'retail' || b.t === 'commercial' || ['detached', 'house', 'residential', 'garage', 'shed'].includes(b.t));
     const stone = b === wilsonB && wilsonF;
-    bufs.ext = stone ? extS : brick ? extB : extP;
+    bufs.ext = stone ? extS : brick && b.tanBrick ? extT : brick ? extB : extP;
+    if (brick && b.tanBrick) wallC.set('#ffffff');
     if (stone) wallC.set('#ffffff');
     // stone cornice at the roofline and belt courses between floors (warm cream on brick, white on painted)
     if (b.h > 3.5) {
@@ -738,6 +751,7 @@ function buildBuildings(map, scene) {
   const vc = { vertexColors: true, noCache: true }, glow = { ...vc, emissive: 0x161616 };
   const ext = extP.mesh(toon(0xffffff, { ...vc, map: wtex })), extBm = extB.mesh(toon(0xffffff, { ...vc, map: btex })); extBm.receiveShadow = true; scene.add(extBm);
   if (extS.pos.length) { const sm = extS.mesh(toon(0xffffff, { ...vc, map: stex })); sm.receiveShadow = true; scene.add(sm); }
+  if (extT.pos.length) { const tm = extT.mesh(toon(0xffffff, { ...vc, map: bayTexture('tanbrick') })); tm.receiveShadow = true; scene.add(tm); }
   W.wallPieces = bufs.pieces; W.damageWall = damageWall;
   // glass panes: one instanced, see-through mesh; each pane is also a thin collision wall until it is broken
   W._wins = bufs.windows;
@@ -776,6 +790,9 @@ function buildBuildings(map, scene) {
     if (sb && pit) { const SF = storesFacade(sb, [pit.x, pit.z]); if (SF) buildStores(scene, sb, SF); } }
   if (frats && frats['Sigma Nu']) buildSigmaNu(scene, frats['Sigma Nu'].b, frats['Sigma Nu'].F, bufs.windows);
   if (frats) for (const [n, st] of Object.entries(FRAT_STYLES)) if (frats[n]) try { const F = frats[n].F; (W.fratFronts ||= {})[n] = [F.mx, F.mz, F.nx, F.nz]; buildFratHouse(scene, frats[n].b, frats[n].F, bufs.windows, st, { addRealWindow, hipRoofPoly }); } catch (e) { console.warn('frat', n, e); }
+  if (shelter) try { let rp = null, bd = 1e9; const [mx, mz] = [(shelter.A[0] + shelter.B[0]) / 2, (shelter.A[1] + shelter.B[1]) / 2];
+    for (const r of map.roads) if (r.n === 'South Columbia Street') for (const q of r.p) { const d = Math.hypot(q[0] - mx, q[1] - mz); if (d < bd) { bd = d; rp = q; } }
+    buildBusShelter(scene, shelter.A, shelter.B, rp || [mx - 10, mz]); } catch (e) { console.warn('bus shelter', e); }
   { const lb = map.buildings.find(q => q.n === 'Lenoir Hall'), pit = map.pois.find(q => q.k === 'pit');
     if (lb && pit) { const LF = storesFacade(lb, [pit.x, pit.z]); if (LF) buildLenoir(scene, lb, LF); } }
   // big brass chandeliers in Wilson's reading hall

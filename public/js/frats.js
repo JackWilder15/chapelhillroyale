@@ -5,7 +5,7 @@ import { THREE, toon, textTexture } from './core.js';
 import { pointInPoly, addCircle, addSlab, addPoly } from './world.js';
 
 export const FRATS = ['Sigma Chi', 'Pi Kappa Alpha', 'Alpha Epsilon Pi', 'Sigma Nu', 'Sigma Alpha Epsilon'];
-export const STREET_FRATS = { 'Delta Kappa Epsilon': 'West Cameron Avenue', 'Beta Theta Pi': 'South Columbia Street' };
+export const STREET_FRATS = { 'Delta Kappa Epsilon': 'West Cameron Avenue', 'Beta Theta Pi': 'South Columbia Street', 'Abernathy Hall': 'South Columbia Street' };
 
 const nearestOn = (pts, x, z) => {
   let best = 1e9, out = pts[0];
@@ -48,7 +48,7 @@ export function prepFrats(map) {
     let cx = 0, cz = 0; for (const [x, z] of b.p) { cx += x; cz += z; } cx /= b.p.length; cz /= b.p.length;
     let best = null, bd = 1e9; for (const r of map.roads) if (r.n === street && r.p.length > 1) { const [px, pz] = nearestOn(r.p, cx, cz), d = Math.hypot(px - cx, pz - cz); if (d < bd) { bd = d; best = r.p; } }
     if (!best) continue; const F = courtFacade(b, best); if (!F) continue;
-    b.e = [[F.mx, F.mz]]; b.frat = F; out[n] = { b, F }; b._signs = 99; b.wallC ||= '#8a4230'; /* red brick, like the photos */
+    const sty = FRAT_STYLES[n] || {}; b.e = [[F.mx, F.mz]]; b.frat = F; out[n] = { b, F }; if (!sty.keepSign) b._signs = 99; if (sty.tanBrick) b.tanBrick = true; else b.wallC ||= sty.wallC || '#8a4230'; /* brick, like the photos */
   }
   return out;
 }
@@ -117,6 +117,9 @@ export const FRAT_STYLES = {
   /* Beta Theta Pi: a long two-storey portico of six white columns with a railed roof deck, ΒΘΠ over the middle, black shutters,
      a row of five dormers on a slate roof, two chimneys */
   'Beta Theta Pi': { letters: 'ΒΘΠ', tallPortico: { cols: 6, wf: 0.78, roofRail: true }, dormers: 5, chimneys: 2, shutters: true, door: 0xf6f4ee, benches: false },
+  /* Abernathy Hall (from S Columbia St): pale tan brick, a small white entrance porch carrying a railed balcony, a slate hip roof with
+     two chimneys, and a low fieldstone wall with square stone pillars along the walk; it keeps its ordinary name sign */
+  'Abernathy Hall': { letters: '', portico: { w: 4.8, cols: 4, d: 2.4, balcony: true }, dormers: 0, chimneys: 2, shutters: false, door: 0xf6f4ee, benches: false, stoneWall: true, keepSign: true, tanBrick: true },
   'Pi Kappa Alpha': { letters: 'ΠΚΑ', portico: { w: 3.6, cols: 2, d: 2.2, balcony: false }, dormers: 3, chimneys: 2, shutters: true, arches: true, door: 0x1d2623, benches: true, wall: true },
 };
 export function buildFratHouse(scene, b, F, windows, st, { addRealWindow, hipRoofPoly }) {
@@ -127,7 +130,7 @@ export function buildFratHouse(scene, b, F, windows, st, { addRealWindow, hipRoo
   const toW = (lx, lz) => [g.position.x + lx * F.nz + lz * F.nx, g.position.z - lx * F.nx + lz * F.nz];
   const col = (x, z, h) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, h - 0.4, 16), toon(WHITE)); c.position.set(x, 0.2 + (h - 0.4) / 2 + 0.25, z); g.add(c); box(0.6, 0.2, 0.6, WHITE, x, 0.35, z); box(0.55, 0.2, 0.55, WHITE, x, h + 0.15, z); const [wx, wz] = toW(x, z); addCircle(wx, wz, 0.26, h + 0.3); };
   const rail = (x0, x1, z0, z1, y) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(len / 0.3)); for (let k = 0; k <= n; k++) box(0.06, 0.9, 0.06, WHITE, x0 + (x1 - x0) * k / n, y + 0.45, z0 + (z1 - z0) * k / n); const r = box(len + 0.1, 0.09, 0.12, WHITE, (x0 + x1) / 2, y + 0.92, (z0 + z1) / 2); r.rotation.y = -Math.atan2(z1 - z0, x1 - x0); };
-  const letters = (txt, y, z, w = 1.8) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.6), new THREE.MeshBasicMaterial({ map: textTexture(txt, { font: '700 80px Georgia, "Times New Roman", serif', w: 256, h: 96, color: '#1f2733', stroke: null }), transparent: true })); s.position.set(0, y, z); g.add(s); };
+  const letters = (txt, y, z, w = 1.8) => { if (!txt) return; const s = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.6), new THREE.MeshBasicMaterial({ map: textTexture(txt, { font: '700 80px Georgia, "Times New Roman", serif', w: 256, h: 96, color: '#1f2733', stroke: null }), transparent: true })); s.position.set(0, y, z); g.add(s); };
   const slab = (x0, x1, z0, z1, y) => addSlab([toW(x0, z0), toW(x1, z0), toW(x1, z1), toW(x0, z1)], [], y);
   const solid = (x0, x1, z0, z1, y0, y1) => addPoly([toW(x0, z0), toW(x1, z0), toW(x1, z1), toW(x0, z1)], y1, { y0 }); /* a block you can't walk or jump into */
   const PH = 3.6; // porch / first-floor height
@@ -190,6 +193,12 @@ export function buildFratHouse(scene, b, F, windows, st, { addRealWindow, hipRoo
   if (st.benches) for (const s of [-1, 1]) { const bx = s * (st.fullPorch ? L * 0.32 : 4.2), bz = st.fullPorch ? 4.2 : 1.6; box(3.2, 0.12, 0.9, WOOD, bx, 0.75, bz); box(3.2, 0.7, 0.1, WOOD, bx, 1.15, bz - 0.45); for (const e of [-1.4, 1.4]) box(0.12, 0.75, 0.8, WOOD, bx + e, 0.37, bz); }
   if (st.steps) for (let k = 0; k < 3; k++) box(5 - k * 0.2, 0.18, 0.5, 0xb9b5ad, 0, 0.09 + k * 0.18, 3.45 + (2 - k) * 0.5);
   if (st.wall) { const wz = st.fullPorch ? 8 : 7; for (const s of [-1, 1]) { const x0 = s * 1.8, x1 = s * (L / 2 + 1); box(Math.abs(x1 - x0), 0.8, 0.6, STONE, (x0 + x1) / 2, 0.4, wz); const [ax, az] = toW(x0, wz), [bx, bz] = toW(x1, wz); addCircle((ax + bx) / 2, (az + bz) / 2, 0.01, 0); } }
+  if (st.stoneWall) { /* a low fieldstone wall along the walk, square stone pillars every few metres, a gap with steps in the middle */
+    const wz = 6.5, SW = 0x8c8478, half = L / 2 + 2;
+    for (const sd of [-1, 1]) { const x0 = sd * 2.2, x1 = sd * half; box(Math.abs(x1 - x0), 0.55, 0.5, SW, (x0 + x1) / 2, 0.275, wz);
+      const [ax, az] = toW(x0, wz), [bx, bz] = toW(x1, wz); addCircle((ax + bx) / 2, (az + bz) / 2, 0.01, 0);
+      for (let x = x0; sd * x <= half + 0.01; x += sd * 3.4) { box(0.8, 1.05, 0.8, 0x7d766b, x, 0.52, wz); box(0.9, 0.1, 0.9, 0x6e675d, x, 1.08, wz); const [px, pz] = toW(x, wz); addCircle(px, pz, 0.45, 1.1); } }
+    for (let k = 0; k < 4; k++) box(4.2, 0.15, 0.45, 0xa8a49b, 0, 0.075 + k * 0.15, wz - 0.9 - k * 0.45); }
   g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = true; } });
   scene.add(g);
 }
