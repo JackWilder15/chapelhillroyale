@@ -752,7 +752,7 @@ export function damage(t, amt, src, head, hpOnly = false) {
   if (!t.alive || amt <= 0 || t.npc === 'nice') return; // friendly NPCs can't be hurt
   amt = Math.round(amt);
   if (sameTeam(t, src)) return; // no friendly fire
-  if (src && src.bot && !src.npc && t.bot && !t.npc) amt = Math.max(1, Math.round(amt * 0.3)); // bots go easy on each other: the kills are meant to be yours
+  if (src && src.bot && !src.npc && t.bot && !t.npc) amt = Math.max(1, Math.round(amt * 0.36)); // bots go easy on each other: the kills are meant to be yours
   if (G.net && t.remote) { if (src === G.player) { G.net.hit(t, amt, head); G.onDamage?.(t, amt, src, head, t.shield > 0); } return; } // online: the server decides everyone else's health
   const s = hpOnly ? 0 : Math.min(t.shield, amt); t.shield -= s; t.hp -= amt - s; // the storm (hpOnly) goes straight to health
   t.lastHitBy = src; t.lastHitT = G.time; // taking damage no longer cancels healing
@@ -1039,6 +1039,33 @@ export function spawnLoot(map) {
     const q = Math.random(), sm = pick(['bandage', 'bandage', 'tea', 'tea', 'bowl', 'grenade']);
     const it = q < 0.3 ? randomWeapon(0, [86, 13, 1]) : { id: sm, n: (USES[sm] || THROWS[sm]).pick };
     dropItem(it, x, 0, z); fl++;
+  }
+  // open fields and courts: a chest near the middle of every sports field and court (two on the biggest), some on big lawns,
+  // and loose loot scattered across the grass, not just along the paths
+  const solidAt = (x, z) => W.polys.some(o => o.y0 === 0 && o.h > 0.5 && x > o.x0 - 1 && x < o.x1 + 1 && z > o.z0 - 1 && z < o.z1 + 1 && pointInPoly(x, z, o.p));
+  const areaOf = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return Math.abs(a / 2); };
+  const opens = (map.areas || []).filter(a => (a.k === 'pitch' || a.k === 'grass') && a.p && a.p.length > 2).map(a => {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, cx = 0, cz = 0; for (const [x, z] of a.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); cx += x; cz += z; }
+    return { p: a.p, pitch: a.k === 'pitch', A: areaOf(a.p), x0, x1, z0, z1, cx: cx / a.p.length, cz: cz / a.p.length }; });
+  const okSpot = (o, x, z) => pointInPoly(x, z, o.p) && free(x, z) && !solidAt(x, z);
+  for (const o of opens) {
+    const want = o.pitch ? (o.A > 150 ? (o.A > 12000 ? 2 : 1) : 0) : (o.A > 2500 && Math.random() < 0.6 ? 1 : 0);
+    for (let c = 0; c < want; c++) for (let k = 0; k < 40; k++) {
+      const spread = Math.min(o.x1 - o.x0, o.z1 - o.z0) * (k < 10 ? 0.12 : 0.35), x = o.cx + rand(-spread, spread) + (want > 1 ? (c ? 1 : -1) * (o.x1 - o.x0) * 0.2 : 0), z = o.cz + rand(-spread, spread);
+      if (!okSpot(o, x, z) || loot.chests.some(e => Math.hypot(e.pos.x - x, e.pos.z - z) < 14)) continue;
+      addChest(x, 0, z, rand(0, 6.28), true); break;
+    }
+  }
+  let og = 0;
+  for (const o of opens) {
+    if (o.A < 300) continue;
+    const n = Math.min(10, Math.round(o.A / 650 * rand(0.7, 1.3)));
+    for (let i = 0; i < n && og < 260; i++) for (let k = 0; k < 20; k++) {
+      const x = rand(o.x0, o.x1), z = rand(o.z0, o.z1);
+      if (!okSpot(o, x, z) || loot.items.some(e => Math.abs(e.pos.x - x) < 5 && Math.abs(e.pos.z - z) < 5)) continue;
+      const q = Math.random(), sm = pick(['bandage', 'bandage', 'tea', 'bowl', 'grenade']);
+      dropItem(q < 0.35 ? randomWeapon(0, [80, 18, 2]) : { id: sm, n: (USES[sm] || THROWS[sm]).pick }, x, 0, z); og++; break;
+    }
   }
   if (W.bellTop) dropItem({ id: 'sniper', r: 1, mag: WEAPONS.sniper.mag }, W.bellTop.x + 1.6, W.bellTop.y, W.bellTop.z + 1.6); // a Rare (blue) sniper always waits on top of the Bell Tower (online too)
 }

@@ -82,7 +82,7 @@ export function buildDeck(scene, b) {
     addStair(r.up ? { ox: rx0, oz: r.s0, ux: 1, uz: 0, vx: 0, vz: 1, len, wid: r.s1 - r.s0, y0: ya, y1: yb } : { ox: rx1, oz: r.s0, ux: -1, uz: 0, vx: 0, vz: 1, len, wid: r.s1 - r.s0, y0: ya, y1: yb }); }
   // columns on a grid, kept out of the ramp strips and the driving aisles
   const colX = []; for (let x = x0 + 8; x < x1 - 4; x += 9) colX.push(x);
-  for (const x of colX) for (const z of [z0 + 5.6, (z0 + RB0) / 2, RB0 - 0.4]) { box(x - 0.3, x + 0.3, 0, NL * LV, z - 0.3, z + 0.3, concD); addPoly([[x - 0.3, z - 0.3], [x + 0.3, z - 0.3], [x + 0.3, z + 0.3], [x - 0.3, z + 0.3]], NL * LV, {}); }
+  for (const x of colX) for (const z of [z0 + 5.6, (z0 + RB0) / 2, RB0 - 0.4]) { box(x - 0.3, x + 0.3, 0, NL * LV - T - 0.02, z - 0.3, z + 0.3, concD); /* stop under the top slab: a cap flush with the floor flickered */ addPoly([[x - 0.3, z - 0.3], [x + 0.3, z - 0.3], [x + 0.3, z + 0.3], [x - 0.3, z + 0.3]], NL * LV, {}); }
   // stalls: two facing rows along each long side of the middle aisle; white lines; parked cars
   const rows = [[z0 + 0.4, z0 + 5.6, 0], [(z0 + RB0) / 2 - 5.2, (z0 + RB0) / 2, Math.PI], [(z0 + RB0) / 2, (z0 + RB0) / 2 + 5.2, 0], [RB0 - 5.6, RB0 - 0.4, Math.PI]];
   const cars = [];
