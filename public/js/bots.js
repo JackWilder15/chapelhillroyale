@@ -235,6 +235,14 @@ function think(b, D) {
   // heal
   if (b.hp + b.shield < 130 && healSlot(b) >= 0 && (!b.lastHitT || G.time - b.lastHitT > 3)) { ai.mode = 'heal'; ai.goal = null; return; }
   if (ai.mode === 'heal') ai.mode = 'roam';
+  // mid-game (a quarter to half of the field gone): a few armed bots drift toward real players so the middle of a match isn't empty
+  const h = huntTarget(b);
+  if (h) { ai.hunt = h;
+    if (ai.mode !== 'hunt' || !ai.goal || G.time > (ai.huntT || 0)) { ai.mode = 'hunt'; ai.huntT = G.time + rand(3, 5);
+      let g = null; for (let k = 0; k < 6 && !g; k++) { const a = rand(0, 6.28), r = rand(10, 30), x = h.pos.x + Math.cos(a) * r, z = h.pos.z + Math.sin(a) * r; if (!insideBuilding(x, z) && inPlay(x, z)) g = { x, z }; }
+      ai.goal = g || { x: h.pos.x, z: h.pos.z }; }
+    return; }
+  ai.hunt = null; if (ai.mode === 'hunt') { ai.mode = 'roam'; ai.goal = null; }
   // loot
   const needs = !hasGun(b) || b.slots.filter(Boolean).length < 4;
   if (needs && (ai.mode !== 'loot' || !ai.goal || ai.goalObj?.open || (ai.goalObj?.it && !loot.items.includes(ai.goalObj)))) {
@@ -249,6 +257,19 @@ function think(b, D) {
   if (ai.mode !== 'roam' || !ai.goal) { ai.mode = 'roam'; ai.goal = pointInSafe(); }
 }
 
+/* the real player this bot should head toward, if any: only between a quarter and half of the field being gone, only armed
+   bots, only within 260 m, and never more than three bots on the same player */
+function huntTarget(b) {
+  if (!hasGun(b)) return null;
+  let total = 0, alive = 0; const humans = [];
+  for (const a of G.actors) { if (a.npc) continue; total++; if (a.alive) { alive++; if (!a.bot) humans.push(a); } }
+  const f = alive / (total || 1); if (f > 0.76 || f < 0.5 || !humans.length) return null;
+  let best = null, bd = 260;
+  for (const h of humans) { const d = Math.hypot(h.pos.x - b.pos.x, h.pos.z - b.pos.z); if (d >= bd) continue;
+    if (b.ai.hunt !== h) { let n = 0; for (const x of G.actors) if (x !== b && x.bot && x.alive && x.ai?.hunt === h) n++; if (n >= 3) continue; }
+    bd = d; best = h; }
+  return best;
+}
 function dropTarget(b) {
   // land near a random unopened ground chest close to where we jumped
   const near = loot.chests.filter(c => c.botOk && Math.hypot(c.pos.x - b.pos.x, c.pos.z - b.pos.z) < 220);
