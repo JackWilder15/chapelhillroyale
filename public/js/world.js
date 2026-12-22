@@ -1,5 +1,5 @@
 // Map: ground, buildings, landmarks, trees, collision and ray tests
-import { nameText, THREE, G, toon, textTexture, CAROLINA, NAVY, rand, pick, sfx } from './core.js';
+import { nameText, THREE, G, toon, textTexture, CAROLINA, NAVY, rand, pick, sfx, glassSfx } from './core.js';
 import { GeoBuf, ChunkBuf, buildHollow, indoorPlan } from './interiors.js';
 import { buildSuttons } from './suttons.js';
 import { makeCustomBreakable } from './breakable.js';
@@ -332,7 +332,7 @@ export function breakGlass(ob) {
   if (ob.pane != null) { if (W.realPaneMesh) { W.realPaneMesh.setMatrixAt(ob.pane, ZERO_M); W.realPaneMesh.instanceMatrix.needsUpdate = true; } } else if (W.glassMesh) { W.glassMesh.setMatrixAt(ob.glass, ZERO_M); W.glassMesh.instanceMatrix.needsUpdate = true; }
   if (W.frameMesh && ob.frameGone) { W.frameMesh.setMatrixAt(ob.glass, ZERO_M); W.frameMesh.instanceMatrix.needsUpdate = true; }
   const pos = new THREE.Vector3((ob.ax + ob.bx) / 2, (ob.gy0 + ob.gy1) / 2, (ob.az + ob.bz) / 2);
-  G.fx.push({ kind: 'shards', pos, t: 0 }); sfx('glass', 0.5, pos);
+  G.fx.push({ kind: 'shards', pos, t: 0 }); glassSfx(0.7, pos);
   return true;
 }
 // ---------------- breakable building walls & roofs ----------------

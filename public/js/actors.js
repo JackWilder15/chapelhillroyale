@@ -1035,7 +1035,7 @@ export function spawnLoot(map) {
   const byB = new Map(); for (const sp of W.spots) if (!sp.chest && !(sp.bid && sp.bid.lm === 'battle')) { const k = sp.bid || sp; (byB.get(k) || byB.set(k, []).get(k)).push(sp); }
   const rest = [];
   for (const list of byB.values()) { list.sort(() => Math.random() - 0.5); list.sort((p, q) => (p.level || 0) - (q.level || 0) === 0 ? 0 : Math.random() - 0.5);
-    let n = 0; const cap = Math.max(8, Math.round(list.length * 0.5)); for (const sp of list) { const want = n < 3 || (n < cap && Math.random() < 0.65); /* more chests indoors: at least 3, up to half the rooms */
+    let n = 0; const cap = Math.max(1, Math.round(list.length / 4)); for (const sp of list) { const want = n < cap; /* one chest for every four rooms (at least one), spread over the floors */
       if (want && !loot.chests.some(c => Math.abs(c.pos.y - sp.y) < 2 && Math.hypot(c.pos.x - sp.x, c.pos.z - sp.z) < 4)) { const [cx, cz] = chestSpot(sp); addChest(cx, sp.y, cz, rand(0, 6.28), false); n++; } else rest.push(sp); } }
   const spots = rest.sort(() => Math.random() - 0.5);
   spots.slice(0, 200).forEach(sp => { const a = rand(0, 6.28), q = Math.random(); dropItem(q < 0.33 ? randomWeapon() : randomUse(), sp.x + Math.cos(a) * 1.2, sp.y, sp.z + Math.sin(a) * 1.2); });
@@ -1078,8 +1078,12 @@ export function spawnLoot(map) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, cx = 0, cz = 0; for (const [x, z] of a.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); cx += x; cz += z; }
     return { p: a.p, pitch: a.k === 'pitch', A: areaOf(a.p), x0, x1, z0, z1, cx: cx / a.p.length, cz: cz / a.p.length }; });
   const okSpot = (o, x, z) => pointInPoly(x, z, o.p) && free(x, z) && !solidAt(x, z);
+  let courtN = 0; const courts = opens.filter(o => o.pitch && o.A < 1000).sort(() => Math.random() - 0.5); /* courts: every other one, at random */
+  for (const o of courts) o.courtChest = courtN++ % 2 === 0;
   for (const o of opens) {
-    const want = o.pitch ? (o.A > 150 ? (o.A > 12000 ? 2 : 1) : 0) : (o.A > 2500 && Math.random() < 0.6 ? 1 : 0);
+    if (o.pitch && o.A < 1000) { if (o.courtChest) for (let k = 0; k < 30; k++) { const x = rand(o.x0, o.x1), z = rand(o.z0, o.z1); /* anywhere on the court */
+      if (okSpot(o, x, z) && !loot.chests.some(e => Math.hypot(e.pos.x - x, e.pos.z - z) < 8)) { addChest(x, 0, z, rand(0, 6.28), true); break; } } continue; }
+    const want = o.pitch ? (o.A > 12000 ? 2 : 1) : (o.A > 2500 && Math.random() < 0.6 ? 1 : 0);
     for (let c = 0; c < want; c++) for (let k = 0; k < 40; k++) {
       const spread = Math.min(o.x1 - o.x0, o.z1 - o.z0) * (k < 10 ? 0.12 : 0.35), x = o.cx + rand(-spread, spread) + (want > 1 ? (c ? 1 : -1) * (o.x1 - o.x0) * 0.2 : 0), z = o.cz + rand(-spread, spread);
       if (!okSpot(o, x, z) || loot.chests.some(e => Math.hypot(e.pos.x - x, e.pos.z - z) < 14)) continue;
