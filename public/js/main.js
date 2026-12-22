@@ -1281,6 +1281,13 @@ function menuShift() {
     shiftPx = Math.round(want - mid); }
   if (shiftPx) camera.setViewOffset(innerWidth, innerHeight, -shiftPx, 0, innerWidth, innerHeight); else camera.clearViewOffset();
 }
+/* the name box sits centred under the pedestal, wherever the pedestal lands on screen */
+let nameX = null;
+function nameUnderPedestal() {
+  const box = $('nameBox'), host = box?.offsetParent; if (!box || !host || !lobby) return;
+  camera.updateMatrixWorld(); const v = lobby.position.clone().project(camera), r = host.getBoundingClientRect();
+  const x = Math.round((v.x + 1) / 2 * innerWidth - r.left); if (x !== nameX) { nameX = x; box.style.left = x + 'px'; }
+}
 function menuCamera() {
   if (!lobby) buildLobby();
   const ch = lobby.userData.ch, sway = Math.sin(G.time * 0.25) * 0.12, base = MENU_A; // camera looks a little from the left of the character
@@ -1289,7 +1296,7 @@ function menuCamera() {
   const t = new THREE.Vector3(lobby.position.x, 1.9, lobby.position.z);
   // the character stands in the middle of the screen (see menuShift)
 
-  camera.lookAt(t); menuShift();
+  camera.lookAt(t); menuShift(); nameUnderPedestal();
   ch.rotation.y = a + Math.PI + lobbySpin + (spinDrag ? 0 : Math.sin(G.time * 0.6) * 0.15); ch.position.y = 0.83 + Math.sin(G.time * 2) * 0.03;
   ch.userData.armR.rotation.x = -0.4 + Math.sin(G.time * 1.5) * 0.08;
   if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
