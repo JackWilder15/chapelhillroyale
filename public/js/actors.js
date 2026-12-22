@@ -702,7 +702,7 @@ export function fireWeapon(a, origin, dir, muzzle) {
     else if (h.type === 'build') { damagePiece(h.piece, 38); a.wood = Math.min(500, a.wood + 5); } /* 4 swings to break a build */
     else if (h.t < w.range + (a.bot ? 0 : 2.5)) { const breakable = (h.wall && !h.wall.dead && h.wall.hp > 0) || (h.tree && h.tree.tree && h.tree.tree.hp > 0);
       if (h.wall) damageWall(h.wall, 65); if (h.tree) damageTree(h.tree, 55); /* about 4 swings to bring down a wall */
-      const gain = breakable ? 10 : 0; if (gain) a.wood = Math.min(500, a.wood + gain); /* always +10 wood; wood only from things that break */
+      const gain = !breakable ? 0 : h.wall ? 5 : 10; if (gain) a.wood = Math.min(500, a.wood + gain); /* walls +5 wood, trees +10; wood only from things that break */
       G.fx.push({ kind: 'chip', pos: h.point, t: 0 }); if (!a.bot) sfx('build', 0.3);
       if (!a.bot && gain && !globalThis.HEADLESS) G.onHarvest?.(h.point, gain); }
     return true;
@@ -1035,7 +1035,7 @@ export function spawnLoot(map) {
   const byB = new Map(); for (const sp of W.spots) if (!sp.chest && !(sp.bid && sp.bid.lm === 'battle')) { const k = sp.bid || sp; (byB.get(k) || byB.set(k, []).get(k)).push(sp); }
   const rest = [];
   for (const list of byB.values()) { list.sort(() => Math.random() - 0.5); list.sort((p, q) => (p.level || 0) - (q.level || 0) === 0 ? 0 : Math.random() - 0.5);
-    let n = 0; for (const sp of list) { const want = n < 2 || (n < 7 && Math.random() < 0.5);
+    let n = 0; const cap = Math.max(8, Math.round(list.length * 0.5)); for (const sp of list) { const want = n < 3 || (n < cap && Math.random() < 0.65); /* more chests indoors: at least 3, up to half the rooms */
       if (want && !loot.chests.some(c => Math.abs(c.pos.y - sp.y) < 2 && Math.hypot(c.pos.x - sp.x, c.pos.z - sp.z) < 4)) { const [cx, cz] = chestSpot(sp); addChest(cx, sp.y, cz, rand(0, 6.28), false); n++; } else rest.push(sp); } }
   const spots = rest.sort(() => Math.random() - 0.5);
   spots.slice(0, 200).forEach(sp => { const a = rand(0, 6.28), q = Math.random(); dropItem(q < 0.33 ? randomWeapon() : randomUse(), sp.x + Math.cos(a) * 1.2, sp.y, sp.z + Math.sin(a) * 1.2); });
@@ -1061,13 +1061,13 @@ export function spawnLoot(map) {
   }
   let fl = 0; tries = 0;
   // lots of outdoor ground loot, but mostly basic stuff: common guns, small heals/shields, ammo
-  while (fl < 300 && tries++ < 6000) {
+  while (fl < 220 && tries++ < 6000) {
     const r = pick(paths), i = randi(0, r.p.length - 2), t = Math.random();
     const x = r.p[i][0] + (r.p[i + 1][0] - r.p[i][0]) * t + rand(-1.5, 1.5), z = r.p[i][1] + (r.p[i + 1][1] - r.p[i][1]) * t + rand(-1.5, 1.5);
     if (!free(x, z)) continue;
     if (loot.items.some(e => Math.abs(e.pos.x - x) < 6 && Math.abs(e.pos.z - z) < 6)) continue;
-    const q = Math.random(), sm = pick(['bandage', 'bandage', 'tea', 'tea', 'bowl', 'grenade']);
-    const it = q < 0.3 ? randomWeapon(0, [86, 13, 1]) : { id: sm, n: (USES[sm] || THROWS[sm]).pick };
+    const q = Math.random(), sm = pick(['bandage', 'tea', 'grenade', 'grenade']); /* fewer heals lying out in the open */
+    const it = q < 0.5 ? randomWeapon(0, [86, 13, 1]) : { id: sm, n: (USES[sm] || THROWS[sm]).pick };
     dropItem(it, x, 0, z); fl++;
   }
   // open fields and courts: a chest near the middle of every sports field and court (two on the biggest), some on big lawns,
@@ -1089,12 +1089,12 @@ export function spawnLoot(map) {
   let og = 0;
   for (const o of opens) {
     if (o.A < 300) continue;
-    const n = Math.min(10, Math.round(o.A / 650 * rand(0.7, 1.3)));
-    for (let i = 0; i < n && og < 260; i++) for (let k = 0; k < 20; k++) {
+    const n = Math.min(5, Math.round(o.A / 1400 * rand(0.7, 1.3))); /* a sprinkling, not a carpet */
+    for (let i = 0; i < n && og < 110; i++) for (let k = 0; k < 20; k++) {
       const x = rand(o.x0, o.x1), z = rand(o.z0, o.z1);
       if (!okSpot(o, x, z) || loot.items.some(e => Math.abs(e.pos.x - x) < 5 && Math.abs(e.pos.z - z) < 5)) continue;
-      const q = Math.random(), sm = pick(['bandage', 'bandage', 'tea', 'bowl', 'grenade']);
-      dropItem(q < 0.35 ? randomWeapon(0, [80, 18, 2]) : { id: sm, n: (USES[sm] || THROWS[sm]).pick }, x, 0, z); og++; break;
+      const q = Math.random(), sm = pick(['bandage', 'tea', 'grenade', 'grenade']);
+      dropItem(q < 0.55 ? randomWeapon(0, [80, 18, 2]) : { id: sm, n: (USES[sm] || THROWS[sm]).pick }, x, 0, z); og++; break;
     }
   }
   if (W.bellTop) dropItem({ id: 'sniper', r: 1, mag: WEAPONS.sniper.mag }, W.bellTop.x + 1.6, W.bellTop.y, W.bellTop.z + 1.6); // a Rare (blue) sniper always waits on top of the Bell Tower (online too)

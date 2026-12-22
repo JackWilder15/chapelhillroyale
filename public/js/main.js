@@ -353,7 +353,7 @@ function addPing(from, x, y, z, tid) {
   const el = document.createElement('div'); el.className = 'ping' + (target ? ' enemy' : ''); el.style.setProperty('--c', target ? '#e53935' : col);
   el.innerHTML = `<i></i><span>${target ? 'Enemy' : esc(who === G.player ? 'You' : who.name)}</span><small></small>`; $('pings').append(el);
   PINGS.set(from, { at: new THREE.Vector3(x, y, z), target, until: G.time + (target ? 7 : 10), el, col: target ? '#e53935' : col });
-  try { sfx('pickup', 0.35); } catch (e) { }
+  try { sfx('pickup', 0.35); } catch (e) { } /* the ping chime */
 }
 const _pv = new THREE.Vector3();
 function tickPings() {
@@ -373,7 +373,7 @@ function interact() {
   if (n.npc && G.net) { G.net.talk(n.npc); return; } // online: the server answers (Madison's shield, Marta's heals)
   if (n.npc) { const el = $('maxMsg'); el.textContent = talkTo(n.npc); if (G.metGuards?.has('whiz') && G.metGuards.has('rita')) setMax('guards', 1); el.classList.toggle('long', el.textContent.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, el.textContent.length > 60 ? 7000 : 2400); return; }
   if (n.c) openChest(n.c, G.player);
-  else { const id = n.e.it.id; if (takeItem(G.player, n.e)) { sfx('pickup', 0.5); itemTip(id);
+  else { const id = n.e.it.id; if (takeItem(G.player, n.e)) { popSfx(); itemTip(id);
     if (id === 'jordans') { const el = $('maxMsg'); el.textContent = 'Air Jordans: Jump 4 times as high!'; el.classList.remove('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 3000); }
     if (id === 'scooter') { const el = $('maxMsg'); el.textContent = "You picked up the special Athlete Scooter of Death. It's time to hit pedestrians as hard as you can!"; el.classList.add('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 5000); } } }
 }

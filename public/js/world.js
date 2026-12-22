@@ -349,11 +349,11 @@ function damageSkin(pc, k) {
     else if (ob.kind === 'slab') { geo = new THREE.BoxGeometry(ob.x1 - ob.x0 + 0.04, 0.12, ob.z1 - ob.z0 + 0.04); m = new THREE.Mesh(geo, DMG_MAT.clone()); m.position.set((ob.x0 + ob.x1) / 2, ob.y - 0.02, (ob.z0 + ob.z1) / 2); }
     else return;
     m.renderOrder = 3; W.scene.add(m); pc.skin = m; }
-  pc.skin.material.opacity = 0.16 + 0.5 * (1 - k); pc.skin.visible = true;
+  pc.skin.material.opacity = 0.25 + 0.5 * (1 - k); pc.skin.visible = true;
 }
 function crumble(pc) {
   if (!(pc.ranges || []).some(([buf]) => buf.geo?.attributes.color)) { damageSkin(pc, Math.max(0, pc.hp / pc.maxHp)); return; }
-  const k = Math.max(0, pc.hp / pc.maxHp), sh = 1, tint = [1, 0.55 + 0.45 * k, 0.5 + 0.5 * k], dk = 0.55 + 0.45 * k;
+  const k = Math.max(0, pc.hp / pc.maxHp), sh = 1, tint = [1, 0.45 + 0.55 * k, 0.4 + 0.6 * k], dk = 0.3 + 0.7 * Math.pow(k, 1.5); /* clearly darker and redder with every hit */
   for (const [buf, s, e] of pc.ranges || []) {
     const g = buf.geo; if (!g) continue;
     const P = g.attributes.position, Cl = g.attributes.color;
