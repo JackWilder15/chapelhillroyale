@@ -72,7 +72,7 @@ export function audioInit() {
   } catch (e) { ac = null; }
 }
 // recorded sounds (public/sfx/): used once loaded; until then, or if one fails, the built-in synth sound plays instead
-const SAMPLES = { kill: ['sfx/kill.mp3', 1, 'elim'], sniper: ['sfx/sniper.mp3', 0.75, 'sniper'], shotgun: ['sfx/shotgun.mp3', 0.7, 'shotgun'], shot: ['sfx/ar.mp3', 0.6, 'shot'], smg: ['sfx/smg.mp3', 0.55, 'smg'], busmusic: ['sfx/busmusic.mp3', 1.1, null], wind: ['sfx/wind.mp3', 1.3, null] /* skydiving rush, looped */, lobbymusic: ['sfx/lobbymusic.mp3', 0.5, null], busjump: ['sfx/busjump.mp3', 0.9, 'jump'] }; // 'shot' = the AR and the Duke AR // name: [file, volume, fallback synth sound]
+const SAMPLES = { kill: ['sfx/kill.mp3', 1, 'elim'], sniper: ['sfx/sniper.mp3', 0.75, 'sniper'], shotgun: ['sfx/shotgun.mp3', 0.7, 'shotgun'], shot: ['sfx/ar.mp3', 0.6, 'shot'], smg: ['sfx/smg.mp3', 0.55, 'smg'], busmusic: ['sfx/busmusic.mp3', 1.1, null], wind: ['sfx/wind.mp3', 1.3, null] /* skydiving rush, looped */, pop1: ['sfx/pop1.wav', 0.8, 'pickup'], pop2: ['sfx/pop2.wav', 0.8, 'pickup'], pop3: ['sfx/pop3.wav', 0.8, 'pickup'], pop4: ['sfx/pop4.wav', 0.8, 'pickup'], pop5: ['sfx/pop5.wav', 0.8, 'pickup'] /* auto-pickup pops */, lobbymusic: ['sfx/lobbymusic.mp3', 0.5, null], busjump: ['sfx/busjump.mp3', 0.9, 'jump'] }; // 'shot' = the AR and the Duke AR // name: [file, volume, fallback synth sound]
 const bufs = {};
 function loadSamples() {
   for (const [k, [url]] of Object.entries(SAMPLES)) fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then(buf => { bufs[k] = buf; }).catch(() => { });
@@ -103,6 +103,9 @@ function musicLoop(key, fadeIn, fadeOut) {
 export const busMusic = musicLoop('busmusic', 0.4, 0.5);
 export const windLoop = musicLoop('wind', 0.25, 0.2); /* plays while diving; cut quickly when the glider opens or you land */
 export const lobbyMusic = musicLoop('lobbymusic', 1.2, 0.6);
+/* walking over an item: one of five pops, a different one from last time */
+let lastPop = 0;
+export function popSfx(vol = 1) { let k; do k = 1 + Math.floor(Math.random() * 5); while (k === lastPop); lastPop = k; sfx('pop' + k, vol); }
 export function sfx(kind, vol = 1, pos = null) {
   if (!ac || vol <= 0.01) return;
   if (pos && G.player) {

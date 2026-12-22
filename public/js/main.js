@@ -1,5 +1,5 @@
 // Chapel Hill Royale: game flow, player controls, camera, storm, HUD
-import { THREE, G, CAROLINA, NAVY, PLAYER_H, rand, pick, clamp, lerp, angleDiff, audioInit, setVolume, sfx, toon, textTexture, busMusic, windLoop, lobbyMusic } from './core.js';
+import { THREE, G, CAROLINA, NAVY, PLAYER_H, rand, pick, clamp, lerp, angleDiff, audioInit, setVolume, sfx, toon, textTexture, busMusic, windLoop, popSfx, lobbyMusic } from './core.js';
 import { loadWorld, buildWorld, W, rayWorld, worldToMap, ceilingAt, updateFlag, inPlay, nearestPlay } from './world.js';
 import { buildGroup, placement, place, exists, showGhost, updateBuilds, clearBuilds, BUILD_COST, setGridAngle, BUILDSTATE, damagePiece, removePiece } from './builds.js';
 import { STORM_FRAG } from './stormfx.js';
@@ -332,7 +332,7 @@ function autoPickup(p) {
   for (const e of [...loot.items]) { if (e.it.kind) continue; const U = USES[e.it.id] || THROWS[e.it.id]; if (!U) continue;
     if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > 1.4 || Math.abs(e.pos.y - p.pos.y) > 1.4) continue;
     if (!p.slots.some(s => s && s.id === e.it.id && s.n < U.stack)) continue;
-    if (takeItem(p, e)) sfx('pickup', 0.4); }
+    if (takeItem(p, e)) popSfx(); }
 }
 // ---------------- pings (Duos/Squads): double-tap E to mark a spot, or an enemy near your crosshair ----------------
 let lastE = 0; const PINGS = new Map(); // who pinged -> { at, target, until, el }
@@ -439,7 +439,7 @@ function updatePlayer(dt) {
     if (throwGrenade(p, camera.getWorldDirection(tmp).clone())) mouseL = false;
   }
   // walk-over pickups: ammo & wood
-  for (const e of [...loot.items]) if (e.it.kind && Math.abs(e.pos.x - p.pos.x) < 1.6 && Math.abs(e.pos.z - p.pos.z) < 1.6 && Math.abs(e.pos.y - p.pos.y) < 1.6) { if (takeItem(p, e)) sfx('pickup', 0.3); }
+  for (const e of [...loot.items]) if (e.it.kind && Math.abs(e.pos.x - p.pos.x) < 1.6 && Math.abs(e.pos.z - p.pos.z) < 1.6 && Math.abs(e.pos.y - p.pos.y) < 1.6) { if (takeItem(p, e)) popSfx(); }
 }
 // recoil you can feel: each shot kicks the view up (and a touch sideways), then it springs back. [up, sideways] per weapon
 const RECOIL = { pistol: [0.022, 0.006], smg: [0.009, 0.0025], ar: [0.016, 0.006], dukear: [0.014, 0.005], shotgun: [0.06, 0.012], sniper: [0.085, 0.01] };
