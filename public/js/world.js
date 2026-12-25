@@ -1934,7 +1934,7 @@ function buildWorldSeeded(map, scene, hi) {
   W.reseed?.('step68');
   sky(scene);
   W.reseed?.('step69');
-  const tB = performance.now(); try { W.customBodies = makeCustomBreakable(scene, { W, addSeg, addSlab, addFootprint, pointInPoly, near, inSlab, stairH }); } catch (e) { console.warn('breakable buildings', e); } W.breakMs = Math.round(performance.now() - tB); // hand-built buildings: breakable walls and solid roofs
+  const tB = performance.now(); try { W.customBodies = makeCustomBreakable(scene, { W, addSeg, addSlab, addFootprint, pointInPoly, near, inSlab, stairH, damageWall }); } catch (e) { console.warn('breakable buildings', e); } W.breakMs = Math.round(performance.now() - tB); // hand-built buildings: breakable walls and solid roofs
 }
 
 // The Study Center is built 1.4x its real size so it plays well: scale the outline about the middle of the

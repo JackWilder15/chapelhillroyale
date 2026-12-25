@@ -12,7 +12,7 @@ const CH = 4, STORY = 3.5, RC = 4, GC = 3; // wall chunk width, storey height, r
 const area = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return Math.abs(a / 2); };
 
 export function makeCustomBreakable(scene, H) {
-  const { W, addSeg, addSlab, addFootprint, pointInPoly, near, inSlab, stairH } = H;
+  const { W, addSeg, addSlab, addFootprint, pointInPoly, near, inSlab, stairH, damageWall } = H;
   W.wallPieces ||= []; const TA = performance.now();
   const recs = [], rgrid = new Map(), RG = 4; // wall chunks and roof tiles, for cutting the meshes to match
   const addRec = r => { recs.push(r); const x0 = Math.min(r.ax ?? r.cx, r.bx ?? r.cx) - 2, x1 = Math.max(r.ax ?? r.cx, r.bx ?? r.cx) + 2, z0 = Math.min(r.az ?? r.cz, r.bz ?? r.cz) - 2, z1 = Math.max(r.az ?? r.cz, r.bz ?? r.cz) + 2;
@@ -93,14 +93,27 @@ export function makeCustomBreakable(scene, H) {
   }
   tm.canopy = Math.round(performance.now() - tq);
   // ---- 5. cut the buildings' own meshes to match the chunks (the server has no meshes to cut) ----
-  /* everything sitting on a linked roof (a copper hip roof, a cupola, chimneys, dormers) goes when that roof breaks, so the hole
-     opens straight into the top floor instead of leaving a roof hanging in the air */
-  if (!globalThis.HEADLESS && linked.size) { const list = [...linked]; scene.traverse(o => {
+  /* a slanted roof sitting on a regular building's flat roof: the slope becomes its own breakable tiles (each cuts its own patch
+     out of the roof model, like wall chunks), and the flat roof hidden underneath goes, so a broken tile drops you straight into
+     the top floor. Little things on the roof (a cupola, chimneys, dormers) go with the tile they stand on. */
+  const roofTiles = [];
+  for (const rp of linked) {
+    const base = rp.obs[0], tiles = rp.obs.filter(o => o !== base && o.kind === 'slab' && o.piece === rp), mine = [];
+    rp.obs = [base];
+    for (const sl of tiles) { let cx = 0, cz = 0; for (const [x, z] of sl.p) { cx += x; cz += z; } cx /= sl.p.length; cz /= sl.p.length;
+      const pc = { ranges: [], hp: 200, roof: true, mid: [cx, sl.y, cz], obs: [sl] }; sl.piece = pc; W.wallPieces.push(pc); mine.push(pc);
+      addRec({ cx, cz, half: GC / 2, ylo: base.y + 0.25, y: sl.y + 0.6, pc, roof: true }); }
+    roofTiles.push([rp, base, mine]);
+  }
+  if (roofTiles.length && !globalThis.HEADLESS) scene.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || owned.has(o.geometry) || o.userData.roofAtt) return;
     const g = o.geometry; if (!g?.attributes?.position) return; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(o.matrixWorld);
+    if (bb.max.x - bb.min.x > 6 || bb.max.z - bb.min.z > 6) return; // big roof surfaces are cut tile by tile instead
     const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
-    for (const rp of list) { const base = rp.obs[0]; if (base?.kind !== 'slab' || bb.min.y < base.y - 0.6 || bb.max.y - bb.min.y > 25 || !inSlab(base, cx, cz)) continue;
-      o.userData.roofAtt = true; (rp.meshes ||= []).push(o); break; } }); }
+    for (const [rp, base, mine] of roofTiles) { if (bb.min.y < base.y - 0.6 || !inSlab(base, cx, cz) || !mine.length) continue;
+      let best = mine[0], bd = 1e9; for (const pc of mine) { const d = Math.hypot(pc.mid[0] - cx, pc.mid[2] - cz); if (d < bd) { bd = d; best = pc; } }
+      o.userData.roofAtt = true; (best.meshes ||= []).push(o); break; } });
+  for (const [rp] of roofTiles) { const keep = rp.meshes; rp.meshes = (keep || []).filter(m => !m.userData.roofAtt); damageWall(rp, 1e9, true); rp.meshes = []; } // the flat roof underneath: gone from the start
   const T2 = performance.now(); let cut = 0; if (!globalThis.HEADLESS && recs.length) cut = cutMeshes(scene, owned, recs, rgrid, RG); const T3 = performance.now();
   return { bodies: bodies.length, walls: wallSegs.length, pieces: recs.length, tris: tris.list.length, msTris: Math.round(T1 - T0), msMid: Math.round(T2 - T1), msCut: Math.round(T3 - T2), cut, tm, msPre: Math.round(T0 - TA) };
 }
@@ -141,7 +154,7 @@ function cutMeshes(scene, owned, recs, rgrid, RG) {
     for (let gx = Math.floor(bb.min.x / RG); gx <= Math.floor(bb.max.x / RG); gx++) for (let gz = Math.floor(bb.min.z / RG); gz <= Math.floor(bb.max.z / RG); gz++) if (rgrid.has(gx * 65536 + gz)) return true; return false; };
   scene.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.material?.transparent) return;
-    const g = o.geometry; if (!g?.attributes?.position || owned.has(g) || g.attributes.position.count > 300000) return; // (face groups don't matter: one material)
+    const g = o.geometry; if (!g?.attributes?.position || owned.has(g) || o.userData.roofAtt || g.attributes.position.count > 300000) return; // (face groups don't matter: one material; roof-top bits go whole with their tile)
     if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(o.matrixWorld); if (bb.max.y > 0.4 && touches(bb)) todo.push(o);
   });
   const owner3 = (x, y, z) => { // which chunk a point on a building belongs to (null: leave it be)
@@ -175,7 +188,7 @@ function cutMeshes(scene, owned, recs, rgrid, RG) {
     const mw = o.matrixWorld, out = [], keep = [];
     const vert = i => { const r = A.map(a => { const s = a.itemSize, arr = []; for (let c = 0; c < s; c++) arr.push(a.array[i * s + c]); return arr; }); wv.fromBufferAttribute(src.attributes.position, i).applyMatrix4(mw); r.w = [wv.x, wv.y, wv.z]; return r; };
     const mix = (p, q) => { const r = p.map((a, k) => a.map((x, c) => (x + q[k][c]) / 2)); r.w = p.w.map((x, c) => (x + q.w[c]) / 2); return r; };
-    const dist = (p, q) => Math.hypot(p.w0 - q.w0, p.w1 - q.w1, p.w2 - q.w2);
+    const dist = (p, q) => Math.hypot(p.w[0] - q.w[0], p.w[1] - q.w[1], p.w[2] - q.w[2]);
     const emit = (t, depth) => {
       const pc = owner([0, 1, 2].map(c => (t[0].w[c] + t[1].w[c] + t[2].w[c]) / 3));
       const d = [dist(t[0], t[1]), dist(t[1], t[2]), dist(t[2], t[0])], m = Math.max(...d);
