@@ -92,7 +92,7 @@ export function buildParkPlace(scene, map, b) {
   // ================= FIRST FLOOR (y 0..10) =================
   const FRONT = 36, F1 = 10, F2 = 18;
   // exterior: main block
-  wall('z', FRONT, -0.22, 42.22, 0, F1, [Wn(2, 5), Wn(9, 12), D(17.5, 20.5, 1, { leaf: blackM }), Wn(26, 29), Wn(34, 37)], +1);
+  wall('z', FRONT, -0.22, 42.22, 0, F1, [Wn(2, 5), Wn(9, 12), D(17.5, 20.5, 1), Wn(26, 29), Wn(34, 37)], +1);
   wall('z', 0, 18, 42.22, 0, F1, [Wn(17, 20), Wn(28, 31), Wn(35, 38)], -1);
   wall('x', 0, 32, 36, 0, F1, [], -1);
   wall('x', 42, 0, 4, 0, F1, [Wn(0.5, 3.5)], +1);
@@ -255,7 +255,7 @@ export function buildParkPlace(scene, map, b) {
     g.add(m);
   };
   const PW = 4.4, PH = 3.33, SW = 2.3, SH = 3.45;
-  hang(paintingTexture('quad'), 'x', 23, 9.5, 5.2, +1, PW, PH);      // living room, on the wall across from the fireplace
+  hang(paintingTexture('quad'), 'x', 23, 13, 5.2, +1, PW, PH);       // living room, centred over the beige couch (z 8-18)
   hang(paintingTexture('well'), 'x', 0, 26.5, 5.5, +1, PW, PH);       // dining room
   hang(paintingTexture('dusk'), 'z', 11, 19, 5.3, +1, PW * 0.8, PH * 0.8); // foyer
   hang(paintingTexture('ram'), 'z', 0, 11, 14.6, -1, PW * 0.8, PH * 0.8);  // window bedroom

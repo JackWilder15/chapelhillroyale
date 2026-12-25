@@ -332,7 +332,7 @@ function autoPickup(p) {
   for (const e of [...loot.items]) { if (e.it.kind) continue; const U = USES[e.it.id] || THROWS[e.it.id]; if (!U) continue;
     if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > 1.4 || Math.abs(e.pos.y - p.pos.y) > 1.4) continue;
     if (!p.slots.some(s => s && s.id === e.it.id && s.n < U.stack)) continue;
-    if (takeItem(p, e)) popSfx(); }
+    if (takeItem(p, e)) sfx('pickup', 0.4); }
 }
 // ---------------- pings (Duos/Squads): double-tap E to mark a spot, or an enemy near your crosshair ----------------
 let lastE = 0; const PINGS = new Map(); // who pinged -> { at, target, until, el }
@@ -373,7 +373,7 @@ function interact() {
   if (n.npc && G.net) { G.net.talk(n.npc); return; } // online: the server answers (Madison's shield, Marta's heals)
   if (n.npc) { const el = $('maxMsg'); el.textContent = talkTo(n.npc); if (G.metGuards?.has('whiz') && G.metGuards.has('rita')) setMax('guards', 1); el.classList.toggle('long', el.textContent.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, el.textContent.length > 60 ? 7000 : 2400); return; }
   if (n.c) openChest(n.c, G.player);
-  else { const id = n.e.it.id; if (takeItem(G.player, n.e)) { popSfx(); itemTip(id);
+  else { const id = n.e.it.id; if (takeItem(G.player, n.e)) { sfx('pickup', 0.5); itemTip(id);
     if (id === 'jordans') { const el = $('maxMsg'); el.textContent = 'Air Jordans: Jump 4 times as high!'; el.classList.remove('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 3000); }
     if (id === 'scooter') { const el = $('maxMsg'); el.textContent = "You picked up the special Athlete Scooter of Death. It's time to hit pedestrians as hard as you can!"; el.classList.add('long'); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 5000); } } }
 }
@@ -439,7 +439,7 @@ function updatePlayer(dt) {
     if (throwGrenade(p, camera.getWorldDirection(tmp).clone())) mouseL = false;
   }
   // walk-over pickups: ammo & wood
-  for (const e of [...loot.items]) if (e.it.kind && Math.abs(e.pos.x - p.pos.x) < 1.6 && Math.abs(e.pos.z - p.pos.z) < 1.6 && Math.abs(e.pos.y - p.pos.y) < 1.6) { if (takeItem(p, e)) popSfx(); }
+  for (const e of [...loot.items]) if (e.it.kind && Math.abs(e.pos.x - p.pos.x) < 1.6 && Math.abs(e.pos.z - p.pos.z) < 1.6 && Math.abs(e.pos.y - p.pos.y) < 1.6) { if (takeItem(p, e)) sfx('pickup', 0.3); }
 }
 // recoil you can feel: each shot kicks the view up (and a touch sideways), then it springs back. [up, sideways] per weapon
 const RECOIL = { pistol: [0.022, 0.006], smg: [0.009, 0.0025], ar: [0.016, 0.006], dukear: [0.014, 0.005], shotgun: [0.06, 0.012], sniper: [0.085, 0.01] };

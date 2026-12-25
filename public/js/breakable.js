@@ -73,13 +73,13 @@ export function makeCustomBreakable(scene, H) {
     if (ob.kind === 'slab') ok = Math.abs(ob.y - y) < 0.9 && inSlab(ob, x, z);
     else if (ob.kind === 'poly') ok = ob.h >= y - 0.9 && ob.y0 <= y && x >= ob.x0 && x <= ob.x1 && z >= ob.z0 && z <= ob.z1 && pointInPoly(x, z, ob.p);
     else if (ob.kind === 'stair') { const s = stairH(ob, x, z); ok = s !== null && Math.abs(s - y) < 0.9; } }); return ok; };
-  const seen = new Set();
+  const seen = new Set(), linked = new Set();
   for (const t of tris.list) {
     if (t.maxY < 2.4 || !t.big) continue; // (trims and lamp tops never make a roof)
     for (let gx = Math.floor(t.x0 / GC); gx <= Math.floor(t.x1 / GC); gx++) for (let gz = Math.floor(t.z0 / GC); gz <= Math.floor(t.z1 / GC); gz++) {
       const k = gx + ',' + gz; if (seen.has(k)) continue;
-      const cx = (gx + 0.5) * GC, cz = (gz + 0.5) * GC, yc = t.yAt(cx, cz); if (yc === null) continue;
-      seen.add(k); if (inBody(cx, cz) || held(cx, cz, yc)) continue; // (cheap checks first)
+      const cx = (gx + 0.5) * GC, cz = (gz + 0.5) * GC; seen.add(k); if (inBody(cx, cz)) continue;
+      const yc = topAt(cx, cz, 2.4, 40); if (!(yc > 0) || held(cx, cz, yc)) continue; // judge the square by the highest roof over it, not whichever triangle came first
       // a real roof covers most of the square, not just its middle (no invisible platforms around lamp heads or signs)
       const pts = [[cx, cz], [cx - 1, cz - 1], [cx + 1, cz - 1], [cx - 1, cz + 1], [cx + 1, cz + 1]], ys = pts.map(([x, z]) => topAt(x, z, 2.4, 40));
       if (ys.filter(y => y > 0).length < 4) continue;
@@ -88,11 +88,19 @@ export function makeCustomBreakable(scene, H) {
       /* a pitched roof added on top of a regular building's flat roof belongs to that roof: hitting it damages the roof, and when the roof
          breaks the slope goes with it, so you drop straight into the building instead of onto the flat roof hidden underneath */
       let rp = null; near(cx, cz, 0.1, ob => { if (!rp && ob.kind === 'slab' && ob.piece && ob.piece.roof && ob.piece.ranges?.length && ob.y < y && y - ob.y < 14 && inSlab(ob, cx, cz)) rp = ob.piece; });
-      if (rp) { sl.piece = rp; rp.obs.push(sl); }
+      if (rp) { sl.piece = rp; rp.obs.push(sl); linked.add(rp); }
     }
   }
   tm.canopy = Math.round(performance.now() - tq);
   // ---- 5. cut the buildings' own meshes to match the chunks (the server has no meshes to cut) ----
+  /* everything sitting on a linked roof (a copper hip roof, a cupola, chimneys, dormers) goes when that roof breaks, so the hole
+     opens straight into the top floor instead of leaving a roof hanging in the air */
+  if (!globalThis.HEADLESS && linked.size) { const list = [...linked]; scene.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || owned.has(o.geometry) || o.userData.roofAtt) return;
+    const g = o.geometry; if (!g?.attributes?.position) return; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(o.matrixWorld);
+    const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+    for (const rp of list) { const base = rp.obs[0]; if (base?.kind !== 'slab' || bb.min.y < base.y - 0.6 || bb.max.y - bb.min.y > 25 || !inSlab(base, cx, cz)) continue;
+      o.userData.roofAtt = true; (rp.meshes ||= []).push(o); break; } }); }
   const T2 = performance.now(); let cut = 0; if (!globalThis.HEADLESS && recs.length) cut = cutMeshes(scene, owned, recs, rgrid, RG); const T3 = performance.now();
   return { bodies: bodies.length, walls: wallSegs.length, pieces: recs.length, tris: tris.list.length, msTris: Math.round(T1 - T0), msMid: Math.round(T2 - T1), msCut: Math.round(T3 - T2), cut, tm, msPre: Math.round(T0 - TA) };
 }
