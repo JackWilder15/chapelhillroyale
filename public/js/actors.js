@@ -782,7 +782,7 @@ export function damage(t, amt, src, head, hpOnly = false) {
   if (!t.alive || amt <= 0 || t.npc === 'nice') return; // friendly NPCs can't be hurt
   amt = Math.round(amt);
   if (sameTeam(t, src)) return; // no friendly fire
-  if (src && src.bot && !src.npc && t.bot && !t.npc) amt = Math.max(1, Math.round(amt * 0.36)); // bots go easy on each other: the kills are meant to be yours
+  if (src && src.bot && !src.npc && t.bot && !t.npc) amt = Math.max(1, Math.round(amt * 0.39)); // bots go easy on each other: the kills are meant to be yours
   if (G.net && t.remote) { if (src === G.player) { G.net.hit(t, amt, head); G.onDamage?.(t, amt, src, head, t.shield > 0); } return; } // online: the server decides everyone else's health
   const s = hpOnly ? 0 : Math.min(t.shield, amt); t.shield -= s; t.hp -= amt - s; // the storm (hpOnly) goes straight to health
   t.lastHitBy = src; t.lastHitT = G.time; // taking damage no longer cancels healing
