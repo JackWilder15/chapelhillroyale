@@ -901,9 +901,16 @@ function makeLabels() {
 // ---------------- game flow ----------------
 /* joining a match: the loading screen (skyline and all) comes up for a moment, its bar fills, then it fades away onto the bus */
 let joinT = 0;
+/* straight to the loading screen the moment Play is pressed; it stays up (the bar creeping along) until the match begins */
+function showLoading(txt, f = 0.08) {
+  const el = $('load'), bar = $('loadBar'); clearTimeout(joinT); el.classList.remove('hidden', 'fade'); $('loadTxt').textContent = txt;
+  bar.style.transition = 'width .4s ease-out'; bar.style.width = (f * 100) + '%';
+}
+function hideLoading() { const el = $('load'); if (el.classList.contains('hidden')) return; clearTimeout(joinT); el.classList.add('fade'); joinT = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('fade'); }, 360); }
 function joinLoading() {
-  const el = $('load'), bar = $('loadBar'); clearTimeout(joinT); el.classList.remove('hidden', 'fade'); $('loadTxt').textContent = 'Joining match…';
-  bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; bar.style.transition = 'width 1.1s ease-out'; bar.style.width = '100%';
+  const el = $('load'), bar = $('loadBar'); el.dataset.was = el.classList.contains('hidden') ? '' : 'up'; clearTimeout(joinT); el.classList.remove('hidden', 'fade'); $('loadTxt').textContent = 'Joining match…';
+  if (el.dataset.was !== 'up') { bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; } /* fill on from wherever the bar got to */
+  bar.style.transition = 'width 1.1s ease-out'; bar.style.width = '100%';
   joinT = setTimeout(() => { el.classList.add('fade'); joinT = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('fade'); bar.style.transition = ''; }, 360); }, 1250);
 }
 function newMatch() {
@@ -960,10 +967,10 @@ function confetti(ms = 7000) {
 // ---------------- online play (the game server runs the match) ----------------
 function myLook() { const o = G.settings.outfit || 'grad'; return { shirt: outfitShirt(), outfit: o, skin: SKIN_TONES[G.settings.skin] ?? SKIN_TONES.medium, hair: G.lobbyHair, female: G.settings.body === 'f' && o !== 'frat' && o !== 'coach' }; }
 function startOnline(opt = {}) {
-  $('netWait').classList.remove('hidden'); $('netWaitTxt').textContent = opt.m ? 'Joining your party\'s match…' : 'Connecting to the game server…';
+  showLoading('Joining match…'); $('netWait').classList.remove('hidden'); $('netWaitTxt').textContent = opt.m ? 'Joining your party\'s match…' : 'Connecting to the game server…';
   const look = myLook(), name = (G.settings.name || '').trim() || 'Player';
   pendingNet = connect(name, look, {
-    waiting: (names, ms) => { $('netWaitTxt').textContent = `${names.length} player${names.length === 1 ? '' : 's'} ready · match starts in ${Math.max(0, Math.ceil(ms / 1000))}s`; },
+    waiting: (names, ms) => { $('loadBar').style.width = Math.min(92, 10 + 82 * (1 - ms / 15000)) + '%'; $('netWaitTxt').textContent = `${names.length} player${names.length === 1 ? '' : 's'} ready · match starts in ${Math.max(0, Math.ceil(ms / 1000))}s`; },
     start: d => { $('netWait').classList.add('hidden'); newOnlineMatch(d, look, name); requestLock(); },
     snap: onSnap,
     event: e => onNetEvent(e),
@@ -972,7 +979,7 @@ function startOnline(opt = {}) {
     fix: p => { const q = G.player; if (q) { q.pos.set(p[0], p[1], p[2]); q.vel.set(0, 0, 0); } }, // the server didn't accept a move: back to where it has us
     say: text => { const el = $('maxMsg'); el.textContent = text; el.classList.toggle('long', text.length > 60); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, text.length > 60 ? 7000 : 2400); },
     full: () => { $('netWaitTxt').textContent = 'That match just started. Finding another…'; setTimeout(() => startOnline(), 800); },
-    closed: () => { if (G.phase === 'menu') $('netWait').classList.add('hidden'); else if (G.phase === 'bus' || G.phase === 'play') banner('Disconnected', 'Lost the connection to the match'); },
+    closed: () => { if (G.phase === 'menu') { $('netWait').classList.add('hidden'); hideLoading(); } else if (G.phase === 'bus' || G.phase === 'play') banner('Disconnected', 'Lost the connection to the match'); },
   }, opt);
 }
 let pendingNet = null;
@@ -983,7 +990,7 @@ async function refreshOnline() {
     const n = (d.online || 0) + 1; $('onlineCount').textContent = `${n} ONLINE`; $('fillNote').classList.remove('hidden'); $('partyPanel').classList.remove('hidden'); /* everyone in a match or waiting for one, plus you */ } catch (e) { } // no game server (test page): keep "BOTS 99"
 }
 refreshOnline(); setInterval(refreshOnline, 10000);
-$('netCancel').onclick = () => { pendingNet?.leave(); pendingNet = null; $('netWait').classList.add('hidden'); };
+$('netCancel').onclick = () => { pendingNet?.leave(); pendingNet = null; $('netWait').classList.add('hidden'); hideLoading(); };
 // ---------------- parties: friends join with a 5-letter code (no links) ----------------
 const PARTY_SUB = { rivals: 'RIVALS · SAME MATCH, NOT A TEAM', duos: 'DUOS · TEAMS OF 2', squads: 'SQUADS · TEAMS OF 4' };
 function partyUI() {
@@ -1167,6 +1174,7 @@ $('playBtn').onclick = async () => {
     const n = $('nameIn'); n.classList.add('need'); n.placeholder = 'Enter name'; $('nameWarn').classList.remove('hidden'); n.focus(); return;
   }
   refreshLocks(); audioInit();
+  if (!inParty()) showLoading('Joining match…');
   if (inParty()) { if (isLeader()) partyPlay(); else { const el = $('partyHint'); el.textContent = 'Waiting for the leader to press Play'; } return; } // a party starts together, when the leader says
   grabMouse(); // now, while the click still counts: after the server check or the matchmaking wait the browser would refuse
   starting = true; let on = false; try { on = G.settings.difficulty !== 'peaceful' && !G.net && await onlineAvailable(); } finally { starting = false; }

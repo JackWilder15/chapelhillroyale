@@ -24,7 +24,7 @@ export const USES = {
   bigtea: { name: 'BORG', shield: 50, cap: 100, time: 5, stack: 2, pick: 1, color: 0x1f6fb2 },
 };
 export const THROWS = { grenade: { name: 'Grenade', dmg: 70, radius: 6, fuse: 3.2, stack: 4, pick: 3, rate: 1.1 } };
-export const SPECIALS = { scooter: { name: 'Athlete Scooter of Death', speed: 23.4 }, jordans: { name: 'Air Jordans', jump: 2 } };
+export const SPECIALS = { scooter: { name: 'Athlete Scooter of Death', speed: 35.1 }, jordans: { name: 'Air Jordans', jump: 2 } };
 export const AMMO_KIND = { smg: ['Light Ammo', 0xf2d06b, 3, 36], ar: ['Medium Ammo', 0xe8b640, 2, 30], shotgun: ['Shells', 0xd6433a, 2, 10], sniper: ['Heavy Ammo', 0xcfa13a, 1, 6], dukear: ['Duke AR Ammo', 0x7fa8e8, 2, 30] }; // name, colour, bullets drawn, amount a chest gives
 export const itemName = it => it.kind === 'ammo' ? `${AMMO_KIND[it.id]?.[0] || 'Ammo'} ×${it.n}` : it.kind === 'wood' ? `Wood ×${it.n}` : WEAPONS[it.id]?.name || USES[it.id]?.name || THROWS[it.id]?.name || SPECIALS[it.id]?.name || it.id;
 const dmgOf = (w, r) => Array.isArray(w.dmg) ? w.dmg[Math.min(r ?? 0, w.dmg.length - 1)] : w.dmg;
@@ -670,7 +670,7 @@ function sillPiece(g) {
   g.sillPc = best; return best && !best.dead ? best : null;
 }
 export function castShot(o, d, range, shooter) {
-  let t = rayWorld(o, d, range), res = { t, type: 'world' }; const glassOb = W.rayHit && W.rayHit.glass !== undefined ? W.rayHit : null, wallPc = W.rayHit && W.rayHit.piece, treeOb = W.rayHit && W.rayHit.tree ? W.rayHit : null;
+  let t = rayWorld(o, d, range), res = { t, type: 'world', ob: W.rayHit }; const glassOb = W.rayHit && W.rayHit.glass !== undefined ? W.rayHit : null, wallPc = W.rayHit && W.rayHit.piece, treeOb = W.rayHit && W.rayHit.tree ? W.rayHit : null;
   const bh = rayBuilds(o, d, t); if (bh && bh.t < res.t) res = { t: bh.t, type: 'build', piece: bh.piece };
   for (const a of G.actors) {
     if (!a.alive || a === shooter || a.state === 'bus' || a.npc === 'nice') continue;
@@ -727,7 +727,12 @@ export function fireWeapon(a, origin, dir, muzzle) {
     else if (h.wall) damageWall(h.wall, base * falloff * 0.25); // bullets chip building walls slowly — the pickaxe is the real wall-breaker
     if (i < 3 && h.t < w.range) G.fx.push({ kind: 'tracer', a: muzzle.clone(), b: h.point, t: 0, mine: !a.bot });
     if (h.type !== 'actor' && h.t < w.range && i < 4) G.fx.push({ kind: 'puff', pos: h.point, t: 0 });
-    if (h.type !== 'actor' && h.t < w.range) bulletHole(h.point, d, h.normal);
+    if (h.type !== 'actor' && h.t < w.range) { /* a mark where it landed: never on glass, and laid flat on the wall or floor it hit */
+      const ob = h.type === 'world' ? h.ob : null, onGlass = h.glass || (ob && ob.glass !== undefined && !h.wall && h.point.y >= (ob.gy0 ?? 0) - 0.03 && h.point.y <= (ob.gy1 ?? 99));
+      let n = h.normal; if (!n && ob && ob.kind === 'seg') { const L = Math.hypot(ob.bx - ob.ax, ob.bz - ob.az) || 1; n = new THREE.Vector3(-(ob.bz - ob.az) / L, 0, (ob.bx - ob.ax) / L); if (n.dot(d) > 0) n.negate(); }
+      else if (!n && ob && (ob.kind === 'slab' || ob.kind === 'poly')) n = new THREE.Vector3(0, d.y > 0 ? -1 : 1, 0);
+      const at = ob && ob.kind === 'seg' && n ? h.point.clone().addScaledVector(n, ob.r || 0) : h.point; /* a wall's hit is on its centre line: bring the mark out to its face */
+      if (!onGlass) bulletHole(at, d, n); }
   }
   if (landed) a.hits++;
   if (it.mag <= 0 && (a.ammo[it.id] || 0) > 0) startReload(a);
@@ -1177,16 +1182,18 @@ const trailGeo = new THREE.SphereGeometry(1, 8, 6), trailMat = new THREE.MeshBas
 const HOLES = 220, holeLife = 4;
 let holeMesh = null, holeI = 0; const holeT = new Float32Array(HOLES).fill(1e9), holeM = [];
 function holeTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  const g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(12,12,14,1)'); g.addColorStop(0.35, 'rgba(25,24,26,0.95)'); g.addColorStop(0.55, 'rgba(60,58,56,0.55)'); g.addColorStop(1, 'rgba(60,58,56,0)');
-  x.fillStyle = g; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+  const r = x.createRadialGradient(32, 32, 8, 32, 32, 31); r.addColorStop(0, 'rgba(214,200,182,0.9)'); r.addColorStop(0.6, 'rgba(190,176,160,0.45)'); r.addColorStop(1, 'rgba(190,176,160,0)'); /* a pale chipped rim, so it shows on dark brick */
+  x.fillStyle = r; x.beginPath(); x.arc(32, 32, 31, 0, 7); x.fill();
+  const g = x.createRadialGradient(32, 32, 2, 32, 32, 16); g.addColorStop(0, 'rgba(10,10,12,1)'); g.addColorStop(0.6, 'rgba(25,24,26,0.95)'); g.addColorStop(1, 'rgba(40,38,36,0)');
+  x.fillStyle = g; x.beginPath(); x.arc(32, 32, 16, 0, 7); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 export function bulletHole(p, d, nrm) {
-  if (!holeMesh) { holeMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ map: holeTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), HOLES);
+  if (!holeMesh) { holeMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ map: holeTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), HOLES);
     holeMesh.frustumCulled = false; holeMesh.renderOrder = 3; const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < HOLES; i++) holeMesh.setMatrixAt(i, z); G.scene.add(holeMesh); }
   if (holeMesh.parent !== G.scene) G.scene.add(holeMesh);
   // face: the surface normal if we have one; the floor if it hit low; otherwise back toward the shooter
   const n = nrm ? nrm.clone() : p.y < 0.2 ? new THREE.Vector3(0, 1, 0) : d.clone().negate().setY(0).normalize();
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6.3));
-  const i = holeI++ % HOLES; holeM[i] = { pos: p.clone().addScaledVector(n, 0.015), q, s: 0.8 + Math.random() * 0.5 }; holeT[i] = 0;
+  const i = holeI++ % HOLES; holeM[i] = { pos: p.clone().addScaledVector(n, 0.02), q, s: 0.8 + Math.random() * 0.5 }; holeT[i] = 0;
   holeMesh.setMatrixAt(i, new THREE.Matrix4().compose(holeM[i].pos, q, new THREE.Vector3(holeM[i].s, holeM[i].s, 1))); holeMesh.instanceMatrix.needsUpdate = true;
 }
 const _hm = new THREE.Matrix4(), _hs = new THREE.Vector3();
