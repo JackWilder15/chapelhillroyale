@@ -899,7 +899,15 @@ function makeLabels() {
 }
 
 // ---------------- game flow ----------------
+/* joining a match: the loading screen (skyline and all) comes up for a moment, its bar fills, then it fades away onto the bus */
+let joinT = 0;
+function joinLoading() {
+  const el = $('load'), bar = $('loadBar'); clearTimeout(joinT); el.classList.remove('hidden', 'fade'); $('loadTxt').textContent = 'Joining match…';
+  bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; bar.style.transition = 'width 1.1s ease-out'; bar.style.width = '100%';
+  joinT = setTimeout(() => { el.classList.add('fade'); joinT = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('fade'); bar.style.transition = ''; }, 360); }, 1250);
+}
 function newMatch() {
+  joinLoading();
   G.metGuards = new Set();
   G.matchId = (G.matchId || 0) + 1;
   for (const a of G.actors) scene.remove(a.model);
@@ -1001,6 +1009,7 @@ $('partyLeave').onclick = () => { partyLeave(); $('partyErr').textContent = ''; 
 $('partyModes').addEventListener('click', e => { const b = e.target.closest('button'); if (b && isLeader()) partyMode(b.dataset.v); });
 const byId = new Map();
 function newOnlineMatch(d, look, name) {
+  joinLoading();
   G.metGuards = new Set();
   G.matchId = (G.matchId || 0) + 1;
   for (const a of G.actors) scene.remove(a.model);
