@@ -1338,7 +1338,7 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
-  if (!G.map) return;
+  if (!G.map || G.warming) return; /* nothing drawn behind the first loading screen while the shaders get ready */
   gfxWatch(Math.min(raw, 0.5));
   busMusic((G.phase === 'bus' || G.phase === 'play') && !!G.player?.alive && G.player.state === 'bus');
   lobbyMusic(G.phase === 'menu'); // the home screen's music, on a loop
@@ -1377,12 +1377,17 @@ async function boot() {
   const map = await loadWorld(f => bar.style.width = (f * 100) + '%');
   txt.textContent = 'Building campus…'; bar.style.width = '65%';
   await new Promise(r => setTimeout(r, 30));
+  G.warming = true;
   buildWorld(map, scene, renderer.capabilities.maxTextureSize >= 8192);
   bar.style.width = '90%'; txt.textContent = 'Hiding chests…';
   await new Promise(r => setTimeout(r, 30));
   spawnLoot(map); // area names are written on the map now, not floating in the sky
   bar.style.width = '100%';
   setGridAngle(-buildGridAngle(G.map) * Math.PI / 180); // line the build grid up with the buildings (same on the game server)
+  txt.textContent = 'Painting campus…';
+  /* get the shaders ready in the background, so the graphics card isn't tied up in one long burst that stops the skyline */
+  try { await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 15000))]); } catch (e) { }
+  G.warming = false;
   $('load').classList.add('hidden'); $('menu').classList.remove('hidden'); npcPortraits();
   G.phase = 'menu';
 }
