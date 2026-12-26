@@ -561,11 +561,17 @@ export function physics(a, wishX, wishZ, jump, dt) {
     v.y -= GRAVITY * dt;
   }
   const prevXZ = { x: p.x, z: p.z };
-  p.x += v.x * dt; p.z += v.z * dt;
   const prevY = p.y; p.y += v.y * dt;
   const head = p.y + PLAYER_H;
-  let bumped = collide(p, PLAYER_R, p.y);
-  bumped = collideBuilds(p, PLAYER_R, p.y, head, prevXZ) || bumped;
+  /* fast movers (the scooter, gliding) cover more than a wall's thickness in one frame: move in short steps and check walls on each, so nothing passes through */
+  const mx = v.x * dt, mz = v.z * dt, steps = Math.min(12, Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.3)));
+  let bumped = false;
+  for (let i = 0; i < steps; i++) {
+    const from = { x: p.x, z: p.z };
+    p.x += mx / steps; p.z += mz / steps;
+    bumped = collide(p, PLAYER_R, p.y) || bumped;
+    bumped = collideBuilds(p, PLAYER_R, p.y, head, from) || bumped;
+  }
   a.bumped = bumped;
   const ceil = Math.min(buildCeiling(p.x, p.z, prevY + PLAYER_H), ceilingAt(p.x, p.z, prevY + PLAYER_H));
   if (v.y > 0 && head > ceil) { p.y = ceil - PLAYER_H; v.y = 0; }
