@@ -1,9 +1,29 @@
 // The Study Center (203 Battle Ln): white clapboard house with a columned porch, laid out from the user's photo
 import { THREE, toon, rand } from './core.js';
 import { paintingTexture, disposeArt } from './art.js';
-import { W, addPoly, addCircle, addFootprint, addSeg, addSlab, pointInPoly, insideBuilding as insideBuildingAny } from './world.js';
+import { W, addPoly, addCircle, addFootprint, addSeg, addSlab, pointInPoly, addRealWindow, insideBuilding as insideBuildingAny } from './world.js';
 
-const SC_FL = 4.6, DH = 2.9; // Study Center: ceiling height and doorway height (roomier than real life)
+const SC_FL = 4.6, DH = 2.9;
+/* a straight wall across the house (lateral aA..aB at depth d) with real window openings cut through it: wins = [{ c, w, y0, y1 }].
+   Wall pieces go round each opening (and their colliders, if asked); the panes themselves are added with realWin. */
+function openWall(o, aA, aB, d, thick, top, wins, m, collide = true) {
+  const { addBox, at } = o; let a = Math.min(aA, aB); const end = Math.max(aA, aB);
+  const piece = (p0, p1, y0, y1) => { if (p1 - p0 < 0.01 || y1 - y0 < 0.01) return; addBox(p0, p1, y0, y1, d - thick / 2, d + thick / 2, m);
+    if (collide) { const p = at(p0, d), q = at(p1, d); addSeg(p[0], p[1], q[0], q[1], y0, y1, thick / 2); } };
+  for (const w of [...wins].sort((p, q) => p.c - q.c)) { const l = w.c - w.w / 2, r = w.c + w.w / 2; if (r <= a || l >= end) continue; piece(a, l, 0, top); piece(l, r, 0, w.y0); piece(l, r, w.y1, top); a = r; }
+  piece(a, end, 0, top);
+}
+/* a real, breakable window (glass, frame, its own collider) in the opening at lateral c, depth d */
+function realWin(o, c, d, w, y0, y1, backing = false) {
+  const { at } = o, p = at(c - w / 2, d), q = at(c + w / 2, d), f = at(c, d - 1), g = at(c, d), nx = f[0] - g[0], nz = f[1] - g[1];
+  return addRealWindow(o.scene, p[0], p[1], q[0], q[1], y0, y1, { frame: 0xffffff, backing, nx, nz });
+}
+/* the kitchen's three windows over the sink (lateral positions in the house frame) */
+function kitchenWins(c0, mid, T, HW) {
+  const inR = c0 + T / 2 + 0.01, kh = mid - HW, ka = (inR + kh) / 2, out = [];
+  for (const k of [-1, 0, 1]) { const wa = ka + k * 1.3; if (wa - 0.55 > inR && wa + 0.55 < kh - 0.4) out.push({ c: inR + (kh - 0.08) - wa, w: 1.05, y0: 1.15, y1: 2.85 }); }
+  return out;
+} // Study Center: ceiling height and doorway height (roomier than real life)
 function tex(w, h, draw, rep) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -90,22 +110,25 @@ export function buildStudyCenter(scene, map, b) {
   const porchD = 3.3, blockD0 = porchD, wingD0 = 0.6;
   const wallH = 9.2, wingH = 5.6;
   // centre block (two storeys) + hipped roof
-  const IN = buildInterior({ addBox, plane, at, mat, c0, c1, mid, d0: blockD0, D, wallH, b });
+  const IN = buildInterior({ addBox, plane, at, mat, c0, c1, mid, d0: blockD0, D, wallH, b, scene });
   const roofM = toon(0xffffff, { map: shingles(), noCache: true }); roofM.map.wrapS = roofM.map.wrapT = THREE.RepeatWrapping;
   const r1 = new THREE.Mesh(hipRoof(cw + 0.8, D - blockD0 + 0.8, 3.2), roofM); r1.position.copy(L3(mid, wallH, (blockD0 + D) / 2)); r1.castShadow = true; grp.add(r1);
   addBox(c0 - 0.4, c1 + 0.4, wallH - 0.35, wallH, blockD0 - 0.4, D + 0.4, toon(0xffffff)); // cornice
   // wings (one storey) + roofs
   for (const [w0, w1] of [[a0 + 0.2, c0], [c1, a1 - 0.2]]) {
     const ww = w1 - w0; if (ww < 2) continue;
-    hollowWing({ addBox, plane, at, mat, b, IN }, w0, w1, wingD0, D - 0.5, wingH, w1 <= c0 + 0.01 ? w1 : w0);
+    hollowWing({ addBox, plane, at, mat, b, IN, scene }, w0, w1, wingD0, D - 0.5, wingH, w1 <= c0 + 0.01 ? w1 : w0);
     const rr = new THREE.Mesh(hipRoof(ww + 0.8, D - 0.5 - wingD0 + 0.8, 1.9), roofM); rr.position.copy(L3((w0 + w1) / 2, wingH, (wingD0 + D - 0.5) / 2)); rr.castShadow = true; grp.add(rr);
     addBox(w0 - 0.4, w1 + 0.4, wingH - 0.3, wingH, wingD0 - 0.4, D - 0.1, toon(0xffffff));
     // bay window on the front of each wing
     const bm = (w0 + w1) / 2;
-    addBox(bm - 2.1, bm + 2.1, 0.5, 3.4, wingD0 - 0.7, wingD0, mat(1, 1.4));
+    { const bo = { addBox, at, scene }, bayM = mat(1, 1.4), bw = [{ c: bm - 0.95, w: 1.55, y0: 0.75, y1: 3.15 }, { c: bm + 0.95, w: 1.55, y0: 0.75, y1: 3.15 }];
+      addBox(bm - 2.1, bm + 2.1, 0, 0.5, wingD0 - 0.7, wingD0, bayM); solid(bm - 2.1, bm + 2.1, wingD0 - 0.7, wingD0, 0.5);       /* the bay's base: a window seat inside */
+      addBox(bm - 2.05, bm + 2.05, 0.5, 0.56, wingD0 - 0.62, wingD0 + 0.1, toon(0xf3f1ec));
+      openWall(bo, bm - 2.1, bm + 2.1, wingD0 - 0.64, 0.12, 3.4, bw, bayM);                                                   /* the bay front, two real windows in it */
+      for (const w of bw) realWin(bo, w.c, wingD0 - 0.64, w.w, w.y0, w.y1);
+      for (const sx of [-1, 1]) { const a = bm + sx * 2.04; addBox(a - 0.06, a + 0.06, 0.5, 3.4, wingD0 - 0.7, wingD0, bayM); const p = at(a, wingD0 - 0.7), q = at(a, wingD0); addSeg(p[0], p[1], q[0], q[1], 0, 3.4, 0.06); } }
     addBox(bm - 2.3, bm + 2.3, 3.4, 3.65, wingD0 - 0.9, wingD0, toon(0x4a4f55));
-    for (const o of [-1, 1]) plane(1.55, 2.4, new THREE.MeshBasicMaterial({ map: windowTex(3, 4) }), bm + o * 0.95, 1.95, wingD0 - 0.72);
-    solid(bm - 2.1, bm + 2.1, wingD0 - 0.7, wingD0, 3.4);
     // chimney on each wing roof
     const ch = (w0 < mid ? w0 + 0.9 : w1 - 0.9);
     addBox(ch - 0.45, ch + 0.45, wingH, wingH + 3.4, D * 0.55, D * 0.55 + 0.9, toon(0xb5543c));
@@ -116,14 +139,13 @@ export function buildStudyCenter(scene, map, b) {
   const wTex = new THREE.MeshBasicMaterial({ map: windowTex(3, 4) }), shutter = toon(0x8f979e);
   for (let i = 0; i < 5; i++) {
     const a = c0 + cw * (i + 0.5) / 5;
-    plane(1.35, 1.95, wTex, a, 6.9, blockD0 - 0.02);
-    for (const o of [-1, 1]) addBox(a + o * 1.02 - 0.3, a + o * 1.02 + 0.3, 5.9, 7.9, blockD0 - 0.08, blockD0 - 0.02, shutter);
+    realWin({ at, scene }, a, blockD0 - 0.18, 1.35, 5.93, 7.87, true);
+    for (const o of [-1, 1]) addBox(a + o * 1.02 - 0.3, a + o * 1.02 + 0.3, 5.9, 7.9, blockD0 - 0.24, blockD0 - 0.16, shutter);
   }
   // ground floor: door with sidelights + 4 windows
   // open front doorway: sidelights stay, the door stands open inside
   for (const o of [-1, 1]) plane(0.35, 2.6, new THREE.MeshBasicMaterial({ color: 0x2c3a47 }), mid + o * 1.3, 1.95, blockD0 - 0.17); // sidelights beside (not over) the opening
   { const dr = addBox(0, 1.6, 0.62, 3.3, -0.03, 0.03, toon(0x5a3a24)); dr.position.copy(L3(mid + 0.85, 1.96, blockD0 + 0.95)); dr.rotation.y = Math.PI / 2; }
-  for (const o of [-2.2, -1.1, 1.1, 2.2]) { const wm = new THREE.MeshBasicMaterial({ map: windowTex(3, 4) }); plane(1.2, 2.1, wm, mid + o * cw / 5.4, 1.85, blockD0 - 0.17); plane(1.2, 2.1, wm, mid + o * cw / 5.4, 1.85, blockD0 + 0.2, 0); }
   plane(3, 0.75, new THREE.MeshBasicMaterial({ map: signTex('THE STUDY CENTER') }), mid, 3.85, blockD0 - 0.03);
   // porch: brick base, white deck, six columns, flat roof, steps, lanterns, rocking chairs
   const brickM = toon(0xffffff, { map: brickTex(), noCache: true }); brickM.map.wrapS = brickM.map.wrapT = THREE.RepeatWrapping; brickM.map.repeat.set(cw / 1.5, 1);
@@ -230,10 +252,11 @@ function buildInterior(o) {
   const seg = (aA, dA, aB, dB, y0 = 0, y1 = FL) => { const p = at(aA, dA), q = at(aB, dB); addSeg(p[0], p[1], q[0], q[1], y0, y1, T / 2); };
   // outside shell (siding outside, beige inside) and the solid upper storey
   const sideM = mat((c1 - c0) / 4, FL / 2);
-  addBox(c0, mid - door, 0, FL, d0 - T / 2, d0 + T / 2, sideM); addBox(mid + door, c1, 0, FL, d0 - T / 2, d0 + T / 2, sideM);
-  addBox(mid - door, mid + door, 3.1, FL, d0 - T / 2, d0 + T / 2, sideM);
-  seg(c0, d0, mid - door, d0); seg(mid + door, d0, c1, d0); seg(mid - door, d0, mid + door, d0, 3.1, FL);
-  addBox(c0, c1, 0, FL, D - T / 2, D + T / 2, sideM); seg(c0, D, c1, D);
+  const fw = [-2.2, -1.1, 1.1, 2.2].map(k => ({ c: mid + k * (c1 - c0) / 5.4, w: 1.2, y0: 0.8, y1: 2.9 })), kw = kitchenWins(c0, mid, T, HW); /* real windows: four across the front, three over the kitchen sink */
+  openWall(o, c0, mid - door, d0, T, FL, fw, sideM); openWall(o, mid + door, c1, d0, T, FL, fw, sideM);
+  addBox(mid - door, mid + door, 3.1, FL, d0 - T / 2, d0 + T / 2, sideM); seg(mid - door, d0, mid + door, d0, 3.1, FL);
+  openWall(o, c0, c1, D, T, FL, kw, sideM);
+  for (const w of fw) realWin(o, w.c, d0, w.w, w.y0, w.y1); for (const w of kw) realWin(o, w.c, D, w.w, w.y0, w.y1);
   // lounge geometry decides where the French doors (into the wing rooms) go
   const dA = d0 + T / 2 + 0.02, dB = rd1 - 0.1, dm = (dA + dB) / 2, doors = [dm - 1.75, dm + 1.75];
   const gapped = (a, t, m, skin) => { // wall along d at lateral a, with a 1.1 m doorway at each door
@@ -249,9 +272,9 @@ function buildInterior(o) {
   // beige inner skins, floor, ceiling
   const inset = T / 2 + 0.01;
   // inner skin of the front wall, split round the doorway (it used to run straight across it and hide the way in)
-  addBox(c0 + inset, mid - door, 0, FL, d0 + inset, d0 + inset + 0.02, beige); addBox(mid + door, c1 - inset, 0, FL, d0 + inset, d0 + inset + 0.02, beige);
+  openWall(o, c0 + inset, mid - door, d0 + inset + 0.01, 0.02, FL, fw, beige, false); openWall(o, mid + door, c1 - inset, d0 + inset + 0.01, 0.02, FL, fw, beige, false);
   addBox(mid - door, mid + door, 3.1, FL, d0 + inset, d0 + inset + 0.02, beige);
-  addBox(c0 + inset, c1 - inset, 0, FL, D - inset - 0.02, D - inset, beige);
+  openWall(o, c0 + inset, c1 - inset, D - inset - 0.01, 0.02, FL, kw, beige, false);
   gapped(c0 + inset + 0.01, 0.02, beige, true); gapped(c1 - inset - 0.01, 0.02, beige, true);
   { const front = [-1, 1].map(s => [mid + s * door - s * 0.01]); }
   const fl = toon(0xffffff, { map: woodTex(), emissive: 0x2a2a2a, noCache: true }); fl.map.wrapS = fl.map.wrapT = THREE.RepeatWrapping; fl.map.repeat.set((c1 - c0) / 2, (D - d0) / 2);
@@ -288,7 +311,8 @@ function hollowWing(o, w0, w1, dF, dBk, wingH, inner) {
   const seg = (aA, dA, aB, dB, y0 = 0, y1 = FL) => { const p = at(aA, dA), q = at(aB, dB); addSeg(p[0], p[1], q[0], q[1], y0, y1, T / 2); };
   const side = mat((w1 - w0) / 4, FL / 2), beige = toon(BEIGE, { emissive: 0x6b645a, noCache: true }), trim = toon(TRIM, { emissive: 0x8a8a8a, noCache: true });
   // shell: front, back, outer side (the inner side is the centre block's wall with the doors)
-  addBox(w0, w1, 0, FL, dF - T / 2, dF + T / 2, side); seg(w0, dF, w1, dF);
+  const bay = [{ c: (w0 + w1) / 2, w: 3.9, y0: 0.5, y1: 3.4 }];                 /* opening into the bay window */
+  openWall(o, w0, w1, dF, T, FL, bay, side);
   addBox(w0, w1, 0, FL, dBk - T / 2, dBk + T / 2, side); seg(w0, dBk, w1, dBk);
   const library = s > 0, gd = (dBk + (IN.doors[0] + IN.doors[1]) / 2) / 2;
   if (library) { addBox(outer - T / 2, outer + T / 2, 0, FL, dF, dBk, side); seg(outer, dF, outer, dBk); }
@@ -303,7 +327,7 @@ function hollowWing(o, w0, w1, dF, dBk, wingH, inner) {
   const rect = [at(w0, dF), at(w1, dF), at(w1, dBk), at(w0, dBk)];
   addPoly(rect, wingH, { y0: FL, name: 'The Study Center' }); addSlab(rect, [], FL + 0.25); addFootprint(rect, wingH, { name: 'The Study Center', b });
   const i0 = Math.min(inner, outer) + T / 2 + 0.01, i1 = Math.max(inner, outer) - T / 2 - 0.01;
-  addBox(i0, i1, 0, FL, dF + T / 2 + 0.01, dF + T / 2 + 0.03, beige); addBox(i0, i1, 0, FL, dBk - T / 2 - 0.03, dBk - T / 2 - 0.01, beige);
+  openWall(o, i0, i1, dF + T / 2 + 0.02, 0.02, FL, bay, beige, false); addBox(i0, i1, 0, FL, dBk - T / 2 - 0.03, dBk - T / 2 - 0.01, beige);
   if (library) addBox(outer - s * (T / 2 + 0.03), outer - s * (T / 2 + 0.01), 0, FL, dF, dBk, beige);
   else { addBox(outer - s * (T / 2 + 0.03), outer - s * (T / 2 + 0.01), 0, FL, dF, gd - 0.7, beige); addBox(outer - s * (T / 2 + 0.03), outer - s * (T / 2 + 0.01), DH, FL, gd - 0.7, gd + 0.7, beige); addBox(outer - s * (T / 2 + 0.03), outer - s * (T / 2 + 0.01), 0, FL, gd + 0.7, dBk, beige); }
   const fl = toon(0xffffff, { map: woodTex(), emissive: 0x2a2a2a, noCache: true }); fl.map.wrapS = fl.map.wrapT = THREE.RepeatWrapping; fl.map.repeat.set((w1 - w0) / 2, (dBk - dF) / 2);
@@ -312,8 +336,7 @@ function hollowWing(o, w0, w1, dF, dBk, wingH, inner) {
   const split = (IN.doors[0] + IN.doors[1]) / 2;
   addBox(i0, i1, 0, FL, split - 0.1, split + 0.1, beige); seg(i0, split, i1, split);
   // bay window seen from inside, ceiling lights
-  const bm = (w0 + w1) / 2, wm = new THREE.MeshBasicMaterial({ map: windowTex(3, 4) });
-  for (const k of [-1, 1]) plane(1.55, 2.4, wm, bm + k * 0.95, 1.95, dF + T / 2 + 0.05, 0);
+  const bm = (w0 + w1) / 2;
   for (const d of [(dF + split) / 2, (split + dBk) / 2]) addBox(bm - 0.3, bm + 0.3, FL - 0.1, FL - 0.06, d - 0.3, d + 0.3, new THREE.MeshBasicMaterial({ color: 0xfff6dc }));
   const wood = toon(0x6d4c41), dark = toon(0x2b2b2b), fab = toon(0xc9c5bd, { emissive: 0x4a4740, noCache: true });
   const shelf = (a0, a1, d0_, d1_) => { addBox(a0, a1, 0, 2.1, d0_, d1_, wood); addPoly([at(a0, d0_), at(a1, d0_), at(a1, d1_), at(a0, d1_)], 2.1);
@@ -518,8 +541,10 @@ function backRooms(o) {
   kSolid(inR, kh - 0.4, back - 0.65, back, 0.9, shaker(bl)); kBox(inR, kh - 0.4, 0.9, 0.96, back - 0.68, back, quartz);
   kBox(ka - 0.45, ka + 0.45, 0.5, 0.9, back - 0.71, back - 0.65, white); kBox(ka - 0.4, ka + 0.4, 0.955, 0.965, back - 0.6, back - 0.12, toon(0x9aa1a6));
   kBox(ka - 0.03, ka + 0.03, 0.96, 1.32, back - 0.1, back - 0.04, black); kBox(ka - 0.03, ka + 0.03, 1.28, 1.32, back - 0.36, back - 0.04, black);
-  const winM = new THREE.MeshBasicMaterial({ map: cafeWindowTex() });
-  for (const k of [-1, 0, 1]) { const wa = ka + k * 1.3; if (wa - 0.55 > inR && wa + 0.55 < kh - 0.4) kPlane(1.05, 1.7, winM, wa, 2.0, back - 0.02); }
+  const curtain = toon(0xf4efe4, { emissive: 0x4a4740, noCache: true }), rodM = toon(0x2b2b2b);   /* the windows are real (cut in the back wall): cafe curtains and a rod at each */
+  for (const k of [-1, 0, 1]) { const wa = ka + k * 1.3; if (wa - 0.55 > inR && wa + 0.55 < kh - 0.4) {
+    kBox(wa - 0.62, wa + 0.62, 2.95, 2.98, back - 0.1, back - 0.07, rodM); kBox(wa - 0.6, wa + 0.6, 2.62, 2.92, back - 0.09, back - 0.06, curtain);
+    for (const e of [-1, 1]) kBox(wa + e * 0.6 - 0.12, wa + e * 0.6 + 0.12, 1.2, 2.92, back - 0.1, back - 0.06, curtain); } }
   { const sa = Math.min(kh - 0.9, ka + 2.35); for (const y of [1.6, 2.15]) { kBox(sa - 0.45, sa + 0.45, y, y + 0.05, back - 0.3, back - 0.02, wood);
       for (const e of [-0.36, 0.36]) kBox(sa + e - 0.02, sa + e + 0.02, y - 0.16, y, back - 0.2, back - 0.02, black);
       for (const [e, c, h] of [[-0.25, 0xe9e4d8, 0.22], [0, 0x2b2b2b, 0.16], [0.24, 0xd7cdb9, 0.26]]) kBox(sa + e - 0.07, sa + e + 0.07, y + 0.05, y + 0.05 + h, back - 0.2, back - 0.08, toon(c)); } }

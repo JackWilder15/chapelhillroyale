@@ -256,13 +256,14 @@ export function makeCharacter(shirt, pants = 0x2f3b52, opt = {}) {
   const gHem = (p, q) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const m = mesh(new THREE.BoxGeometry(0.16, 0.07, L), M(g_hemC), (p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + 0.02, (p[2] + q[2]) / 2); m.lookAt(new THREE.Vector3(q[0], q[1] + 0.02, q[2]).add(glider.position)); m.lookAt(q[0], q[1] + 0.02, q[2]); glider.add(m); };
   gHem(gNose, g_lt); gHem(gNose, g_rt); gHem(g_lt, g_tail); gHem(g_rt, g_tail);
   const gWood = M(0x8a5a36);
-  const gSpar = (p, q, r = 0.05) => { const v = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const m = mesh(new THREE.CylinderGeometry(r, r, v.length(), 6), gWood, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); glider.add(m); };
-  gSpar([0, -0.02, -1.3], [0, -0.12, 0.45], 0.05); gSpar([-2.1, -0.24, 0.62], [2.1, -0.24, 0.62], 0.05); // keel and cross-bar kept under the sail
+  const gSpar = (p, q, r = 0.05) => { const v = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const m = mesh(new THREE.CylinderGeometry(r, r, v.length(), 6), gWood, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); glider.add(m); return m; };
+  gSpar([0, -0.02, -1.3], [0, -0.12, 0.45], 0.05); const gCross = gSpar([-2.1, -0.24, 0.62], [2.1, -0.24, 0.62], 0.05); // keel and cross-bar kept under the sail
   gSpar([0, -0.08, -0.2], [-0.55, -1.55, 0.25], 0.04); gSpar([0, -0.08, -0.2], [0.55, -1.55, 0.25], 0.04); gSpar([-0.6, -1.55, 0.25], [0.6, -1.55, 0.25], 0.05); // A-frame + bar
   for (const s of [-1, 1]) { const gStrap = mesh(new THREE.BoxGeometry(0.08, 0.5, 0.05), leatherDk, s * 0.6, -1.3, 0.25); glider.add(gStrap); }
   const gPatch = mesh(new THREE.CircleGeometry(0.32, 10), M(0xffffff, { side: THREE.DoubleSide }), 0, 0.27, -0.35); gPatch.rotation.x = -Math.PI / 2 + 0.1; glider.add(gPatch); // white badge on the gSail
   if (opt.outfit === 'frat' || opt.outfit === 'grad' || opt.outfit === 'hoop' || opt.outfit === 'coach' || opt.outfit === 'soro' || opt.outfit === 'guard') { // outfit gliders replace the default sail (keep the A-frame and straps)
-    glider.children.slice().forEach(c => { if (c.material && (opt.outfit === 'soro' || (c.material !== gWood && c.material !== leatherDk))) glider.remove(c); }); /* the tote has no frame: she holds the bag straps */
+    glider.children.slice().forEach(c => { if (c.material && (opt.outfit === 'soro' || (c.material !== gWood && c.material !== leatherDk))) glider.remove(c); });
+    if (opt.outfit === 'hoop' || opt.outfit === 'guard') glider.remove(gCross); /* the banner and the sign fly without the long wooden crossbar */ /* the tote has no frame: she holds the bag straps */
     if (opt.outfit === 'grad') glider.add(newspaperWing()); else if (opt.outfit === 'coach') glider.add(playbookWing()); else if (opt.outfit === 'hoop') glider.add(bannerWing()); else if (opt.outfit === 'soro') glider.add(toteWing()); else if (opt.outfit === 'guard') glider.add(crossingWing()); else glider.add(tableWing());
   }
   glider.position.y = 3.1; glider.visible = false; g.add(glider);
@@ -371,7 +372,6 @@ function bannerWing() {
   geo.computeVertexNormals();
   const ban = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.85 }));
   ban.rotation.x = -Math.PI / 2 + 0.12; ban.rotation.z = Math.PI / 2; ban.position.set(0, 0.25, -0.2); ban.scale.set(1, 1.15, 1); g.add(ban); // flown flat, long side across like a wing
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 5.6, 10), toon(0x8a5a36)); // wood, like the rest of the frame rod.rotation.z = Math.PI / 2; rod.position.set(0, 0.3, -1.4); g.add(rod);
   return g;
 }
 // the Sorority Girl's glider: a giant navy nylon tote flown upside down like a canopy, brown leather flap with a gold snap,
@@ -1033,8 +1033,8 @@ export function spawnLoot(map) {
   }
   // chests and floor loot inside rooms (every floor)
   for (const sp of W.spots) if (sp.chest) { const [cx, cz] = chestSpot(sp); addChest(cx, sp.y, cz, rand(0, 6.28), false); } // every other house room
-  // the Study Center: a chest at every loot spot it has, plus extra ones around each
-  for (const sp of W.spots) if (!sp.chest && sp.bid && sp.bid.lm === 'battle') for (let k = 0; k < 3; k++) { const a = rand(0, 6.28) + k * 2.09, r = k ? 2.0 : 1.2; addChest(sp.x + Math.cos(a) * r, sp.y, sp.z + Math.sin(a) * r, rand(0, 6.28), false); }
+  // the Study Center: one chest at each of its loot spots
+  for (const sp of W.spots) if (!sp.chest && sp.bid && sp.bid.lm === 'battle') { const a = rand(0, 6.28); addChest(sp.x + Math.cos(a) * 1.2, sp.y, sp.z + Math.sin(a) * 1.2, rand(0, 6.28), false); }
   // Fortnite-style: chest spawn points in the rooms of every building, each with about a 50% chance; every building gets
   // at least two (in different rooms, on different floors where it has them), at most seven
   // a chest goes a little off the spot, but only where its whole footprint is well inside the building (never into a wall)
