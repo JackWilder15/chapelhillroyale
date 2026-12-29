@@ -524,6 +524,9 @@ function bayTexture(kind) {
     x.fillStyle = '#d6ccba'; x.fillRect(0, 0, S, S);                       // warm limestone ashlar
     const rh = S / 6;
     for (let r = 0; r < 6; r++) for (let k = -1; k < 4; k++) { const v = Math.random(); x.fillStyle = v < .5 ? '#f0e8d8' : v < .8 ? '#ebe2d0' : '#f4eee2'; x.fillRect(k * 96 + (r % 2) * 48 + 1.5, r * rh + 1.5, 93, rh - 3); }
+  } else if (kind === 'siding') { /* painted wood lap siding (white here, tinted per house): narrow boards, each with a shadow under its lower edge */
+    x.fillStyle = '#f7f6f2'; x.fillRect(0, 0, S, S); const bh = S / 18;
+    for (let r = 0; r < 18; r++) { const y = r * bh; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(0, y + 1, S, 1.5); x.fillStyle = 'rgba(0,0,0,.05)'; x.fillRect(0, y + bh * 0.55, S, bh * 0.45 - 2.5); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, y + bh - 2.5, S, 2.5); }
   } else if (kind === 'tanbrick') { /* pale tan brick (Abernathy Hall); its own little random sequence so the world's stays put */
     let q = 99; const rr = () => (q = (q * 16807) % 2147483647) / 2147483647;
     x.fillStyle = '#e9e2d6'; x.fillRect(0, 0, S, S); const bh = S / 26;
@@ -635,7 +638,7 @@ function buildBuildings(map, scene) {
   const sides = [], caps = [], lines = [];
   const sutt = pickSuttons(map); if (sutt) sutt.b.solid = true; W.suttons = sutt;
   const wtex = windowTexture(), btex = bayTexture('brick'), stex = bayTexture('stone'), rtex = roofTexture();
-  const trim = new GeoBuf(), extB = new GeoBuf(), extP = new GeoBuf(), extS = new GeoBuf(), extT = new GeoBuf(), sidesB = [], extSolid = [], blankB = [];
+  const trim = new GeoBuf(), extB = new GeoBuf(), extP = new GeoBuf(), extS = new GeoBuf(), extT = new GeoBuf(), extW = new GeoBuf(), sidesB = [], extSolid = [], blankB = [];
   const southB = map.buildings.find(q => q.n === 'South Building'), wilsonB = map.buildings.find(q => q.n === 'Louis Round Wilson Library');
   let wilsonF = null;
   for (const b of map.buildings) if (b.n === 'Walter Royal Davis Library') b.h = 8 * 4.35; // Davis: 8 storeys
@@ -697,7 +700,7 @@ function buildBuildings(map, scene) {
     const roofC = new THREE.Color(pick(['#8e9296', '#9a9890', '#868b91', '#a3a199']));
     const brick = !b.paint && b.n === 'Lenoir Hall' || !b.paint && !(b.t === 'retail' || b.t === 'commercial' || ['detached', 'house', 'residential', 'garage', 'shed'].includes(b.t));
     const stone = b === wilsonB && wilsonF;
-    bufs.ext = stone ? extS : brick && b.tanBrick ? extT : brick ? extB : extP;
+    bufs.ext = stone ? extS : b.siding ? extW : brick && b.tanBrick ? extT : brick ? extB : extP;
     if (brick && b.tanBrick) wallC.set('#ffffff');
     if (stone) wallC.set('#ffffff');
     // stone cornice at the roofline and belt courses between floors (warm cream on brick, white on painted)
@@ -751,6 +754,7 @@ function buildBuildings(map, scene) {
   const vc = { vertexColors: true, noCache: true }, glow = { ...vc, emissive: 0x161616 };
   const ext = extP.mesh(toon(0xffffff, { ...vc, map: wtex })), extBm = extB.mesh(toon(0xffffff, { ...vc, map: btex })); extBm.receiveShadow = true; scene.add(extBm);
   if (extS.pos.length) { const sm = extS.mesh(toon(0xffffff, { ...vc, map: stex })); sm.receiveShadow = true; scene.add(sm); }
+  if (extW.pos.length) { const wm = extW.mesh(toon(0xffffff, { ...vc, map: bayTexture('siding') })); wm.receiveShadow = true; scene.add(wm); }
   if (extT.pos.length) { const tm = extT.mesh(toon(0xffffff, { ...vc, map: bayTexture('tanbrick') })); tm.receiveShadow = true; scene.add(tm); }
   W.wallPieces = bufs.pieces; W.damageWall = damageWall;
   // glass panes: one instanced, see-through mesh; each pane is also a thin collision wall until it is broken
