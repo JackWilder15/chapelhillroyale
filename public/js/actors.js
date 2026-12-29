@@ -936,13 +936,13 @@ function itemMesh(it) {
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
   const r = it.r ?? 0;
   if (!it.kind && r >= 1) {
-    const special = r >= 2, H = r >= 3 ? 18 : special ? 14 : 3; /* Gold and Special loot throw a tall, bright column of light you can spot from far off */ // Special (red) loot throws a tall, bright column of light
+    const special = r >= 2, H = r >= 3 ? 18 : special ? 2.2 : 3; /* gold: a bright glow at the gun, not a beacon */ /* Gold and Special loot throw a tall, bright column of light you can spot from far off */ // Special (red) loot throws a tall, bright column of light
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(special ? 0.25 : 0.05, special ? 0.6 : 0.25, H, 10, 1, true), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xff8a1e : col, transparent: true, opacity: special ? 0.55 : 0.25, depthWrite: false, blending: special ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide }));
     beam.position.y = H / 2; g.add(beam);
     if (special) {
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, H, 8, 1, true), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xffb27a : 0xffd0d0, transparent: true, opacity: r === 2 ? 0.12 : 0.8, depthWrite: false, blending: THREE.AdditiveBlending })); core.position.y = H / 2; g.add(core);
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(r === 2 ? 0.9 : 1.3, 16, 12), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xff8a1e : col, transparent: true, opacity: r === 2 ? 0.05 : 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); halo.position.y = 0.6; g.add(halo);
-      g.userData.pulse = [beam, halo]; g.userData.pulseK = r === 2 ? 0.25 : 1; /* gold: only a faint glow */
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, H, 8, 1, true), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xffb27a : 0xffd0d0, transparent: true, opacity: r === 2 ? 0.4 : 0.8, depthWrite: false, blending: THREE.AdditiveBlending })); core.position.y = H / 2; g.add(core);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(r === 2 ? 1.2 : 1.3, 16, 12), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xff8a1e : col, transparent: true, opacity: r === 2 ? 0.2 : 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); halo.position.y = 0.6; g.add(halo);
+      g.userData.pulse = [beam, halo]; g.userData.pulseK = r === 2 ? 0.9 : 1; /* gold: short but bright */
     }
   }
   return g;
