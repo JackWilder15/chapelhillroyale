@@ -69,6 +69,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .topnav .new{position:absolute;top:-12px;right:-34px;font:900 11px Nunito,sans-serif;background:#45c46b;color:#fff;border-radius:8px;padding:2px 6px}
 .topnav .sp{flex:1}
 .npill{display:flex;align-items:center;gap:8px;background:#fff;color:var(--navy);border-radius:999px;padding:8px 16px;font-family:"Luckiest Guy",sans-serif;font-size:19px;letter-spacing:.03em}
+.npwrap{position:relative;display:flex}#onlineNames{position:absolute;top:calc(100% + 6px);right:0;min-width:100%;max-width:220px;background:rgba(255,255,255,.94);color:var(--navy);border-radius:12px;padding:6px 12px;font:800 13px Nunito,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.18);z-index:5}#onlineNames div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}#onlineNames .more{opacity:.6}#onlineNames.hidden{display:none}
 .npill .dot{width:12px;height:12px;border-radius:50%;background:#3fbf5f;box-shadow:0 0 0 3px #c9f2d3}
 .who{text-align:right;line-height:1.1}.who b{font-family:"Luckiest Guy",sans-serif;font-size:24px;font-weight:400}.who small{display:block;font-size:13px;opacity:.85}
 #menu .left{grid-column:1;grid-row:2;align-self:center;padding:0;display:flex;flex-direction:column;gap:12px;max-width:520px}
@@ -113,6 +114,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .modes button{flex:1;font-family:"Luckiest Guy",sans-serif;font-size:19px;background:none;color:#fff;min-height:44px;border-radius:10px}
 .modes button small.off{display:block;font:900 10px Nunito,sans-serif;letter-spacing:.1em;opacity:.8;margin-top:-2px} .modes button.on{background:var(--gold);color:var(--navy)} .modes button[disabled]{opacity:.45;cursor:not-allowed}
 #playBtn{width:100%;font-family:"Luckiest Guy",sans-serif;font-size:46px;min-height:92px;border-radius:20px;background:var(--gold);color:var(--navy);box-shadow:0 7px 0 #b8901e;display:flex;align-items:center;justify-content:center;gap:16px;transition:transform .1s}
+#playBtn.readied{background:#62c13c;box-shadow:0 7px 0 #3f8a22} .slot.mate.ready small{color:#62c13c} #slotReady.no{color:#e9b949}
 #playBtn:hover{transform:translateY(-2px)} #playBtn:active{transform:translateY(3px);box-shadow:0 3px 0 #b8901e}
 #playBtn svg{width:34px;height:34px}
 .namerow{display:flex;align-items:center;gap:12px;font-weight:900;font-size:18px}
@@ -140,6 +142,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #skinPick.locked button.on{opacity:1}
 #skinPick.locked::after{content:"🔒";margin-left:4px;font-size:18px;align-self:center}
 #skinPick button.on{border-color:var(--gold);box-shadow:0 0 0 3px var(--navy),0 0 0 6px var(--gold)}
+.mateTag{position:absolute;transform:translateX(-50%);pointer-events:none;display:flex;flex-direction:column;align-items:center;background:rgba(19,41,75,.88);color:#fff;border-radius:12px;padding:6px 14px;font:800 15px Nunito,sans-serif;white-space:nowrap;z-index:3}.mateTag b{font-family:"Luckiest Guy",sans-serif;font-weight:400;font-size:20px;letter-spacing:.03em}.mateTag small{font-size:11px;opacity:.8}.mateTag.ready small{color:#7be05a;opacity:1}
 #nameBox{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:min(340px,80%);display:flex;flex-direction:column;gap:8px;cursor:auto}
 #nameBox input{text-align:center;font-family:"Luckiest Guy",sans-serif;font-size:24px;letter-spacing:.03em;border:3px solid var(--navy);box-shadow:0 5px 0 rgba(10,24,46,.55)}
 #nameWarn{color:#ff6b6b;font-family:"Luckiest Guy",sans-serif;font-size:22px;text-align:center;margin-top:-6px}
@@ -181,6 +184,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
 #mates{position:absolute;top:262px;left:16px;width:200px;display:flex;flex-direction:column;gap:5px}
 #mates .m{background:var(--panel);border-radius:9px;padding:4px 8px;font:800 13px Nunito,sans-serif}
 #mates .m i{display:block;height:6px;border-radius:4px;background:#2f3a4d;margin-top:3px;overflow:hidden}#mates .m i b{display:block;height:100%;background:#62c13c}
+#mates .m i.sh{height:4px;margin-top:2px}#mates .m i.sh b{background:#3d8bff}
 #mates .m.down{outline:2px solid #e53935}#mates .m.down i b{background:#e53935}#mates .m.out{opacity:.45;text-decoration:line-through}
 #downMsg{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:rgba(160,20,20,.85);color:#fff;border-radius:12px;padding:8px 16px;font:900 16px Nunito,sans-serif;text-align:center}
 #netLost{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(19,41,75,.92);color:#fff;border-radius:16px;padding:16px 24px;display:flex;flex-direction:column;gap:6px;align-items:center;font:800 15px Nunito,sans-serif;z-index:30;box-shadow:0 8px 30px rgba(0,0,0,.4)} #netLost b{font:400 30px "Luckiest Guy",sans-serif;color:var(--gold)}
@@ -217,7 +221,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
     <button class="tab" data-open="itemsModal">Items</button>
     <button class="tab" data-open="chalModal">Challenges</button>
     <span class="sp"></span>
-    <span id="fillNote" class="hidden" style="font:800 14px Nunito,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);margin-right:10px;align-self:center">The rest fill with computers</span><span class="npill"><span class="dot"></span><span id="onlineCount">BOTS 99</span></span>
+    <span id="fillNote" class="hidden" style="font:800 14px Nunito,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);margin-right:10px;align-self:center">The rest fill with computers</span><span class="npwrap"><span class="npill"><span class="dot"></span><span id="onlineCount">BOTS 99</span></span><div id="onlineNames" class="hidden"></div></span>
     <span class="who" style="display:none"><b id="whoName">GUEST</b><small id="whoSub">Solo vs. 99 bots</small></span>
   </nav>
   <section class="left">
@@ -247,7 +251,7 @@ kbd{font:800 12px Nunito,sans-serif;background:#fff;color:var(--navy);border-rad
   <aside class="right">
 
     <div class="slots">
-      <div class="slot me"><div class="n"><span id="slotName">You</span><span class="y">YOU</span></div><div class="r">✓ READY</div></div>
+      <div class="slot me"><div class="n"><span id="slotName">You</span><span class="y">YOU</span></div><div class="r" id="slotReady">✓ READY</div></div>
       <div class="slot" id="botsSlot" style="display:none"><span class="big">+</span>99 BOTS</div>
     </div>
     <div class="cast">

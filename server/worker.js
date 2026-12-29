@@ -27,19 +27,22 @@ export default {
       const { match } = await (await lobby.fetch('https://lobby/join', { method: 'POST', body: JSON.stringify({ mode: 'solo', n: 1 }) })).json();
       const u = new URL(req.url); u.searchParams.set('mid', match); return env.MATCH.get(env.MATCH.idFromName(match)).fetch(new Request(u, req));
     }
-    if (url.pathname === '/api/status') { const lobby = env.LOBBY.get(env.LOBBY.idFromName('global')); return lobby.fetch('https://lobby/status'); }
+    if (url.pathname === '/api/status') { const lobby = env.LOBBY.get(env.LOBBY.idFromName('global')); return lobby.fetch('https://lobby/status?' + url.searchParams); } /* id + name: you're on the menu */
     return env.ASSETS.fetch(req);
   },
 };
 
 export class Lobby extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.cur = {}; this.counts = new Map(); } // cur: the match filling up { id, until, n }; counts: matchId -> { n, t }
+  constructor(ctx, env) { super(ctx, env); this.cur = {}; this.counts = new Map(); this.menu = new Map(); } // menu: people on the home screen, id -> { name, t } // cur: the match filling up { id, until, n }; counts: matchId -> { n, t }
   async fetch(req) {
     const url = new URL(req.url), now = Date.now();
-    if (url.pathname === '/count') { const { match, n } = await req.json(); if (n > 0) this.counts.set(match, { n, t: now }); else this.counts.delete(match); return new Response('ok'); }
-    let online = 0; for (const [id, c] of this.counts) { if (now - c.t > 45000) this.counts.delete(id); else online += c.n; } // matches report every ~15 s
+    if (url.pathname === '/count') { const { match, n, names } = await req.json(); if (n > 0) this.counts.set(match, { n, t: now, names: Array.isArray(names) ? names.slice(0, 60) : [] }); else this.counts.delete(match); return new Response('ok'); }
+    const clean = v => String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 18);
+    if (url.pathname === '/status') { const id = (url.searchParams.get('id') || '').slice(0, 24); if (id) this.menu.set(id, { name: clean(url.searchParams.get('name')), t: now }); }
+    let online = 0; const names = []; for (const [id, c] of this.counts) { if (now - c.t > 45000) this.counts.delete(id); else { online += c.n; for (const nm of c.names || []) names.push(clean(nm)); } } // matches report every ~15 s
+    for (const [id, m] of this.menu) { if (now - m.t > 25000) this.menu.delete(id); else { online++; names.push(m.name); } } // menus check in every 10 s
     const solo = this.cur.solo;
-    if (url.pathname === '/status') return Response.json({ online, filling: solo && now < solo.until ? { players: solo.n, startsIn: Math.ceil((solo.until - now) / 1000) } : null });
+    if (url.pathname === '/status') return Response.json({ online, names: names.filter(Boolean).slice(0, 80), filling: solo && now < solo.until ? { players: solo.n, startsIn: Math.ceil((solo.until - now) / 1000) } : null });
     let want = { mode: 'solo', n: 1 }; try { want = { ...want, ...(await req.json()) }; } catch (e) { }
     if (!this.loaded) { this.cur = (await this.ctx.storage.get('cur')) || {}; this.loaded = true; } // (the lobby can be unloaded between players: keep the filling matches)
     const mode = ['solo', 'duo', 'squad'].includes(want.mode) ? want.mode : 'solo', n = Math.max(1, Math.min(4, want.n | 0));
@@ -96,7 +99,7 @@ export class Match extends DurableObject {
   }
   // tell the lobby how many people are in this match (for the "online" count on the home screen)
   report() { if (!this.mid) return; this.lastReport = Date.now(); const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName('global'));
-    this.ctx.waitUntil(lobby.fetch('https://lobby/count', { method: 'POST', body: JSON.stringify({ match: this.mid, n: this.socks.size }) }).catch(() => { })); }
+    this.ctx.waitUntil(lobby.fetch('https://lobby/count', { method: 'POST', body: JSON.stringify({ match: this.mid, n: this.socks.size, names: [...this.socks.values()].map(s => s.name) }) }).catch(() => { })); }
   to(pid, msg) { const s = this.socks.get(pid); if (s) try { s.ws.send(JSON.stringify(msg)); } catch (e) { } }
   all(msg) { const t = JSON.stringify(msg); for (const s of this.socks.values()) try { s.ws.send(t); } catch (e) { } }
   lobbyInfo() { this.all(['lobby', [...this.socks.values()].map(s => s.name), Math.max(0, this.startAt - Date.now())]); }
@@ -121,10 +124,11 @@ export class Match extends DurableObject {
     const snap = this.sim.snapshot(); snap.push(n); // n: lets a player who drops out say what they last saw
     if (snap[6].length) { this.log.push([n, snap[6]]); while (this.log.length && this.log[0][0] < n - 400) this.log.shift(); } // ~50 s of events to replay
     const all = JSON.stringify(snap); if (n % 3 === 0) { for (const s of this.socks.values()) try { s.ws.send(all); } catch (e) { } return; }
-    const acts = snap[5];
+    const acts = snap[5], party = new Map(); /* your party is always sent, however far away: their health bars and map arrows stay live */
+    for (const h of this.sim.humans?.values() || []) if (h.party) { if (!party.has(h.party)) party.set(h.party, new Set()); party.get(h.party).add(h.id); }
     for (const [pid, s] of this.socks) { const me = this.sim.humans?.get(pid);
-      let msg = all; if (me && me.alive && me.state !== 'bus') { const x = me.pos.x, z = me.pos.z;
-        snap[5] = acts.filter(r => r[0] === me.id || (r[1] - x) * (r[1] - x) + (r[3] - z) * (r[3] - z) < 180 * 180); msg = JSON.stringify(snap); }
+      let msg = all; if (me && me.alive && me.state !== 'bus') { const x = me.pos.x, z = me.pos.z, mine = me.party && party.get(me.party);
+        snap[5] = acts.filter(r => r[0] === me.id || (mine && mine.has(r[0])) || (r[1] - x) * (r[1] - x) + (r[3] - z) * (r[3] - z) < 180 * 180); msg = JSON.stringify(snap); }
       try { s.ws.send(msg); } catch (e) { } }
     snap[5] = acts; }
   stop() { for (const s of this.away.values()) clearTimeout(s.timer); this.away.clear(); clearInterval(this.loop); this.loop = null; this.sim?.done(); this.report(); }
@@ -133,7 +137,7 @@ export class Match extends DurableObject {
 
 // A party: up to 4 friends who joined with the same 5-letter code. The leader picks Rivals (one match, everyone for
 // themselves), Duos or Squads (teammates), then presses Play: the lobby reserves room in a filling match of that mode and
-// everyone is sent there together.
+// everyone is sent there together. Everyone has to ready up first (the leader too): the match starts once all are ready.
 export class Party extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; this.members = new Map(); this.leader = null; this.mode = 'rivals'; this.code = ''; this.made = false; }
   async fetch(req) {
@@ -144,18 +148,22 @@ export class Party extends DurableObject {
     if (!this.made || !this.members.size && url.searchParams.get('new') !== '1') { reply(['err', 'No party with that code']); server.close(1000, 'no party'); return new Response(null, { status: 101, webSocket: client }); }
     if (this.members.size >= 4) { reply(['err', 'That party is full (4 players)']); server.close(1000, 'full'); return new Response(null, { status: 101, webSocket: client }); }
     const pid = crypto.randomUUID().slice(0, 8); let look = {}; try { look = JSON.parse(url.searchParams.get('look') || '{}'); } catch (e) { }
-    this.members.set(pid, { ws: server, name: (url.searchParams.get('name') || 'Player').slice(0, 18), look });
+    this.members.set(pid, { ws: server, name: (url.searchParams.get('name') || 'Player').slice(0, 18), look, ready: false });
     if (!this.leader) this.leader = pid;
     server.addEventListener('message', async e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-      if (pid !== this.leader) return; // only the leader picks the mode and starts
-      if (m.k === 'mode' && ['rivals', 'duos', 'squads'].includes(m.mode)) { this.mode = m.mode; this.share(); }
-      if (m.k === 'play') await this.play(); });
+      const me = this.members.get(pid); if (!me) return;
+      if (m.k === 'ready' || (m.k === 'play' && pid === this.leader)) { me.ready = m.k === 'play' ? true : !!m.on; this.share(); /* everyone readies up; when all are, the party goes */
+        if (!this.starting && [...this.members.values()].every(q => q.ready)) { this.starting = true; try { await this.play(); } finally { for (const q of this.members.values()) q.ready = false; this.starting = false; this.share(); } }
+        return; }
+      if (m.k === 'look' && m.look && typeof m.look === 'object' && JSON.stringify(m.look).length < 400) { me.look = m.look; this.share(); return; } /* changed skin on the menu: the others' pedestals follow */
+      if (pid !== this.leader) return; // only the leader picks the mode
+      if (m.k === 'mode' && ['rivals', 'duos', 'squads'].includes(m.mode)) { this.mode = m.mode; for (const q of this.members.values()) q.ready = false; this.share(); } });
     const bye = () => { this.members.delete(pid); if (this.leader === pid) this.leader = this.members.keys().next().value || null; if (!this.members.size) this.made = false; this.share(); };
     server.addEventListener('close', bye); server.addEventListener('error', bye);
     reply(['you', pid]); this.share();
     return new Response(null, { status: 101, webSocket: client });
   }
-  share() { const info = ['party', { code: this.code, leader: this.leader, mode: this.mode, members: [...this.members].map(([pid, m]) => ({ pid, name: m.name, look: m.look })) }];
+  share() { const info = ['party', { code: this.code, leader: this.leader, mode: this.mode, members: [...this.members].map(([pid, m]) => ({ pid, name: m.name, look: m.look, ready: !!m.ready })) }];
     const t = JSON.stringify(info); for (const m of this.members.values()) try { m.ws.send(t); } catch (e) { } }
   async play() {
     const n = this.members.size; if (!n) return;

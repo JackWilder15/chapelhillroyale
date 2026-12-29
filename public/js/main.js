@@ -11,7 +11,7 @@ import { PHASES, newStorm as newStormRules, stepStorm, newBus, busPos as busPosR
 import { buildGridAngle } from './world.js';
 import { LOD } from './foliage.js';
 import { setStormTint } from './stormtint.js';
-import { PARTY, partyConnect, partyLeave, inParty, isLeader, partyMode, partyPlay } from './party.js';
+import { PARTY, partyConnect, partyLeave, inParty, isLeader, partyMode, partyPlay, partyReady, myReady, readyCount, partyLook } from './party.js';
 import { NET, connect, onlineAvailable, pushSample, interpolate, STATES, worldAt, serverNow } from './online.js';
 import { damageWall, damageTree, breakGlass } from './world.js';
 import { initChallenges, isUnlocked, bump, setMax, renderChallenges, cheat, earnedSkin } from './challenges.js';
@@ -455,8 +455,8 @@ function tickRevive(p, dt) {
   if (reviveT >= 4) { G.net.revive(mate.id); reviveT = 0; $('useBar').classList.add('hidden'); }
 }
 function matesHUD(dt) { // teammates' health along the left
-  if (!G.teamMode || !G.net || (matesT -= dt) > 0) return; matesT = 0.2; const p = G.player;
-  $('mates').innerHTML = G.actors.filter(a => a !== p && a.team && a.team === p.team).map((a, i) => `<div style="border-left:5px solid ${MATE_COLS[i % 4]}" class="m${!a.alive ? ' out' : a.down ? ' down' : ''}">${esc(a.name)}${a.down && a.alive ? ' · DOWN' : ''}<i><b style="width:${a.alive ? Math.max(0, Math.min(100, a.hp)) : 0}%"></b></i></div>`).join('');
+  if ((matesT -= dt) > 0) return; matesT = 0.2; const mates = teamAll(); $('mates').classList.toggle('hidden', !mates.length); if (!mates.length) return;
+  $('mates').innerHTML = mates.map((a, i) => `<div style="border-left:5px solid ${MATE_COLS[i % 4]}" class="m${!a.alive ? ' out' : a.down ? ' down' : ''}">${esc(a.name)}${a.down && a.alive ? ' · DOWN' : ''}<i><b style="width:${a.alive ? Math.max(0, Math.min(100, a.hp)) : 0}%"></b></i><i class="sh"><b style="width:${a.alive ? Math.max(0, Math.min(100, a.shield || 0)) : 0}%"></b></i></div>`).join('');
 }
 function updateCamera(dt) {
   const p = G.player;
@@ -670,7 +670,7 @@ function npcIcon(ctx, x, y, s, a) {
 }
 // teammates on the maps (Duos/Squads): a coloured arrow each, red while knocked down; on the minimap they stick to the edge when out of view
 const MATE_COLS = ['#6dff5a', '#ff9800', '#e91e63', '#00bcd4'];
-const teamAll = () => G.net && G.teamMode && G.player?.team ? G.actors.filter(a => a !== G.player && a.team === G.player.team) : [];
+const teamAll = () => !G.net || !G.player ? [] : G.teamMode && G.player.team ? G.actors.filter(a => a !== G.player && a.team === G.player.team) : G.player.party ? G.actors.filter(a => a !== G.player && a.party === G.player.party) : []; /* your team, or in Rivals your party */
 const teammates = () => teamAll().map((a, i) => [a, i]).filter(([a]) => a.alive); // each keeps its colour for the whole match
 function pingIcon(ctx, x, y, s, col) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.strokeStyle = '#13294b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(7, 0); ctx.lineTo(0, 9); ctx.lineTo(-7, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
 function mateIcon(ctx, x, y, s, a, i, label) {
@@ -983,22 +983,29 @@ function startOnline(opt = {}) {
 }
 let pendingNet = null;
 // home screen: how many people are playing online right now (the pill at the top), checked every 10 s while on the menu
+const MENU_ID = (() => { try { let v = sessionStorage.getItem('chrMenuId'); if (!v) { v = Math.random().toString(36).slice(2, 12); sessionStorage.setItem('chrMenuId', v); } return v; } catch (e) { return Math.random().toString(36).slice(2, 12); } })();
 async function refreshOnline() {
   if (G.phase !== 'menu') return;
-  try { const r = await fetch('/api/status', { cache: 'no-store' }); if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) return; const d = await r.json();
-    const n = (d.online || 0) + 1; $('onlineCount').textContent = `${n} ONLINE`; $('fillNote').classList.remove('hidden'); $('partyPanel').classList.remove('hidden'); /* everyone in a match or waiting for one, plus you */ } catch (e) { } // no game server (test page): keep "BOTS 99"
+  try { const me = (G.settings.name || '').trim(); const r = await fetch(`/api/status?id=${MENU_ID}&name=${encodeURIComponent(me)}`, { cache: 'no-store' }); if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) return; const d = await r.json();
+    const n = Math.max(1, d.online || 0); $('onlineCount').textContent = `${n} ONLINE`; /* you're counted: the menu checks in */
+    { const others = (d.names || []).slice(); const k = others.indexOf(me); if (k >= 0) others.splice(k, 1); /* everyone else who's on, by name */
+      $('onlineNames').innerHTML = others.slice(0, 8).map(x => `<div>${esc(x)}</div>`).join('') + (others.length > 8 ? `<div class="more">+${others.length - 8} more</div>` : ''); $('onlineNames').classList.toggle('hidden', !others.length); } $('fillNote').classList.remove('hidden'); $('partyPanel').classList.remove('hidden'); /* everyone in a match or waiting for one, plus you */ } catch (e) { } // no game server (test page): keep "BOTS 99"
 }
 refreshOnline(); setInterval(refreshOnline, 10000);
 $('netCancel').onclick = () => { pendingNet?.leave(); pendingNet = null; $('netWait').classList.add('hidden'); hideLoading(); };
 // ---------------- parties: friends join with a 5-letter code (no links) ----------------
 const PARTY_SUB = { rivals: 'RIVALS · SAME MATCH, NOT A TEAM', duos: 'DUOS · TEAMS OF 2', squads: 'SQUADS · TEAMS OF 4' };
+const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>';
 function partyUI() {
   const on = inParty(); $('partyOut').classList.toggle('hidden', on); $('partyIn').classList.toggle('hidden', !on);
   document.querySelectorAll('.slot.mate').forEach(e => e.remove());
   if (on) { $('partyCodeTxt').textContent = PARTY.code;
-    for (const m of PARTY.members) if (m.pid !== PARTY.me) { const d = document.createElement('div'); d.className = 'slot mate'; d.innerHTML = `${esc(m.name)}<small>${m.pid === PARTY.leader ? 'LEADER' : 'IN PARTY'}</small>`; $('botsSlot').before(d); } }
+    for (const m of PARTY.members) if (m.pid !== PARTY.me) { const d = document.createElement('div'); d.className = 'slot mate' + (m.ready ? ' ready' : ''); d.innerHTML = `${esc(m.name)}<small>${m.ready ? 'READY' : 'NOT READY'}${m.pid === PARTY.leader ? ' · LEADER' : ''}</small>`; $('botsSlot').before(d); } }
+  { const pb = $('playBtn'), lbl = !on ? 'Play' : myReady() ? 'Cancel' : 'Ready'; /* in a party everyone readies up: the button says Ready (Cancel once you have) */
+    pb.innerHTML = PLAY_ICON + lbl; pb.classList.toggle('readied', on && myReady());
+    const sr = $('slotReady'); if (sr) { const no = on && !myReady(); sr.textContent = no ? 'NOT READY' : '✓ READY'; sr.classList.toggle('no', no); } } /* your own card too */
   [...$('partyModes').children].forEach(b => { b.classList.toggle('on', b.dataset.v === PARTY.mode); b.disabled = !isLeader(); });
-  $('partyHint').textContent = !on ? '' : isLeader() ? (PARTY.members.length < 2 ? 'Tell friends the code: they type it in and press Join' : 'Pick a mode, then press Play') : 'The leader picks the mode and starts the match';
+  $('partyHint').textContent = !on ? '' : isLeader() && PARTY.members.length < 2 ? 'Tell friends the code: they type it in and press Join' : myReady() ? `Waiting for everyone to ready up (${readyCount()}/${PARTY.members.length})` : isLeader() ? 'Pick a mode, then press Ready. The match starts when everyone is ready' : 'Press Ready. The match starts when everyone is ready';
   const pb = $('diff').querySelector('[data-v="peaceful"]'); if (pb) pb.disabled = on; // parties always play online
   if (on && G.settings.difficulty === 'peaceful') { G.settings.difficulty = 'normal'; [...$('diff').children].forEach(c => c.classList.toggle('on', c.dataset.v === 'normal')); }
   $('whoSub').textContent = on ? `Party of ${PARTY.members.length} · ${({ rivals: 'Rivals', duos: 'Duos', squads: 'Squads' })[PARTY.mode]}` : 'Solo vs. 99 bots';
@@ -1025,14 +1032,14 @@ function newOnlineMatch(d, look, name) {
   for (const [id, x, y, z, yaw, open] of d.chests) { const c = placeChest(id, x, y, z, yaw); if (open) { c.open = true; c.openT = 10; } }
   byId.clear(); G.actors = [];
   const npcs = makeNPCs(); // the characters, drawn here and moved by the server
-  G.teamMode = d.mode === 'duo' || d.mode === 'squad'; const myTeam = G.teamMode ? (d.actors.find(r => r[0] === NET.me)?.[5] || null) : null;
+  G.teamMode = d.mode === 'duo' || d.mode === 'squad'; const myTeam = G.teamMode ? (d.actors.find(r => r[0] === NET.me)?.[5] || null) : null, myParty = d.actors.find(r => r[0] === NET.me)?.[6] || null;
   G.spec = null; G.specCard = false; $('specBar').classList.add('hidden'); if (G.player) G.player.srvTot = null; G.netLost = false; $('netLost').classList.add('hidden');
   for (const [id, nm, human, pid, lk, team, party] of d.actors) {
     let a;
     if (lk && lk.npc) { a = npcs.find(n => n.name === nm); if (!a) continue; a.remote = true; a.bot = false; a.model.visible = true; }
     else if (id === NET.me) { a = new Actor(name, false, look.shirt, { skin: look.skin, hair: look.hair, outfit: look.outfit, female: look.female }); G.player = a; }
-    else { a = new Actor(nm, false, lk.shirt ?? 0x4b9cd3, human ? { skin: lk.skin, hair: lk.hair, outfit: lk.outfit, female: lk.female } : { female: !!lk.female }); a.remote = true; a.model.add(a.tag = nameTag(a.name, team && team === myTeam ? 'rgba(46,140,52,.85)' : undefined)); }
-    a.id = id; a.team = G.teamMode ? team || null : null; a.party = party || null; a.down = false; a.state = lk && lk.npc ? 'ground' : 'bus'; byId.set(id, a); G.actors.push(a);
+    else { a = new Actor(nm, false, lk.shirt ?? 0x4b9cd3, human ? { skin: lk.skin, hair: lk.hair, outfit: lk.outfit, female: lk.female } : { female: !!lk.female }); a.remote = true; a.model.add(a.tag = nameTag(a.name, (team && team === myTeam) || (party && party === myParty) ? 'rgba(46,140,52,.85)' : undefined)); }
+    a.id = id; a.human = !!human; a.team = G.teamMode ? team || null : null; a.party = party || null; a.down = false; a.state = lk && lk.npc ? 'ground' : 'bus'; byId.set(id, a); G.actors.push(a);
   }
   if (lobby) lobby.visible = false;
   bus = { a: new THREE.Vector3(...d.bus.a), b: new THREE.Vector3(...d.bus.b), t: 0, dur: d.bus.dur, seen: false, model: bus?.model || makeBusModel() };
@@ -1044,7 +1051,7 @@ function newOnlineMatch(d, look, name) {
   $('busTip').classList.remove('hidden'); $('over').classList.add('hidden'); $('menu').classList.add('hidden'); $('hud').classList.remove('hidden');
   sun.castShadow = G.settings.shadows;
   banner('Drop in!', `${d.actors.filter(a => a[2]).length} players online · ` + (G.teamMode ? 'stick with your team (green names)' : 'jump out over the spot you want to land'));
-  $('mates').classList.toggle('hidden', !G.teamMode); $('downMsg').classList.add('hidden'); reviveT = 0;
+  $('mates').classList.add('hidden'); matesT = 0; $('downMsg').classList.add('hidden'); reviveT = 0;
 }
 function stormFromRow(r, s) { if (!r) return s; const [x, z, rr, nx, nz, nr, timer, shr, ph] = r; s.cur = { x, z, r: rr }; s.next = nx == null ? null : { x: nx, z: nz, r: nr }; s.timer = timer; s.shrinking = !!shr; s.phase = ph; return s; }
 function updateBusOnline(dt) {
@@ -1174,7 +1181,7 @@ $('playBtn').onclick = async () => {
   }
   refreshLocks(); audioInit();
   if (!inParty()) showLoading('Joining match…');
-  if (inParty()) { if (isLeader()) partyPlay(); else { const el = $('partyHint'); el.textContent = 'Waiting for the leader to press Play'; } return; } // a party starts together, when the leader says
+  if (inParty()) { partyReady(!myReady()); return; } // a party starts together, once everyone has pressed Ready
   grabMouse(); // now, while the click still counts: after the server check or the matchmaking wait the browser would refuse
   starting = true; let on = false; try { on = G.settings.difficulty !== 'peaceful' && !G.net && await onlineAvailable(); } finally { starting = false; }
   if (on) return startOnline(); // a game server is here: play online
@@ -1204,7 +1211,7 @@ async function fillItemPics() {
 document.querySelector('[data-open="itemsModal"]')?.addEventListener('click', fillItemPics);
 document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.open; document.querySelectorAll('.modal').forEach(md => md.classList.toggle('hidden', md.id !== id)); document.querySelectorAll('.topnav .tab').forEach(t => t.classList.toggle('on', t.dataset.open === id)); }));
 document.querySelectorAll('.modal').forEach(md => md.addEventListener('click', e => { if (e.target === md || e.target.closest('[data-close]')) { md.classList.add('hidden'); document.querySelectorAll('.topnav .tab').forEach(t => t.classList.toggle('on', !t.dataset.open)); } }));
-function showMode() { const pc = G.settings.difficulty === 'peaceful'; $('modeName').textContent = pc ? 'Peaceful' : 'Battle Royale'; $('modeSub').textContent = pc ? 'BOTS WON\'T SHOOT YOU · SLOW STORM' : inParty() ? PARTY_SUB[PARTY.mode] || 'PARTY' : 'SOLO'; }
+function showMode() { const pc = G.settings.difficulty === 'peaceful'; $('modeName').textContent = pc ? 'Peaceful' : inParty() ? `Ready ${readyCount()}/${PARTY.members.length}` : 'Battle Royale'; $('modeSub').textContent = pc ? 'BOTS WON\'T SHOOT YOU · SLOW STORM' : inParty() ? PARTY_SUB[PARTY.mode] || 'PARTY' : 'SOLO'; }
 // portraits of the boss and friendly NPCs for the home screen (rendered once with a small offscreen renderer)
 function npcPortraits() {
   try {
@@ -1263,9 +1270,31 @@ function buildLobby() {
 }
 // the character on the pedestal, in your chosen skin tone
 function lobbyChar() {
+  if (inParty()) partyLook(myLook()); /* your partymates see your new skin on their screens */
   if (!lobby) return; const old = lobby.userData.ch; if (old) lobby.remove(old);
   if (G.lobbyHair == null) G.lobbyHair = [0x2b1d14, 0x4a2f1c, 0x1a1a1a, 0x6b4a2b][Math.floor(Math.random() * 4)];
   const ch = makeCharacter(outfitShirt(), undefined, { skin: SKIN_TONES[G.settings.skin] ?? SKIN_TONES.medium, hair: G.lobbyHair, outfit: G.settings.outfit || 'grad', female: G.settings.body === 'f' && G.settings.outfit !== 'frat' && G.settings.outfit !== 'coach' }); ch.position.y = 0.83; ch.scale.setScalar(1.25); if (old) ch.rotation.copy(old.rotation); lobby.add(ch); lobby.userData.ch = ch;
+}
+/* party: each friend stands on a pedestal beside yours, in their skin, with their name (and whether they're ready) under it */
+const MATE_SIDE = [[-1.75, 2.9], [1.75, 2.9], [-3.3, 5.6]]; /* [sideways, back]: close beside you, a step back, so they stay in the open middle of the screen */ let mateKey = '';
+function lobbyMates() {
+  if (!lobby) return; const list = inParty() ? PARTY.members.filter(m => m.pid !== PARTY.me).slice(0, 3) : [];
+  const key = JSON.stringify(list.map(m => [m.pid, m.look, m.name, m.ready])); if (key === mateKey) return; mateKey = key;
+  for (const o of lobby.userData.mates || []) { G.scene.remove(o.g); o.tag.remove(); }
+  lobby.userData.mates = list.map((m, i) => { const g = new THREE.Group(), lk = m.look || {};
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 0.6, 32), toon(0x13294b)); ped.position.y = 0.3; g.add(ped);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.12, 32), toon(0xffffff)); top.position.y = 0.66; g.add(top);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.06, 8, 40), toon(m.ready ? 0x62c13c : 0x4b9cd3)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.7; g.add(rim);
+    let ch = null; try { ch = makeCharacter(lk.shirt ?? CAROLINA, undefined, { skin: lk.skin ?? SKIN_TONES.medium, hair: lk.hair ?? 0x2b1d14, outfit: lk.outfit || 'grad', female: !!lk.female }); ch.position.y = 0.72; ch.scale.setScalar(1.2); g.add(ch); } catch (e) { }
+    G.scene.add(g); const tag = document.createElement('div'); tag.className = 'mateTag' + (m.ready ? ' ready' : ''); tag.innerHTML = `<b>${esc(m.name)}</b><small>${m.ready ? 'READY' : 'NOT READY'}</small>`; $('menu').appendChild(tag);
+    return { g, ch, tag, side: MATE_SIDE[i][0], back: MATE_SIDE[i][1] }; });
+}
+function placeMates(a) { /* beside yours, a little further back, facing the camera; their name tags under their pedestals */
+  const ms = lobby?.userData.mates || []; if (!ms.length) return; const rx = Math.cos(MENU_A), rz = -Math.sin(MENU_A), fx = -Math.sin(MENU_A), fz = -Math.cos(MENU_A), r = $('menu').getBoundingClientRect();
+  for (const m of ms) { m.g.position.set(lobby.position.x + rx * m.side + fx * m.back, 0, lobby.position.z + rz * m.side + fz * m.back);
+    if (m.ch) { m.ch.rotation.y = a + Math.PI + Math.sin(G.time * 0.6 + m.side) * 0.12; m.ch.position.y = 0.72 + Math.sin(G.time * 2 + m.side) * 0.03; }
+    const v = m.g.position.clone(); v.y = 0; v.project(camera); const vis = v.z < 1 && Math.abs(v.x) < 1.1;
+    m.tag.style.display = vis ? '' : 'none'; if (vis) { m.tag.style.left = Math.round((v.x + 1) / 2 * innerWidth - r.left) + 'px'; m.tag.style.top = Math.round((1 - v.y) / 2 * innerHeight - r.top + 6) + 'px'; } }
 }
 const outfitShirt = () => G.settings.outfit === 'guard' ? 0x26282d : G.settings.outfit === 'soro' ? 0xb9bcc0 : G.settings.outfit === 'coach' ? 0xf4f4f2 : G.settings.outfit === 'frat' ? 0xf48fb1 : G.settings.outfit === 'hoop' ? CAROLINA : CAROLINA; // pink polo / Carolina-blue gown
 function showSkin() { const lock = false, v = G.settings.skin || 'medium'; // every outfit can use any skin tone
@@ -1307,12 +1336,13 @@ function nameUnderPedestal() {
 function menuCamera() {
   if (!lobby) buildLobby();
   const ch = lobby.userData.ch, sway = Math.sin(G.time * 0.25) * 0.12, base = MENU_A; // camera looks a little from the left of the character
-  const a = base + sway, r = 6.4, cx = lobby.position.x + Math.sin(a) * r, cz = lobby.position.z + Math.cos(a) * r;
+  lobbyMates(); const nm = lobby.userData.mates?.length || 0;
+  const a = base + sway, r = 6.4 + (nm ? 1.2 : 0) + (nm > 2 ? 1.2 : 0), cx = lobby.position.x + Math.sin(a) * r, cz = lobby.position.z + Math.cos(a) * r; /* pulls back to fit your party */
   camera.position.set(cx, 2.3, cz);
   const t = new THREE.Vector3(lobby.position.x, 1.9, lobby.position.z);
   // the character stands in the middle of the screen (see menuShift)
 
-  camera.lookAt(t); menuShift(); nameUnderPedestal();
+  camera.lookAt(t); menuShift(); nameUnderPedestal(); placeMates(a);
   ch.rotation.y = a + Math.PI + lobbySpin + (spinDrag ? 0 : Math.sin(G.time * 0.6) * 0.15); ch.position.y = 0.83 + Math.sin(G.time * 2) * 0.03;
   ch.userData.armR.rotation.x = -0.4 + Math.sin(G.time * 1.5) * 0.08;
   if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }

@@ -21,3 +21,7 @@ export const isLeader = () => inParty() && PARTY.me === PARTY.leader;
 const send = m => { if (PARTY.ws?.readyState === 1) PARTY.ws.send(JSON.stringify(m)); };
 export const partyMode = mode => send({ k: 'mode', mode });
 export const partyPlay = () => send({ k: 'play' });
+export const partyReady = on => send({ k: 'ready', on });
+export const partyLook = look => send({ k: 'look', look }); /* your skin, for the others' pedestals */ /* everyone readies up; the match starts when all are */
+export const myReady = () => !!PARTY.members.find(m => m.pid === PARTY.me)?.ready;
+export const readyCount = () => PARTY.members.filter(m => m.ready).length;
