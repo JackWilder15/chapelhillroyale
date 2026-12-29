@@ -681,6 +681,20 @@ function buildBuildings(map, scene) {
     const hit = b.n && USES.find(([re]) => re.test(b.n));
     b.use = hit ? hit[1] : b.t === 'dormitory' ? 'dorm' : (b.n && ['university', 'school'].includes(b.t)) ? 'class' : (b.n && b.t === 'yes' && !/Dogs|Metalsmiths|Apparel|Sportswear|Coffee|Shrowd|Parking/.test(b.n)) ? 'office' : null;
   }
+  /* unnamed buildings have no use to look up: each takes one from its neighbourhood (a vote of the three nearest buildings that have one,
+     unnamed houses counting as homes) so its rooms are furnished instead of left bare: houses among houses and frats, offices downtown
+     and on campus, a lounge next to dining halls and stores; an unnamed university building gets classrooms (or offices if it's small) */
+  { const HOUSE = /^(house|residential|detached|apartments|dormitory)$/, cen = b => { let x = 0, z = 0; for (const q of b.p) { x += q[0]; z += q[1]; } return [x / b.p.length, z / b.p.length]; };
+    const area = P => { let a = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) a += P[j][0] * P[i][1] - P[i][0] * P[j][1]; return Math.abs(a) / 2; };
+    const kind = b => b.use ? b.use : HOUSE.test(b.t || '') ? 'home' : null;
+    const known = map.buildings.filter(kind).map(b => [b, cen(b), kind(b)]);
+    for (const b of map.buildings) {
+      if (b.use || b.n || HOUSE.test(b.t || '') || /^(office|commercial)$/.test(b.t || '') || !/^(yes|university|school|college|building)$/.test(b.t || '')) continue;
+      if (/^(university|school|college)$/.test(b.t)) { b.use = area(b.p) >= 300 ? 'class' : 'office'; continue; }
+      const [x, z] = cen(b), near = known.map(([q, c, k]) => [Math.hypot(c[0] - x, c[1] - z), k]).filter(q => q[0] < 120).sort((p, q) => p[0] - q[0]).slice(0, 3);
+      const vote = {}; for (const [, k] of near) { const v = k === 'dorm' || k === 'home' ? 'home' : k === 'dining' || k === 'lounge' || k === 'store' ? 'lounge' : 'office'; vote[v] = (vote[v] || 0) + 1; }
+      let best = near.length ? (near[0][1] === 'dorm' || near[0][1] === 'home' ? 'home' : 'office') : 'office'; for (const v in vote) if (vote[v] >= 2) best = v;
+      b.use = best; } }
   let bIdx = 0;
   for (const b of map.buildings) {
     W.reseed?.('bld' + (bIdx++) + (b.n || '') + b.p[0]); // each building draws from its own random sequence

@@ -412,9 +412,11 @@ export function buildHollow(b, bufs, indoor) {
       const chest = house && ((b._room = (b._room || 0) + 1) % 2 === 1);
       bufs.spots.push({ x, y: y0 + 0.03, z, level: L, bid: b, chest });
       const use = b.use || (house ? 'dorm' : /^(university|school|college)$/.test(b.t || '') && b.n ? 'class' : /^(office|commercial)$/.test(b.t || '') ? 'office' : null); // every room gets a proper fit-out
-      if (use && sp.part) furnishRoom(bufs, f, sp, y0, use, L === 0 ? doorsL : []);
-      else if (use && sp.w > 3 && sp.d > 2.6) furnishRoom(bufs, f, { ...sp, u0: sp.u - sp.w / 2, u1: sp.u + sp.w / 2, v0: sp.v - sp.d / 2, v1: sp.v + sp.d / 2 }, y0, use, L === 0 ? doorsL : []);
+      const rs = (b._rooms ||= { n: 0, fit: 0, small: 0 }); rs.n++; /* tally, so empty buildings can be found */
+      if (use && sp.part) { furnishRoom(bufs, f, sp, y0, use, L === 0 ? doorsL : []); rs.fit++; }
+      else if (use && sp.w > 3 && sp.d > 2.6) { furnishRoom(bufs, f, { ...sp, u0: sp.u - sp.w / 2, u1: sp.u + sp.w / 2, v0: sp.v - sp.d / 2, v1: sp.v + sp.d / 2 }, y0, use, L === 0 ? doorsL : []); rs.fit++; }
       else if (sp.w > 3 && sp.d > 2.6 && Math.random() < 0.5) furniture(bufs, f, sp, x, z, y0);
+      else if (!(sp.w > 3 && sp.d > 2.6) && !sp.part) rs.small++;
     }
   }
   // roof
