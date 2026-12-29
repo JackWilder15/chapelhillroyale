@@ -97,8 +97,13 @@ export function makeCustomBreakable(scene, H) {
      out of the roof model, like wall chunks), and the flat roof hidden underneath goes, so a broken tile drops you straight into
      the top floor. Little things on the roof (a cupola, chimneys, dormers) go with the tile they stand on. */
   const roofTiles = [];
+  const polyArea = (P) => { let a = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) a += P[j][0] * P[i][1] - P[i][0] * P[j][1]; return Math.abs(a) / 2; };
+  W.roofTiled = [];
   for (const rp of linked) {
     const base = rp.obs[0], tiles = rp.obs.filter(o => o !== base && o.kind === 'slab' && o.piece === rp), mine = [];
+    /* only a truly sloped roof (its tiles cover most of the flat roof) is swapped for tiles; a flat roof with just a sloped band round its edge keeps its roof */
+    if (!base.p || tiles.reduce((a, sl) => a + polyArea(sl.p), 0) < 0.6 * polyArea(base.p)) continue;
+    W.roofTiled.push(rp.mid ? rp.mid.map(v => Math.round(v)) : null);
     rp.obs = [base];
     for (const sl of tiles) { let cx = 0, cz = 0; for (const [x, z] of sl.p) { cx += x; cz += z; } cx /= sl.p.length; cz /= sl.p.length;
       const pc = { ranges: [], hp: 200, roof: true, mid: [cx, sl.y, cz], obs: [sl] }; sl.piece = pc; W.wallPieces.push(pc); mine.push(pc);

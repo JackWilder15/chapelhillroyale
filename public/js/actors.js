@@ -940,9 +940,9 @@ function itemMesh(it) {
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(special ? 0.25 : 0.05, special ? 0.6 : 0.25, H, 10, 1, true), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xff8a1e : col, transparent: true, opacity: special ? 0.55 : 0.25, depthWrite: false, blending: special ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide }));
     beam.position.y = H / 2; g.add(beam);
     if (special) {
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, H, 8, 1, true), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xffb27a : 0xffd0d0, transparent: true, opacity: r === 2 ? 0.35 : 0.8, depthWrite: false, blending: THREE.AdditiveBlending })); core.position.y = H / 2; g.add(core);
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(1.3, 16, 12), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xff8a1e : col, transparent: true, opacity: r === 2 ? 0.16 : 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); halo.position.y = 0.6; g.add(halo);
-      g.userData.pulse = [beam, halo]; g.userData.pulseK = r === 2 ? 0.55 : 1; /* gold glows softer */
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, H, 8, 1, true), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xffb27a : 0xffd0d0, transparent: true, opacity: r === 2 ? 0.12 : 0.8, depthWrite: false, blending: THREE.AdditiveBlending })); core.position.y = H / 2; g.add(core);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(r === 2 ? 0.9 : 1.3, 16, 12), new THREE.MeshBasicMaterial({ color: r === 2 ? 0xff8a1e : col, transparent: true, opacity: r === 2 ? 0.05 : 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); halo.position.y = 0.6; g.add(halo);
+      g.userData.pulse = [beam, halo]; g.userData.pulseK = r === 2 ? 0.25 : 1; /* gold: only a faint glow */
     }
   }
   return g;
