@@ -40,6 +40,7 @@ import { buildCrispGround, macroCanvas } from './ground.js';
 import { buildWilson, wilsonFacade } from './wilson.js';
 import { buildStores, storesFacade, buildLenoir } from './stores.js';
 import { prepFrats, buildSigmaNu, buildFratHouse, FRAT_STYLES } from './frats.js';
+import { prepGenome, buildGenome } from './genome.js';
 import { buildBusShelter } from './busstop.js';
 import { PAINTINGS, POSTERS, paintingTexture, posterTexture, disposeArt } from './art.js';
 
@@ -642,6 +643,7 @@ function buildBuildings(map, scene) {
   const southB = map.buildings.find(q => q.n === 'South Building'), wilsonB = map.buildings.find(q => q.n === 'Louis Round Wilson Library');
   let wilsonF = null;
   for (const b of map.buildings) if (b.n === 'Walter Royal Davis Library') b.h = 8 * 4.35; // Davis: 8 storeys
+  try { prepGenome(map); } catch (e) { console.warn('genome', e); }
   const frats = prepFrats(map); // Big Frat Court: every house's front door faces the court
   /* the S Columbia St bus shelter is mapped as a tiny 10 m-tall "building": take it out, and build a proper shelter in its place below */
   let shelter = null;
@@ -1895,6 +1897,7 @@ function buildWorldSeeded(map, scene, hi) {
   try { buildCemetery(scene, map); } catch (e) { console.warn('cemetery', e); }
   W.reseed?.('step52');
   try { buildLabs(scene, map); } catch (e) { console.warn('labs', e); }
+  try { buildGenome(scene, map, { addRealWindow }); } catch (e) { console.warn('genome', e); }
   W.reseed?.('step53');
   try { buildLoudermilk(scene, map); } catch (e) { console.warn('loudermilk', e); }
   W.reseed?.('step54');

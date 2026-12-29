@@ -336,9 +336,9 @@ export function buildHollow(b, bufs, indoor) {
       }
       // window openings exactly where the wall texture paints its windows (one bay every 3.6 m, 23%-82% of the storey)
       if (bufs.windows && !OWN_WINDOWS.has(b.n)) { /* mapped-plan buildings (the Union) get real windows too; landmark skins that draw their own windows don't */
-        const sill = H * 0.234, head = H * 0.82;
+        const ws = b.winStyle, sill = H * (ws ? ws.sill : 0.234), head = H * (ws ? ws.head : 0.82), w0 = ws ? (3.6 - ws.w) / 2 : 1.07, w1 = ws ? 3.6 - (3.6 - ws.w) / 2 : 2.53; /* a glass building can ask for bigger panes */
         for (let k = Math.floor((uo - 3.6) / 3.6); k < (uo + Ls) / 3.6 + 1; k++) {
-          const s0 = 3.6 * k + 1.07 - uo, s1 = 3.6 * k + 2.53 - uo;
+          const s0 = 3.6 * k + w0 - uo, s1 = 3.6 * k + w1 - uo;
           if (s0 < 0.35 || s1 > Ls - 0.35) continue;
           if (gaps.some(g => s1 > g.s - g.w / 2 - 0.25 && s0 < g.s + g.w / 2 + 0.25)) continue;
           gaps.push({ s: (s0 + s1) / 2, w: s1 - s0, win: true, sill, head });
