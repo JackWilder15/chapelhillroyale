@@ -835,7 +835,6 @@ function areaNames() {
     if (fr.length) { let x = 0, z = 0; fr.forEach(p => { x += p[0]; z += p[1]; }); out.push(['Franklin Street', x / fr.length, z / fr.length]); } }
   for (const [n, lab] of [['Kenan Stadium', 'Kenan Stadium'], ['Hinton James', 'Hojo'], ['Ehringhaus', 'Ehaus'], ['Boshamer Stadium', 'Boshamer Stadium'], ['Old Chapel Hill Cemetery', 'The Cemetery']]) { const pl = (G.map.places || []).find(p => p.n === n); if (pl) out.push([lab, pl.x, pl.z]); }
   if (W.hooker) out.push(['Hooker Fields', W.hooker.x, W.hooker.z]);
-  { const sr = G.map.buildings.find(b => b.n === 'Student Recreation Center'); if (sr) out.push(['The SRC', sr.p.reduce((s, q) => s + q[0], 0) / sr.p.length, sr.p.reduce((s, q) => s + q[1], 0) / sr.p.length]); }
   return areaPts = out;
 }
 function drawAreaNames(ctx, tf, size, island) {
